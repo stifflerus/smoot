@@ -28,4 +28,10 @@
         <item quantity="one">%1$d match</item>
         <item quantity="other">%1$d matches</item>
     </plurals>
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="reset_default">Reset to %1$d</string>
+    <string name="digits_title">Significant digits</string>
+    <string name="digits_value_max">%1$d (max)</string>
+    <string name="digits_summary">Digits shown in results and unit lists, like units -d. 15 is the full precision of a double (--digits max).</string>
 </resources>

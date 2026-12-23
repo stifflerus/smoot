@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AssistChip
@@ -79,7 +80,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UnitsScreen(vm: UnitsViewModel) {
+fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -92,6 +93,9 @@ fun UnitsScreen(vm: UnitsViewModel) {
                         IconButton(onClick = vm::clearHistory) {
                             Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.clear_history))
                         }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
                     }
                 },
                 scrollBehavior = scrollBehavior,

@@ -608,11 +608,8 @@ object MathExtra {
             return r
         }
         if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x))
-        val xx = x - 1
-        var a = LANCZOS[0]
-        val t = xx + 7.5
-        for (i in 1 until 9) a += LANCZOS[i] / (xx + i)
-        return sqrt(2 * Math.PI) * t.pow(xx + 0.5) * Math.exp(-t) * a
+        if (x > 172) return Double.POSITIVE_INFINITY
+        return PreciseGamma.gamma(x)
     }
 
     fun lnGamma(x: Double): Double {
@@ -679,5 +676,76 @@ object MathExtra {
         val ysq = floor(y * 16) / 16
         val del = (y - ysq) * (y + ysq)
         return Math.exp(-ysq * ysq) * Math.exp(-del)
+    }
+}
+
+/**
+ * Gamma(x) for x >= 0.5, computed with 50 significant digits and then rounded to a double,
+ * so it is accurate to the last bit like C's tgamma(). (A double-precision Lanczos sum is
+ * only good to about 1e-15, which shows at `units -d 15`.)
+ *
+ * Uses Gamma(x) = Gamma(x + n) / (x (x+1) ... (x+n-1)) to shift the argument to 30 or more,
+ * then Stirling's series with Bernoulli numbers up to B30.
+ */
+internal object PreciseGamma {
+    private val MC = java.math.MathContext(50)
+    private fun bd(v: Double) = java.math.BigDecimal(v)
+    private fun bd(v: Long) = java.math.BigDecimal.valueOf(v)
+
+    private val PI = java.math.BigDecimal("3.14159265358979323846264338327950288419716939937510582097494")
+
+    // B_2k as numerator / denominator, k = 1..15.
+    private val BERNOULLI = listOf(
+        "1" to "6", "-1" to "30", "1" to "42", "-1" to "30", "5" to "66", "-691" to "2730",
+        "7" to "6", "-3617" to "510", "43867" to "798", "-174611" to "330", "854513" to "138",
+        "-236364091" to "2730", "8553103" to "6", "-23749461029" to "870", "8615841276005" to "14322",
+    ).map { (n, d) -> java.math.BigDecimal(n).divide(java.math.BigDecimal(d), MC) }
+
+    private val HALF_LN_2PI = ln(PI.multiply(bd(2), MC)).divide(bd(2), MC)
+
+    fun gamma(x: Double): Double {
+        var z = bd(x)
+        var divisor = java.math.BigDecimal.ONE
+        while (z < bd(30)) {
+            divisor = divisor.multiply(z, MC)
+            z = z.add(java.math.BigDecimal.ONE)
+        }
+        // ln Gamma(z) = (z - 1/2) ln z - z + ln(2 pi)/2 + sum B_2k / (2k (2k-1) z^(2k-1))
+        var lg = z.subtract(java.math.BigDecimal("0.5")).multiply(ln(z), MC).subtract(z).add(HALF_LN_2PI)
+        val z2 = z.multiply(z, MC)
+        var zPow = z
+        for ((i, b) in BERNOULLI.withIndex()) {
+            val k = (i + 1).toLong()
+            lg = lg.add(b.divide(bd(2 * k * (2 * k - 1)).multiply(zPow, MC), MC))
+            zPow = zPow.multiply(z2, MC)
+        }
+        return exp(lg).divide(divisor, MC).toDouble()
+    }
+
+    /** Natural log: start from the double value and refine with Halley's method. */
+    private fun ln(z: java.math.BigDecimal): java.math.BigDecimal {
+        var y = bd(Math.log(z.toDouble()))
+        repeat(3) {
+            val e = exp(y)
+            y = y.add(bd(2).multiply(z.subtract(e), MC).divide(z.add(e), MC))
+        }
+        return y
+    }
+
+    /** e^y: Taylor series of e^(y / 2^m), squared m times. */
+    private fun exp(y: java.math.BigDecimal): java.math.BigDecimal {
+        val m = 12
+        val r = y.divide(bd(1L shl m), MC)
+        var term = java.math.BigDecimal.ONE
+        var sum = java.math.BigDecimal.ONE
+        var n = 1L
+        while (true) {
+            term = term.multiply(r, MC).divide(bd(n), MC)
+            if (term.signum() == 0 || term.abs() < java.math.BigDecimal("1e-60")) break
+            sum = sum.add(term, MC)
+            n++
+        }
+        repeat(m) { sum = sum.multiply(sum, MC) }
+        return sum
     }
 }
