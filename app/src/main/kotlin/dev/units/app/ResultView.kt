@@ -6,8 +6,9 @@ import dev.units.core.Answer
  * An [Answer] arranged for display: a prominent [headline] (e.g. "91.44 cm"), optional
  * [details] lines, and the original GNU units text for copying.
  *
- * The engine runs at verbosity 2 (`units -v`), whose lines read "3 ft = 91.44 cm"; the part
- * after the "have =" prefix becomes the headline.
+ * In the Full style the engine runs at verbosity 2 (`units -v`), whose lines read
+ * "3 ft = 91.44 cm"; the part after the "have =" prefix becomes the headline. In the Number
+ * only style it runs like `units -t`, whose lines are already just the number.
  */
 data class ResultView(
     val kind: Answer.Kind,

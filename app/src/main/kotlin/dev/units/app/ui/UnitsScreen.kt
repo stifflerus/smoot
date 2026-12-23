@@ -3,6 +3,8 @@ package dev.units.app.ui
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AssistChip
@@ -74,6 +77,7 @@ import dev.units.app.DatabaseStatus
 import dev.units.app.HistoryEntry
 import dev.units.app.R
 import dev.units.app.ResultView
+import dev.units.app.UnitSystem
 import dev.units.app.UnitsViewModel
 import dev.units.core.Answer
 import kotlinx.coroutines.launch
@@ -108,7 +112,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { QueryFields(vm) }
+            item { QueryFields(vm, onOpenSettings) }
             item { StatusOrResult(vm, snackbar) }
             if (vm.history.isNotEmpty()) {
                 item {
@@ -146,7 +150,8 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
 }
 
 @Composable
-private fun QueryFields(vm: UnitsViewModel) {
+private fun QueryFields(vm: UnitsViewModel, onOpenSettings: () -> Unit) {
+    val settings = vm.settings
     val wantFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val result = vm.result
@@ -176,7 +181,11 @@ private fun QueryFields(vm: UnitsViewModel) {
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
             FilledTonalIconButton(onClick = vm::swap) {
                 Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap))
             }
@@ -186,6 +195,15 @@ private fun QueryFields(vm: UnitsViewModel) {
                 label = { Text(stringResource(R.string.conformable)) },
                 leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
             )
+            // The active unit system, like GNU units' "(Gaussian)" prompt prefix. SI shows nothing.
+            val system = settings.unitSystem
+            if (system != UnitSystem.DEFAULT) {
+                AssistChip(
+                    onClick = onOpenSettings,
+                    label = { Text(stringResource(R.string.system_active, stringResource(system.label))) },
+                    leadingIcon = { Icon(Icons.Filled.Straighten, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
         }
         OutlinedTextField(
             value = vm.want,
@@ -224,7 +242,11 @@ private fun SupportingLine(error: ResultView?) {
 private fun errorMessage(r: ResultView): String = when (r.kind) {
     Answer.Kind.CONFORMABILITY_ERROR -> {
         // details hold the reduced forms of both sides, e.g. "3 kg" and "1 m"; drop the numbers.
-        val dims = r.details.map { d -> d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d }
+        // A pure denominator keeps its 1: "1 / s" stays "1 / s", not "/ s".
+        val dims = r.details.map { d ->
+            val units = d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d
+            if (units.startsWith("/")) "1 $units" else units
+        }
         if (dims.size == 2) "Conformability error: ${dims[0]} vs ${dims[1]}" else "Conformability error"
     }
     else -> {

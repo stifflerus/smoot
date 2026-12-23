@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -140,5 +141,107 @@ class UnitsScreenTest {
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntilAtLeastOneExists(hasText("(1 / 0.0109361329833771) cm"), 10_000)
         assertEquals(15, AppSettings(rule.activity).digits)
+    }
+
+    @Test
+    fun resultStyleSettingChangesResultsAndCopy() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntilAtLeastOneExists(hasText("(1 / 0.010936133) cm"), 10_000)
+
+        // Full without the reciprocal line (units -1 -v).
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Show reciprocal line")).performScrollTo().performClick()
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("(1 / 0.010936133) cm")).fetchSemanticsNodes().isEmpty() }
+        rule.onNode(hasText("91.44 cm")).assertExists()
+
+        // Number only (units -t): just the number, and copy gives just the number.
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Number only")).performScrollTo().performClick()
+        rule.onRoot().captureRoboImage("screenshots/09_result_style.png")
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntilAtLeastOneExists(hasText("91.44"), 10_000)
+        rule.onNode(hasContentDescription("Copy")).performClick()
+        val clip = rule.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!
+        assertEquals("91.44", clip.getItemAt(0).text.toString())
+
+        // Terse mode is strict: no reciprocal conversions, as with units -t.
+        haveField().performTextReplacement("Hz")
+        wantField().performTextReplacement("s")
+        rule.waitUntilAtLeastOneExists(hasText("Conformability error: 1 / s vs s"), 10_000)
+
+        val saved = AppSettings(rule.activity)
+        assertEquals(ResultStyle.NUMBER_ONLY, saved.resultStyle)
+        assertEquals(false, saved.showReciprocal)
+    }
+
+    @Test
+    fun unitSystemSettingReloadsTheDatabase() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("statcoulomb")
+        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Gaussian")).performClick()
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+
+        // Same as units -u gaussian statcoulomb
+        rule.waitUntilAtLeastOneExists(hasText("1 sqrt_cm^3 sqrt_g / s"), 10_000)
+        rule.onNode(hasText("Gaussian units")).assertExists()
+        rule.onRoot().captureRoboImage("screenshots/10_gaussian.png")
+        assertEquals(UnitSystem.GAUSSIAN, AppSettings(rule.activity).unitSystem)
+
+        // The chip opens Settings; back to SI.
+        rule.onNode(hasText("Gaussian units")).performClick()
+        rule.onNode(hasText("SI")).performClick()
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntilAtLeastOneExists(hasText("3.335641e-10 A s"), 10_000)
+        rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
+    }
+
+    @Test
+    fun currencyRatesUpdateFromSettings() {
+        try {
+            rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+            haveField().performTextInput("10 US$")
+            wantField().performTextInput("uaedirham")
+            rule.waitUntilAtLeastOneExists(hasText("36.725 uaedirham"), 10_000)
+
+            rule.onNode(hasContentDescription("Settings")).performClick()
+            val bundled = "Currency exchange rates from exchangerate-api.com (USD base) on 2024-02-18."
+            rule.onNode(hasText(bundled)).performScrollTo()
+
+            // Offline: the bundled rates stay.
+            CurrencyRepository.fetch = { throw java.io.IOException("offline") }
+            rule.onNode(hasText("Update rates")).performScrollTo().performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Could not update", substring = true), 10_000)
+            rule.onNode(hasText(bundled)).assertExists()
+
+            CurrencyRepository.fetch = { url ->
+                assertEquals("https://open.er-api.com/v6/latest/USD", url)
+                """{"result":"success","time_last_update_unix":1766448001,"time_next_update_unix":4102444800,
+                   "base_code":"USD","rates":{"USD":1,"AED":4,"EUR":0.85,"GBP":0.75}}"""
+            }
+            rule.onNode(hasText("Update rates")).performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Rates updated."), 10_000)
+            rule.waitUntilAtLeastOneExists(
+                hasText("Currency exchange rates from exchangerate-api.com (USD base) on 2025-12-23."), 10_000,
+            )
+            rule.onNode(hasText("Rates By Exchange Rate API")).performScrollTo()
+            rule.onRoot().captureRoboImage("screenshots/11_currency.png")
+
+            // The server's next update is in the future: no second download.
+            CurrencyRepository.fetch = { error("should not download again") }
+            rule.onNode(hasText("Update rates")).performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Already the latest rates", substring = true), 10_000)
+
+            rule.activity.onBackPressedDispatcher.onBackPressed()
+            rule.waitUntilAtLeastOneExists(hasText("40 uaedirham"), 10_000)
+        } finally {
+            CurrencyRepository.fetch = { error("no network in tests") }
+        }
     }
 }

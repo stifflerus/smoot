@@ -34,4 +34,42 @@
     <string name="digits_title">Significant digits</string>
     <string name="digits_value_max">%1$d (max)</string>
     <string name="digits_summary">Digits shown in results and unit lists, like units -d. 15 is the full precision of a double (--digits max).</string>
+    <string name="style_title">Result style</string>
+    <string name="style_full">Full</string>
+    <string name="style_full_example">3 ft → cm gives 91.44 cm. Copy gives “91.44 cm”.</string>
+    <string name="style_number">Number only</string>
+    <string name="style_number_example">3 ft → cm gives 91.44, ready to paste elsewhere (units -t). No reciprocal conversions.</string>
+    <string name="show_reciprocal">Show reciprocal line</string>
+    <string name="show_reciprocal_summary">The second line, e.g. (1 / 0.010936133) cm. Off is units -1.</string>
+    <string name="show_reciprocal_disabled">Not shown with Number only</string>
+    <string name="system_title">Unit system</string>
+    <string name="system_summary">Changes how electromagnetic and fundamental units are defined, like units -u. Changing it reloads the database and clears _ and any _variables.</string>
+    <string name="system_active">%1$s units</string>
+    <string name="system_si">SI</string>
+    <string name="system_si_desc">International System of Units (default)</string>
+    <string name="system_gaussian">Gaussian</string>
+    <string name="system_gaussian_desc">CGS-Gaussian: statcoulomb, gauss; charge in sqrt(dyne) cm</string>
+    <string name="system_esu">ESU</string>
+    <string name="system_esu_desc">CGS electrostatic units</string>
+    <string name="system_emu">EMU</string>
+    <string name="system_emu_desc">CGS electromagnetic units: abampere, abvolt</string>
+    <string name="system_hlu">Heaviside-Lorentz</string>
+    <string name="system_hlu_desc">CGS Heaviside-Lorentz units (rationalized Gaussian)</string>
+    <string name="system_natural">Natural</string>
+    <string name="system_natural_desc">ħ = c = k = 1, everything in eV; Heaviside-Lorentz electromagnetism</string>
+    <string name="system_natural_gauss">Natural (Gaussian)</string>
+    <string name="system_natural_gauss_desc">ħ = c = k = 1, everything in eV; Gaussian electromagnetism</string>
+    <string name="system_planck">Planck</string>
+    <string name="system_planck_desc">Rationalized Planck units: ħ = c = G = k = ε0 = 1; all dimensionless</string>
+    <string name="system_planck_red">Planck (reduced)</string>
+    <string name="system_planck_red_desc">Rationalized, reduced Planck units: ħ = c = k = ε0 = 8πG = 1</string>
+    <string name="system_hartree">Hartree</string>
+    <string name="system_hartree_desc">Atomic units: mₑ = ħ = e = 1/(4πε0) = bohr radius = 1</string>
+    <string name="currency_title">Currency rates</string>
+    <string name="currency_refresh">Update rates</string>
+    <string name="currency_updated">Rates updated.</string>
+    <string name="currency_current">Already the latest rates. The server updates once a day; next update %1$s.</string>
+    <string name="currency_failed">Could not update: %1$s. Using the rates above.</string>
+    <string name="currency_attribution">Rates By Exchange Rate API</string>
+    <string name="currency_summary">Downloads current exchange rates and rewrites currency.units, like GNU units\' units_cur. Without a download, or offline, the rates bundled with the app are used. Bitcoin and precious metal prices and US consumer price index data (cpi.units) stay as bundled.</string>
 </resources>
