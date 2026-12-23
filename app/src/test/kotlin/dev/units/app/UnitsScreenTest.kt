@@ -1,0 +1,79 @@
+package dev.units.app
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Drives the real screen on the JVM: type a query, check the result, save screenshots. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class UnitsScreenTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun haveField() = rule.onNode(hasText("You have"))
+    private fun wantField() = rule.onNode(hasText("You want"))
+
+    @Test
+    fun convertsAndRecordsHistory() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/01_empty.png")
+
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
+        rule.onNode(hasText("(1 / 0.010936133) cm")).assertExists()
+        wantField().performImeAction()
+        rule.waitUntilAtLeastOneExists(hasText("3 ft  →  cm"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/02_conversion.png")
+
+        haveField().performTextReplacement("tempF(75)")
+        wantField().performTextReplacement("tempC")
+        rule.waitUntilAtLeastOneExists(hasText("tempC(23.888889)"), 10_000)
+        wantField().performImeAction()
+
+        haveField().performTextReplacement("1 mile")
+        wantField().performTextReplacement("ft;in")
+        rule.waitUntilAtLeastOneExists(hasText("5280 ft"), 10_000)
+        wantField().performImeAction()
+
+        haveField().performTextReplacement("newton")
+        wantField().performTextReplacement("")
+        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        rule.onNode(hasText("1 kg m / s^2")).assertExists()
+        rule.onRoot().captureRoboImage("screenshots/03_definition.png")
+
+        haveField().performTextReplacement("3 kg")
+        wantField().performTextReplacement("m")
+        rule.waitUntilAtLeastOneExists(hasText("conformability error"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/04_conformability.png")
+
+        haveField().performTextReplacement("furlong")
+        wantField().performTextReplacement("")
+        rule.onNode(hasText("Compatible units")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Units compatible with furlong"), 10_000)
+        rule.onNode(hasText("Filter")).performTextInput("parsec")
+        rule.waitUntilAtLeastOneExists(hasText("parsec"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/06_compatible_units.png")
+        rule.onNode(hasText("au / tan(arcsec)")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("6.5194109e-15 parsec", substring = true), 10_000)
+
+        haveField().performTextReplacement("3 ft +")
+        rule.waitUntilAtLeastOneExists(hasText("Parse error", substring = true), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/05_parse_error.png")
+    }
+}

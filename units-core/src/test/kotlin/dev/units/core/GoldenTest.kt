@@ -1,0 +1,57 @@
+package dev.units.core
+
+import kotlin.test.Test
+import kotlin.test.fail
+
+/**
+ * Replays output recorded from the GNU units 2.23 binary (tools/make_golden.py) and checks
+ * that this port prints the same text for every query.
+ */
+class GoldenTest {
+    private data class Case(val verbose: Int, val have: String, val want: String, val expected: String)
+
+    private fun loadCases(): List<Case> {
+        val text = javaClass.getResourceAsStream("/golden.txt")!!.readBytes().toString(Charsets.UTF_8)
+        val cases = ArrayList<Case>()
+        var header: List<String>? = null
+        val body = StringBuilder()
+        fun flush() {
+            val h = header ?: return
+            cases += Case(h[0].toInt(), h[1], h.getOrElse(2) { "" }, body.toString().trimEnd('\n'))
+        }
+        for (line in text.split('\n')) {
+            if (line.startsWith("@@ ")) {
+                flush()
+                header = line.substring(3).split('\t')
+                body.setLength(0)
+            } else {
+                body.append(line).append('\n')
+            }
+        }
+        flush()
+        return cases
+    }
+
+    @Test
+    fun matchesGnuUnits() {
+        val db = Database.loadBundled(locale = "C")
+        val units = Units(db)
+        val failures = ArrayList<String>()
+        val cases = loadCases()
+        for (c in cases) {
+            units.verbose = c.verbose
+            units.context.lastUnit = null
+            val actual = try {
+                units.convert(c.have, c.want).text
+            } catch (e: Throwable) {
+                "EXCEPTION $e"
+            }
+            if (actual != c.expected) {
+                failures += "[-v${c.verbose}] have='${c.have}' want='${c.want}'\n--- expected\n${c.expected}\n--- actual\n$actual"
+            }
+        }
+        if (failures.isNotEmpty()) {
+            fail("${failures.size} of ${cases.size} golden cases differ:\n\n" + failures.take(60).joinToString("\n\n"))
+        }
+    }
+}

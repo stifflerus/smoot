@@ -1,0 +1,332 @@
+# Hand-written golden corpus: one query per line, "have<TAB>want". Lines starting with # are ignored.
+3 ft	cm
+furlongs per fortnight	m/s
+(1/2) kg / (kg/meter)	league
+arabicfoot * arabictradepound * force	ft lbf
+J / mol K	
+m/s s/day	
+1/2 meter	
+1|2 meter	m
+cm^3	gallons
+cm3	gallons
+centimeter3	ml
+centi meter^3	l
+5 * 2^3^2	
+2^radian	
+gallon^2|3	
+acre^2|3	
+gallon^(2/3)	
+ft^1.234	
+acre^1.5	m^3
+gallon^0.666	
+2 hours + 23 minutes + 32 seconds	seconds
+12 ft + 3 in	cm
+2 btu + 450 ft lbf	btu
+12 printerspoint - 4 heredium	
+2+1|2 cups	
+(2+1|2) cups	ml
+3e+2 yC	
+2 ft 3 ft 12 ft	stere
+$ 5 / yard	cents / inch
+$5	
+sin(30 degrees)	
+sin(pi/2)	
+sin(3 kg)	
+cos(1)	
+tan(45 deg)	
+asin(0.5)	deg
+acos(0.5)	
+atan(1)	degrees
+log2(32)	
+log3(32)	
+log4(32)	
+log32(32)	
+log(32)	
+log10(32)	
+ln(10)	
+exp(2)	
+sqrt(acre)	feet
+(400 W/m^2 / stefanboltzmann)^(1/4)	
+cuberoot(hectare)	
+cuberoot(liter)	cm
+sqrt(-4)	
+ln(-1)	
+ln(0)	
+sinh(1)	
+cosh(1)	
+tanh(0.5)	
+asinh(2)	
+acosh(2)	
+atanh(0.5)	
+round(2.5)	
+round(-2.5)	
+floor(-2.5)	
+ceil(2.1)	
+erf(0.3)	
+erf(1.7)	
+erfc(2.5)	
+erfc(6)	
+Gamma(5.5)	
+Gamma(0.5)	
+lnGamma(100)	
+factorial(10)	
+factorial(2.5)	
+tempF(75)	tempC
+tempC(100)	tempF
+tempC(-300)	K
+tempF	
+~tempF	
+tempC	
+50 degF	degC
+300 K	tempF
+tempF(212)	K
+tempK(300)	tempR
+mile	ft;in
+1 mile	ft;in
+2.5 hours	hr;min;sec
+1 week	day;hr;
+10000 sec	time
+time	
+3.7 cups	cup;tbsp;tsp
+-5.25 ft	ft;in
+0.0001 in	ft;in
+m	ft;in;kg
+kg	s
+N	
+newton	
+pound	
+lbf	
+c	
+hbar	
+mile	
+inch	
+gallon	
+liter	
+kilometers	miles
+kms	mi
+kilometer	
+kilo	
+k	
+mega	
+ms	
+mph	km/hr
+knot	mph
+lightyear	parsec
+lightyear + cm	m
+Hz	1/s
+1/s	Hz
+s	Hz
+ohm	1/siemens
+siemens	ohm
+mpg	liters/100km
+liters/100km	mpg
+1|2 hr	
+calorie	J
+btu	kWh
+watt	horsepower
+atm	psi
+bar	mmHg
+inHg	Pa
+fahrenheit	
+degF	
+degC	K
+radian	degree
+sr	deg^2
+deg	
+circle	
+turn	rad
+pi	
+e	
+avogadro	
+boltzmann	
+gravity	
+earthradius	km
+au	km
+foo	
+3 foo	m
+foo + 1	
+m|s	
+(m/s)2	
+m2	
+m10	
+x_2	
+_	
+1 2 3	
+1.2.3	
+1,000	
+1e400	
+1e-400	
+3 * -2	
+-3 m	ft
+- 3 m	ft
+3 m -	
+/ s	
+/ s / m	
+(	
+)	
+2 ^ -1	
+m^-2	cm^-2
+10^-3	
+hectare	acre
+acre	ft^2
+are	
+dozen	
+gross	
+percent	
+ppm	
+dB	
+decibel	
+10 dB	
+bel	
+neper	
+pH	
+pH(7)	mol/liter
+Bspl(1)	
+cup	ml
+tablespoon	ml
+teaspoon	ml
+floz	ml
+pint	l
+quart	l
+brgallon	l
+ton	kg
+tonne	kg
+longton	kg
+stone	lb
+grain	g
+carat	g
+troyounce	g
+ounce	g
+UScpi	
+$	
+USD	
+EUR	USD
+euro	
+GBP	euro
+yen	
+bitcoin	
+byte	bit
+kibibyte	byte
+KiB	
+MiB	kB
+GB	GiB
+baud	
+year	day
+month	day
+fortnight	day
+century	year
+siderealyear	day
+lunarmonth	day
+1 googol	
+googolplex	
+infinity	
+nan	
+inf	
+1e308 * 10	
+2^1024	
+gallon/mile	m^2
+mile/gallon	1/m^2
+pascal second	poise
+poise	
+stokes	m^2/s
+gauss	tesla
+tesla	gauss
+oersted	A/m
+maxwell	weber
+statcoulomb	coulomb
+abampere	A
+erg	J
+dyne	N
+barn	m^2
+angstrom	nm
+micron	
+mil	mm
+thou	
+point	mm
+pica	
+twip	
+em	
+fathom	m
+league	km
+nauticalmile	m
+chain	ft
+rod	ft
+link	in
+hand	in
+span	
+cubit	
+ell	
+smoot	m
+light	
+lumen	
+lux	
+candela	
+footcandle	lux
+nit	
+lambert	
+curie	becquerel
+rem	sievert
+rad	
+gray	
+roentgen	
+electronvolt	J
+eV	K
+hartree	eV
+rydberg	eV
+amu	kg
+u	
+mol	
+molar	
+kat	
+denier	
+tex	
+gsm	
+wire_gauge	
+wiregauge(10)	mm
+awg	
+shoesize_men	
+ring_size	
+# nonlinear units, tables and unit-list errors
+1 mm	wiregauge
+wiregauge(10)	
+~wiregauge	
+wiregauge	
+5 kg	tempC
+5 kg	wiregauge
+-500 K	tempC
+tempC(-300)	
+0.5 m	circlearea
+circlearea(2 m)	acre
+spherevolume(1 m)	liter
+1 m	ft;kg
+1 m	ft;;in
+1 m	;ft
+1|3 cup	cup;tbsp;tsp
+1e-20 m	ft;in
+1 lightyear	mi;ft;in
+1 m	foo;ft
+3 ft	1|8 in
+3 ft	1|3 yd
+1 ft	1|12 ft
+1 ft	2 in
+1 ft	0.5 in
+1 ft	in+cm
+1 ft	in-cm
+dollars_in(1950)	
+inflation_since(1990)	
+1 lb	kg;g
+7 kg	stone;lb;oz
+10 $	euro
+sqrt(-1 m^2)	
+(m^2)^(1/2)	ft
+(-8)^(1/3)	
+m^(1/3)	
+m^0	
+2^0.5	
+pi^exp(2.371)	
+radian^1.5	
+_ + 1	
+1 _	
+x	
+2x	
+2 x 3	

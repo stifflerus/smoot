@@ -1,0 +1,142 @@
+package dev.units.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.units.core.Answer
+import dev.units.core.Database
+import dev.units.core.SearchEntry
+import dev.units.core.Units
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+/** A submitted query and its result, shown in the history list. */
+data class HistoryEntry(val have: String, val want: String, val result: ResultView)
+
+/**
+ * Holds the "You have" / "You want" fields and runs the GNU units engine.
+ *
+ * The engine keeps mutable state (the previous result, function parameters), so every call
+ * runs on one single-threaded dispatcher.
+ */
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
+    private val engineDispatcher = Dispatchers.Default.limitedParallelism(1)
+    private var units: Units? = null
+
+    var have by mutableStateOf(saved.get<String>(KEY_HAVE) ?: "")
+        private set
+    var want by mutableStateOf(saved.get<String>(KEY_WANT) ?: "")
+        private set
+
+    /** Live result for the current fields, or null while empty or loading. */
+    var result by mutableStateOf<ResultView?>(null)
+        private set
+
+    /** Database summary line, e.g. "3069 units, 109 prefixes, 125 nonlinear units". */
+    var status by mutableStateOf<DatabaseStatus>(DatabaseStatus.Loading)
+        private set
+
+    val history = mutableStateListOf<HistoryEntry>()
+
+    /** Units compatible with "You have", once requested. */
+    var conformable by mutableStateOf<List<SearchEntry>?>(null)
+        private set
+
+    init {
+        viewModelScope.launch {
+            val loaded = withContext(engineDispatcher) {
+                val l = Locale.getDefault()
+                val db = Database.loadBundled(locale = "${l.language}_${l.country}")
+                Units(db, verbose = 2)
+            }
+            units = loaded
+            status = DatabaseStatus.Ready(loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount)
+            snapshotFlow { have to want }
+                .debounce(120)
+                .collectLatest { (h, w) -> result = evaluate(h, w, commit = false) }
+        }
+    }
+
+    fun onHaveChange(value: String) {
+        have = value
+        saved[KEY_HAVE] = value
+    }
+
+    fun onWantChange(value: String) {
+        want = value
+        saved[KEY_WANT] = value
+    }
+
+    fun swap() {
+        val h = have
+        onHaveChange(want)
+        onWantChange(h)
+    }
+
+    /** Runs the query as if Enter were pressed in GNU units: records it and sets `_`. */
+    fun submit() {
+        val h = have
+        val w = want
+        if (h.isBlank()) return
+        viewModelScope.launch {
+            val r = evaluate(h, w, commit = true) ?: return@launch
+            result = r
+            if (!r.isError) {
+                history.add(0, HistoryEntry(h.trim(), w.trim(), r))
+                if (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
+            }
+        }
+    }
+
+    fun restore(entry: HistoryEntry) {
+        onHaveChange(entry.have)
+        onWantChange(entry.want)
+    }
+
+    fun clearHistory() = history.clear()
+
+    fun loadConformable() {
+        val h = have
+        conformable = null
+        viewModelScope.launch {
+            val u = units ?: return@launch
+            conformable = withContext(engineDispatcher) { u.conformable(h) } ?: emptyList()
+        }
+    }
+
+    fun dismissConformable() {
+        conformable = null
+    }
+
+    private suspend fun evaluate(h: String, w: String, commit: Boolean): ResultView? {
+        val u = units ?: return null
+        if (h.isBlank()) return null
+        return withContext(engineDispatcher) {
+            val answer: Answer = u.convert(h, w, commit)
+            ResultView.from(h.trim(), answer)
+        }
+    }
+
+    private companion object {
+        const val KEY_HAVE = "have"
+        const val KEY_WANT = "want"
+        const val MAX_HISTORY = 100
+    }
+}
+
+sealed interface DatabaseStatus {
+    data object Loading : DatabaseStatus
+    data class Ready(val units: Int, val prefixes: Int, val functions: Int) : DatabaseStatus
+}

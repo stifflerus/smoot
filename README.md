@@ -1,1 +1,75 @@
-# units-android
+# Units for Android
+
+An Android app that replicates [GNU units](https://www.gnu.org/software/units/): the same
+unit database, expression syntax and results, behind a Material 3 "You have / You want" screen.
+
+## How it is built
+
+**units-core** is a pure Kotlin library (no Android dependency), a port of the GNU units 2.23
+engine instead of an FFI/NDK wrapper around the C code:
+
+- **The database is GNU's own.** `definitions.units`, `elements.units`, `currency.units` and
+  `cpi.units` ship unmodified in `units-core/src/main/resources/dev/units/data/`. Updating to a
+  newer GNU units release means dropping in new files.
+- **Parser:** `Evaluator.kt` is a recursive-descent port of `parse.y` (lexer rules, precedence
+  of space/`*`/`/`/`|`/`^`, `per`, unit exponents like `cm3`, `_`, built-in functions).
+- **Semantics:** `Quantity.kt` and `Database.kt` port `struct unittype`, lookup with plurals
+  and prefixes, `reduceproduct`/`completereduce`, `unitpower`, `rootunit` and `evalfunc`
+  (nonlinear units, domains and ranges, piecewise linear tables). The data structures and
+  operation order match the C code, so factors round identically.
+- **Output:** `Units.kt` ports `showanswer`, `showdefinition`, `showfunc`, `showunitlist`,
+  conformability errors and `%.8g` formatting at verbosity 0, 1 and 2 (`-v`).
+- **Data file directives:** `!locale`, `!var`/`!varnot`, `!set`, `!include`, `!utf8`,
+  `!unitlist`, `!message`, `!prompt`. The device locale picks US or British definitions
+  (`en_GB` gives the imperial gallon).
+
+Why not FFI? `units.c` is a CLI: global state, stdio output, `exit()` on errors and a yacc
+parser. Wrapping it in JNI would mean patching it into a library anyway. A port of about 2,000
+lines of Kotlin, checked against the real binary, was simpler and runs anywhere the JVM does.
+
+## Fidelity testing
+
+`units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.23 binary for
+8,140 queries:
+
+- a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
+  sums, functions, temperatures, tables, unit lists and error cases
+- the definition of every unit, prefix and function name in the data files
+
+`GoldenTest` requires this port to print identical text for every case, and it currently does.
+To regenerate the data after changing the corpus or data files:
+
+```bash
+python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/dev/units/data units-core/src/test/resources/golden.txt
+```
+
+## The app
+
+`app/` is Jetpack Compose with Material 3 components (dynamic color on Android 12+):
+
+- "You have" and "You want" fields. The result updates as you type. Enter records the query in
+  history and sets `_` to the result, as in GNU units.
+- Blank "You want" shows the definition. Function names (`tempC`), unit lists (`ft;in`) and
+  `_name = expr` variables work as in GNU units.
+- **Compatible units** opens a bottom sheet listing units conformable with "You have"
+  (GNU units' `?`), with a filter. Tapping one fills "You want".
+- Errors point at the field and character position. Results can be copied.
+
+`app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi
+(`app/screenshots/`).
+
+## Building
+
+```bash
+./gradlew :units-core:test                 # engine + golden tests
+./gradlew :app:assembleDebug               # APK in app/build/outputs/apk/debug/
+./gradlew :app:testDebugUnitTest           # UI test + screenshots
+./gradlew -PcoreOnly :units-core:test      # engine only; no Android SDK needed
+```
+
+The app needs the Android SDK (platform 36). Set `sdk.dir` in `local.properties` or `ANDROID_HOME`.
+
+## License
+
+GNU units and its data files are GPL-3.0-or-later, and this app bundles those files and ports
+the code, so the whole project is GPL-3.0-or-later (see `LICENSE`).

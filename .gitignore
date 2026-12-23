@@ -1,0 +1,8 @@
+.gradle/
+build/
+/local.properties
+.idea/
+*.iml
+units-debug.apk
+app/screenshots/
+.kotlin/

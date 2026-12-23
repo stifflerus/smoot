@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Record GNU units output as golden data for the Kotlin port.
+
+Usage: make_golden.py <units-binary> <data-dir> <output-file>
+
+Runs the reference binary non-interactively (units -f definitions.units [-v] have [want])
+for every query in tools/corpus.txt, at default and -v verbosity, and for every unit,
+prefix and function name in the data files (have = name, no want: the definition).
+The output file is read by GoldenTest.kt.
+"""
+import concurrent.futures
+import os
+import re
+import subprocess
+import sys
+
+binary, datadir, outfile = sys.argv[1:4]
+here = os.path.dirname(os.path.abspath(__file__))
+defs = os.path.join(datadir, "definitions.units")
+env = dict(os.environ, LC_ALL="C.utf8", LANG="C.utf8")
+env.pop("UNITS_SYSTEM", None)
+env.pop("UNITS_ENGLISH", None)
+
+
+def run(verbose, have, want):
+    args = [binary, "-f", defs]
+    if verbose == 2:
+        args.append("-v")
+    args.append("--")  # so inputs like "-3 m" are not read as options
+    args.append(have)
+    if want:
+        args.append(want)
+    r = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    return r.stdout.rstrip("\n")
+
+
+queries = []
+with open(os.path.join(here, "corpus.txt"), encoding="utf-8") as f:
+    for line in f:
+        line = line.rstrip("\n")
+        if not line or line.startswith("#"):
+            continue
+        have, _, want = line.partition("\t")
+        for v in (1, 2):
+            queries.append((v, have, want))
+
+names = set()
+for fn in ("definitions.units", "elements.units", "currency.units", "cpi.units"):
+    with open(os.path.join(datadir, fn), encoding="utf-8") as f:
+        text = re.sub(r"\\\n", "", f.read())
+    for line in text.split("\n"):
+        line = line.split("#", 1)[0].strip()
+        if not line or line.startswith("!"):
+            continue
+        name = line.split()[0].lstrip("+")
+        name = re.sub(r"[\[(].*", "", name).rstrip("-")
+        if name:
+            names.add(name)
+for n in sorted(names):
+    queries.append((1, n, ""))
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
+    results = list(ex.map(lambda q: run(*q), queries))
+
+with open(outfile, "w", encoding="utf-8") as out:
+    for (v, have, want), res in zip(queries, results):
+        out.write(f"@@ {v}\t{have}\t{want}\n{res}\n")
+print(f"wrote {len(queries)} cases to {outfile}")

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Units</string>
+    <string name="you_have">You have</string>
+    <string name="you_want">You want</string>
+    <string name="you_want_hint">Leave blank to see the definition</string>
+    <string name="swap">Swap</string>
+    <string name="clear">Clear</string>
+    <string name="conformable">Compatible units</string>
+    <string name="conformable_title">Units compatible with %1$s</string>
+    <string name="conformable_none">No compatible units</string>
+    <string name="history">History</string>
+    <string name="clear_history">Clear history</string>
+    <string name="loading">Loading %1$s…</string>
+    <string name="loaded">%1$d units, %2$d prefixes, %3$d nonlinear units</string>
+    <string name="search_units">Filter</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="reciprocal">Reciprocal conversion</string>
+</resources>
