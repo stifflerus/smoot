@@ -609,11 +609,21 @@ class Database private constructor() {
             return db
         }
 
-        /** Loads the copy of the GNU units data bundled in this library's resources. */
-        fun loadBundled(locale: String = "en_US", env: Map<String, String> = emptyMap()): Database =
-            load("definitions.units", { name ->
-                Database::class.java.getResourceAsStream("/dev/units/data/$name")?.use { it.readBytes().toString(Charsets.UTF_8) }
-            }, locale, env)
+        /**
+         * Loads the copy of the GNU units data bundled in this library's resources.
+         * [overrides] replaces bundled files by name, e.g. a freshly downloaded
+         * "currency.units" (see [CurrencyUpdater]).
+         */
+        fun loadBundled(
+            locale: String = "en_US",
+            env: Map<String, String> = emptyMap(),
+            overrides: Map<String, String> = emptyMap(),
+        ): Database =
+            load("definitions.units", { name -> overrides[name] ?: bundledFile(name) }, locale, env)
+
+        /** Text of a data file bundled in this library (e.g. "currency.units"), or null. */
+        fun bundledFile(name: String): String? =
+            Database::class.java.getResourceAsStream("/dev/units/data/$name")?.use { it.readBytes().toString(Charsets.UTF_8) }
 
         /** hassubscript(): name ends in `_` followed by digits (or `.`/`,`). */
         fun hasSubscript(s: String): Boolean {

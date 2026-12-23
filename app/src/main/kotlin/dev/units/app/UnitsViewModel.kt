@@ -1,6 +1,7 @@
 package dev.units.app
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dev.units.core.Answer
+import dev.units.core.CurrencyUpdater
 import dev.units.core.Database
 import dev.units.core.SearchEntry
 import dev.units.core.Units
@@ -33,6 +35,14 @@ data class HistoryEntry(val have: String, val want: String, val result: ResultVi
 @OptIn(ExperimentalCoroutinesApi::class)
 class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     val settings = AppSettings(app)
+    private val currency = CurrencyRepository(app)
+
+    /** Bumped when downloaded data changes, to reload the database. */
+    private var dataVersion by mutableIntStateOf(0)
+
+    /** State of a currency rate download started from Settings. */
+    var currencyRefresh by mutableStateOf<CurrencyRefresh>(CurrencyRefresh.Idle)
+        private set
     private val engineDispatcher = Dispatchers.Default.limitedParallelism(1)
     private var units: Units? = null
 
@@ -80,28 +90,39 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
         }
         viewModelScope.launch {
-            val loaded = withContext(engineDispatcher) {
-                val l = Locale.getDefault()
-                val db = Database.loadBundled(locale = "${l.language}_${l.country}")
-                Units(db, verbose = 2)
-            }
-            units = loaded
-            status = DatabaseStatus.Ready(loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount)
-            // collectLatest cancels the pending evaluation whenever a field changes, so the
-            // delays act as a debounce. Errors wait longer: a half-typed expression is usually
-            // invalid, and the last good result stays up until the user pauses.
-            // Reading settings here re-runs the preview when a setting changes.
-            snapshotFlow { Triple(have, want, EngineOptions.from(settings)) }
-                .collectLatest { (h, w, _) ->
-                    if (h.isBlank()) {
-                        result = null
-                        return@collectLatest
-                    }
-                    delay(PREVIEW_DELAY_MS)
-                    val r = evaluate(h, w, commit = false)
-                    if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
-                    result = r
+            // Changing the unit system reloads the database; collectLatest cancels the
+            // previous preview loop below and starts a new one with the new engine.
+            snapshotFlow { settings.unitSystem to dataVersion }.collectLatest { (system, _) ->
+                units = null
+                status = DatabaseStatus.Loading
+                val loaded = withContext(engineDispatcher) {
+                    val l = Locale.getDefault()
+                    val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
+                    val overrides = currency.downloadedFile()?.let { mapOf("currency.units" to it) } ?: emptyMap()
+                    val db = Database.loadBundled(locale = "${l.language}_${l.country}", env = env, overrides = overrides)
+                    Units(db, verbose = 2)
                 }
+                units = loaded
+                status = DatabaseStatus.Ready(
+                    loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount, system,
+                    CurrencyUpdater.ratesMessage(loaded.db),
+                )
+                // collectLatest cancels the pending evaluation whenever a field changes, so the
+                // delays act as a debounce. Errors wait longer: a half-typed expression is usually
+                // invalid, and the last good result stays up until the user pauses.
+                // Reading settings here re-runs the preview when a setting changes.
+                snapshotFlow { Triple(have, want, EngineOptions.from(settings)) }
+                    .collectLatest { (h, w, _) ->
+                        if (h.isBlank()) {
+                            result = null
+                            return@collectLatest
+                        }
+                        delay(PREVIEW_DELAY_MS)
+                        val r = evaluate(h, w, commit = false)
+                        if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
+                        result = r
+                    }
+            }
         }
     }
 
@@ -158,6 +179,17 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun dismissConformable() {
         conformable = null
+    }
+
+    /** Downloads current exchange rates and reloads the database with them. */
+    fun refreshCurrency() {
+        if (currencyRefresh == CurrencyRefresh.Running) return
+        currencyRefresh = CurrencyRefresh.Running
+        viewModelScope.launch {
+            val outcome = currency.refresh()
+            if (outcome == CurrencyRepository.Outcome.Updated) dataVersion++
+            currencyRefresh = CurrencyRefresh.Finished(outcome)
+        }
     }
 
     /** Opens unit search; a picked name goes into [field]. */
@@ -222,7 +254,20 @@ private data class EngineOptions(val digits: Int, val style: ResultStyle, val sh
     }
 }
 
+sealed interface CurrencyRefresh {
+    data object Idle : CurrencyRefresh
+    data object Running : CurrencyRefresh
+    data class Finished(val outcome: CurrencyRepository.Outcome) : CurrencyRefresh
+}
+
 sealed interface DatabaseStatus {
     data object Loading : DatabaseStatus
-    data class Ready(val units: Int, val prefixes: Int, val functions: Int) : DatabaseStatus
+    data class Ready(
+        val units: Int,
+        val prefixes: Int,
+        val functions: Int,
+        val system: UnitSystem = UnitSystem.DEFAULT,
+        /** e.g. "Currency exchange rates from exchangerate-api.com (USD base) on 2024-02-18". */
+        val currencyMessage: String? = null,
+    ) : DatabaseStatus
 }

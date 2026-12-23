@@ -44534,3 +44534,1473 @@ Unknown unit 'x'
 Unknown unit 'x'
 @@ 0:8:t	2 x 3	
 Unknown unit 'x'
+@@ 1:8::si	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 3.335641e-10 A s
+@@ 2:8::si	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 3.335641e-10 A s
+@@ 1:8::si	statvolt	
+        Definition: dyne cm / statamp sec = 299.79246 kg m^2 / A s^3
+@@ 2:8::si	statvolt	
+        Definition: dyne cm / statamp sec = 299.79246 kg m^2 / A s^3
+@@ 1:8::si	statampere	
+        Definition: statcoulomb / s = 3.335641e-10 A
+@@ 2:8::si	statampere	
+        Definition: statcoulomb / s = 3.335641e-10 A
+@@ 1:8::si	gauss	
+        Definition: maxwell / cm^2 = 0.0001 kg / A s^2
+@@ 2:8::si	gauss	
+        Definition: maxwell / cm^2 = 0.0001 kg / A s^2
+@@ 1:8::si	oersted	
+        Definition: gauss / mu0 = 79.577472 A / m
+@@ 2:8::si	oersted	
+        Definition: gauss / mu0 = 79.577472 A / m
+@@ 1:8::si	tesla	
+        Definition: Wb/m^2 = 1 kg / A s^2
+@@ 2:8::si	tesla	
+        Definition: Wb/m^2 = 1 kg / A s^2
+@@ 1:8::si	coulomb	
+        Definition: A s = 1 A s
+@@ 2:8::si	coulomb	
+        Definition: A s = 1 A s
+@@ 1:8::si	volt	
+        Definition: W/A = 1 kg m^2 / A s^3
+@@ 2:8::si	volt	
+        Definition: W/A = 1 kg m^2 / A s^3
+@@ 1:8::si	ohm	
+        Definition: V/A = 1 kg m^2 / A^2 s^3
+@@ 2:8::si	ohm	
+        Definition: V/A = 1 kg m^2 / A^2 s^3
+@@ 1:8::si	abampere	
+        Definition: 10 A
+@@ 2:8::si	abampere	
+        Definition: 10 A
+@@ 1:8::si	e	
+        Definition: 1.602176634e-19 C = 1.6021766e-19 A s
+@@ 2:8::si	e	
+        Definition: 1.602176634e-19 C = 1.6021766e-19 A s
+@@ 1:8::si	c	
+        Definition: 299792458 m/s = 2.9979246e+08 m / s
+@@ 2:8::si	c	
+        Definition: 299792458 m/s = 2.9979246e+08 m / s
+@@ 1:8::si	hbar	
+        Definition: h / 2 pi = 1.0545718e-34 kg m^2 / s
+@@ 2:8::si	hbar	
+        Definition: h / 2 pi = 1.0545718e-34 kg m^2 / s
+@@ 1:8::si	k_C	
+        Definition: coulombconst = alpha hbar c / e^2 = 8.9875518e+09 kg m^3 / A^2 s^4
+@@ 2:8::si	k_C	
+        Definition: coulombconst = alpha hbar c / e^2 = 8.9875518e+09 kg m^3 / A^2 s^4
+@@ 1:8::si	epsilon0	
+        Definition: 1 / 4 pi k_C = 8.8541878e-12 A^2 s^4 / kg m^3
+@@ 2:8::si	epsilon0	
+        Definition: 1 / 4 pi k_C = 8.8541878e-12 A^2 s^4 / kg m^3
+@@ 1:8::si	mu0	
+        Definition: 1 / epsilon0 c^2 = 1.2566371e-06 kg m / A^2 s^2
+@@ 2:8::si	mu0	
+        Definition: 1 / epsilon0 c^2 = 1.2566371e-06 kg m / A^2 s^2
+@@ 1:8::si	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-31 kg
+@@ 2:8::si	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-31 kg
+@@ 1:8::si	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-08 kg
+@@ 2:8::si	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-08 kg
+@@ 1:8::si	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-11 m
+@@ 2:8::si	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-11 m
+@@ 1:8::si	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-18 kg m^2 / s^2
+@@ 2:8::si	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-18 kg m^2 / s^2
+@@ 1:8::si	eV	
+        Definition: e V = 1.6021766e-19 kg m^2 / s^2
+@@ 2:8::si	eV	
+        Definition: e V = 1.6021766e-19 kg m^2 / s^2
+@@ 1:8::si	kg	
+        Definition: 1 kg
+@@ 2:8::si	kg	
+        Definition: 1 kg
+@@ 1:8::si	m	
+        Definition: 1 m
+@@ 2:8::si	m	
+        Definition: 1 m
+@@ 1:8::si	s	
+        Definition: 1 s
+@@ 2:8::si	s	
+        Definition: 1 s
+@@ 1:8::si	K	
+        Definition: 1 K
+@@ 2:8::si	K	
+        Definition: 1 K
+@@ 1:8::si	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::si	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::si	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::si	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::si	1 electronmass	eV
+conformability error
+	9.1093837e-31 kg
+	1.6021766e-19 kg m^2 / s^2
+@@ 2:8::si	1 electronmass	eV
+conformability error
+	1 electronmass = 9.1093837e-31 kg
+	eV = 1.6021766e-19 kg m^2 / s^2
+@@ 1:8::si	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::si	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::si	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::si	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::si	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 2:8::si	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 1:8::si	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::si	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::si	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::si	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::esu	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 1 sqrt_cm^3 sqrt_g / s
+@@ 2:8::esu	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 1 sqrt_cm^3 sqrt_g / s
+@@ 1:8::esu	statvolt	
+        Definition: dyne cm / statamp sec = 1 sqrt_cm sqrt_g / s
+@@ 2:8::esu	statvolt	
+        Definition: dyne cm / statamp sec = 1 sqrt_cm sqrt_g / s
+@@ 1:8::esu	statampere	
+        Definition: statcoulomb / s = 1 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::esu	statampere	
+        Definition: statcoulomb / s = 1 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::esu	gauss	
+        Definition: maxwell / cm^2 = 3.335641e-11 sqrt_g / sqrt_cm^3
+@@ 2:8::esu	gauss	
+        Definition: maxwell / cm^2 = 3.335641e-11 sqrt_g / sqrt_cm^3
+@@ 1:8::esu	oersted	
+        Definition: gauss / mu0 = 2.9979246e+10 sqrt_cm sqrt_g / s^2
+@@ 2:8::esu	oersted	
+        Definition: gauss / mu0 = 2.9979246e+10 sqrt_cm sqrt_g / s^2
+@@ 1:8::esu	tesla	
+        Definition: Wb/m^2 = 3.335641e-07 sqrt_g / sqrt_cm^3
+@@ 2:8::esu	tesla	
+        Definition: Wb/m^2 = 3.335641e-07 sqrt_g / sqrt_cm^3
+@@ 1:8::esu	coulomb	
+        Definition: A s = 2.9979246e+09 sqrt_cm^3 sqrt_g / s
+@@ 2:8::esu	coulomb	
+        Definition: A s = 2.9979246e+09 sqrt_cm^3 sqrt_g / s
+@@ 1:8::esu	volt	
+        Definition: W/A = 0.003335641 sqrt_cm sqrt_g / s
+@@ 2:8::esu	volt	
+        Definition: W/A = 0.003335641 sqrt_cm sqrt_g / s
+@@ 1:8::esu	ohm	
+        Definition: V/A = 1.1126501e-12 s / sqrt_cm^2
+@@ 2:8::esu	ohm	
+        Definition: V/A = 1.1126501e-12 s / sqrt_cm^2
+@@ 1:8::esu	abampere	
+        Definition: 10 A = 2.9979246e+10 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::esu	abampere	
+        Definition: 10 A = 2.9979246e+10 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::esu	e	
+        Definition: 1.602176634e-19 C = 4.8032047e-10 sqrt_cm^3 sqrt_g / s
+@@ 2:8::esu	e	
+        Definition: 1.602176634e-19 C = 4.8032047e-10 sqrt_cm^3 sqrt_g / s
+@@ 1:8::esu	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 2:8::esu	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 1:8::esu	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 2:8::esu	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 1:8::esu	k_C	
+        Definition: coulombconst = 1
+@@ 2:8::esu	k_C	
+        Definition: coulombconst = 1
+@@ 1:8::esu	epsilon0	
+        Definition: 1 / k_C = 1
+@@ 2:8::esu	epsilon0	
+        Definition: 1 / k_C = 1
+@@ 1:8::esu	mu0	
+        Definition: 1 / epsilon0 c^2 = 1.1126501e-21 s^2 / sqrt_cm^4
+@@ 2:8::esu	mu0	
+        Definition: 1 / epsilon0 c^2 = 1.1126501e-21 s^2 / sqrt_cm^4
+@@ 1:8::esu	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 2:8::esu	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 1:8::esu	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 2:8::esu	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 1:8::esu	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 2:8::esu	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 1:8::esu	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::esu	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::esu	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::esu	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::esu	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 2:8::esu	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 1:8::esu	m	
+        Definition: 100 sqrt_cm^2
+@@ 2:8::esu	m	
+        Definition: 100 sqrt_cm^2
+@@ 1:8::esu	s	
+        Definition: 1 s
+@@ 2:8::esu	s	
+        Definition: 1 s
+@@ 1:8::esu	K	
+        Definition: 1 K
+@@ 2:8::esu	K	
+        Definition: 1 K
+@@ 1:8::esu	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::esu	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::esu	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::esu	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::esu	1 electronmass	eV
+conformability error
+	9.1093837e-28 sqrt_g^2
+	1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::esu	1 electronmass	eV
+conformability error
+	1 electronmass = 9.1093837e-28 sqrt_g^2
+	eV = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::esu	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::esu	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::esu	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::esu	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::esu	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 2:8::esu	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 1:8::esu	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::esu	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::esu	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::esu	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::emu	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 3.335641e-11 sqrt_cm sqrt_g
+@@ 2:8::emu	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 3.335641e-11 sqrt_cm sqrt_g
+@@ 1:8::emu	statvolt	
+        Definition: dyne cm / statamp sec = 2.9979246e+10 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::emu	statvolt	
+        Definition: dyne cm / statamp sec = 2.9979246e+10 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::emu	statampere	
+        Definition: statcoulomb / s = 3.335641e-11 sqrt_cm sqrt_g / s
+@@ 2:8::emu	statampere	
+        Definition: statcoulomb / s = 3.335641e-11 sqrt_cm sqrt_g / s
+@@ 1:8::emu	gauss	
+        Definition: maxwell / cm^2 = 1 sqrt_g / s sqrt_cm
+@@ 2:8::emu	gauss	
+        Definition: maxwell / cm^2 = 1 sqrt_g / s sqrt_cm
+@@ 1:8::emu	oersted	
+        Definition: gauss / mu0 = 1 sqrt_g / s sqrt_cm
+@@ 2:8::emu	oersted	
+        Definition: gauss / mu0 = 1 sqrt_g / s sqrt_cm
+@@ 1:8::emu	tesla	
+        Definition: Wb/m^2 = 10000 sqrt_g / s sqrt_cm
+@@ 2:8::emu	tesla	
+        Definition: Wb/m^2 = 10000 sqrt_g / s sqrt_cm
+@@ 1:8::emu	coulomb	
+        Definition: A s = 0.1 sqrt_cm sqrt_g
+@@ 2:8::emu	coulomb	
+        Definition: A s = 0.1 sqrt_cm sqrt_g
+@@ 1:8::emu	volt	
+        Definition: W/A = 1e+08 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::emu	volt	
+        Definition: W/A = 1e+08 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::emu	ohm	
+        Definition: V/A = 1e+09 sqrt_cm^2 / s
+@@ 2:8::emu	ohm	
+        Definition: V/A = 1e+09 sqrt_cm^2 / s
+@@ 1:8::emu	abampere	
+        Definition: sqrt(dyne) = 1 sqrt_cm sqrt_g / s
+@@ 2:8::emu	abampere	
+        Definition: sqrt(dyne) = 1 sqrt_cm sqrt_g / s
+@@ 1:8::emu	e	
+        Definition: 1.602176634e-19 C = 1.6021766e-20 sqrt_cm sqrt_g
+@@ 2:8::emu	e	
+        Definition: 1.602176634e-19 C = 1.6021766e-20 sqrt_cm sqrt_g
+@@ 1:8::emu	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 2:8::emu	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 1:8::emu	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 2:8::emu	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 1:8::emu	k_C	
+        Definition: coulombconst = c^2 = 8.9875518e+20 sqrt_cm^4 / s^2
+@@ 2:8::emu	k_C	
+        Definition: coulombconst = c^2 = 8.9875518e+20 sqrt_cm^4 / s^2
+@@ 1:8::emu	epsilon0	
+        Definition: 1 / k_C = 1.1126501e-21 s^2 / sqrt_cm^4
+@@ 2:8::emu	epsilon0	
+        Definition: 1 / k_C = 1.1126501e-21 s^2 / sqrt_cm^4
+@@ 1:8::emu	mu0	
+        Definition: 1 / epsilon0 c^2 = 1
+@@ 2:8::emu	mu0	
+        Definition: 1 / epsilon0 c^2 = 1
+@@ 1:8::emu	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 2:8::emu	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 1:8::emu	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 2:8::emu	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 1:8::emu	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 2:8::emu	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 1:8::emu	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::emu	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::emu	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::emu	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::emu	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 2:8::emu	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 1:8::emu	m	
+        Definition: 100 sqrt_cm^2
+@@ 2:8::emu	m	
+        Definition: 100 sqrt_cm^2
+@@ 1:8::emu	s	
+        Definition: 1 s
+@@ 2:8::emu	s	
+        Definition: 1 s
+@@ 1:8::emu	K	
+        Definition: 1 K
+@@ 2:8::emu	K	
+        Definition: 1 K
+@@ 1:8::emu	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::emu	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::emu	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::emu	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::emu	1 electronmass	eV
+conformability error
+	9.1093837e-28 sqrt_g^2
+	1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::emu	1 electronmass	eV
+conformability error
+	1 electronmass = 9.1093837e-28 sqrt_g^2
+	eV = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::emu	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::emu	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::emu	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::emu	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::emu	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 2:8::emu	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 1:8::emu	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::emu	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::emu	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::emu	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::gaussian	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 1 sqrt_cm^3 sqrt_g / s
+@@ 2:8::gaussian	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 1 sqrt_cm^3 sqrt_g / s
+@@ 1:8::gaussian	statvolt	
+        Definition: dyne cm / statamp sec = 1 sqrt_cm sqrt_g / s
+@@ 2:8::gaussian	statvolt	
+        Definition: dyne cm / statamp sec = 1 sqrt_cm sqrt_g / s
+@@ 1:8::gaussian	statampere	
+        Definition: statcoulomb / s = 1 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::gaussian	statampere	
+        Definition: statcoulomb / s = 1 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::gaussian	gauss	
+        Definition: maxwell / cm^2 = 1 sqrt_g / s sqrt_cm
+@@ 2:8::gaussian	gauss	
+        Definition: maxwell / cm^2 = 1 sqrt_g / s sqrt_cm
+@@ 1:8::gaussian	oersted	
+        Definition: gauss / mu0 = 1 sqrt_g / s sqrt_cm
+@@ 2:8::gaussian	oersted	
+        Definition: gauss / mu0 = 1 sqrt_g / s sqrt_cm
+@@ 1:8::gaussian	tesla	
+        Definition: Wb/m^2 = 10000 sqrt_g / s sqrt_cm
+@@ 2:8::gaussian	tesla	
+        Definition: Wb/m^2 = 10000 sqrt_g / s sqrt_cm
+@@ 1:8::gaussian	coulomb	
+        Definition: A s = 2.9979246e+09 sqrt_cm^3 sqrt_g / s
+@@ 2:8::gaussian	coulomb	
+        Definition: A s = 2.9979246e+09 sqrt_cm^3 sqrt_g / s
+@@ 1:8::gaussian	volt	
+        Definition: W/A = 0.003335641 sqrt_cm sqrt_g / s
+@@ 2:8::gaussian	volt	
+        Definition: W/A = 0.003335641 sqrt_cm sqrt_g / s
+@@ 1:8::gaussian	ohm	
+        Definition: V/A = 1.1126501e-12 s / sqrt_cm^2
+@@ 2:8::gaussian	ohm	
+        Definition: V/A = 1.1126501e-12 s / sqrt_cm^2
+@@ 1:8::gaussian	abampere	
+        Definition: 10 A = 2.9979246e+10 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::gaussian	abampere	
+        Definition: 10 A = 2.9979246e+10 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::gaussian	e	
+        Definition: 1.602176634e-19 C = 4.8032047e-10 sqrt_cm^3 sqrt_g / s
+@@ 2:8::gaussian	e	
+        Definition: 1.602176634e-19 C = 4.8032047e-10 sqrt_cm^3 sqrt_g / s
+@@ 1:8::gaussian	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 2:8::gaussian	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 1:8::gaussian	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 2:8::gaussian	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 1:8::gaussian	k_C	
+        Definition: coulombconst = 1
+@@ 2:8::gaussian	k_C	
+        Definition: coulombconst = 1
+@@ 1:8::gaussian	epsilon0	
+        Definition: 1 / k_C = 1
+@@ 2:8::gaussian	epsilon0	
+        Definition: 1 / k_C = 1
+@@ 1:8::gaussian	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 2:8::gaussian	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 1:8::gaussian	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 2:8::gaussian	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 1:8::gaussian	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 2:8::gaussian	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 1:8::gaussian	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 2:8::gaussian	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 1:8::gaussian	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::gaussian	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::gaussian	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::gaussian	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::gaussian	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 2:8::gaussian	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 1:8::gaussian	m	
+        Definition: 100 sqrt_cm^2
+@@ 2:8::gaussian	m	
+        Definition: 100 sqrt_cm^2
+@@ 1:8::gaussian	s	
+        Definition: 1 s
+@@ 2:8::gaussian	s	
+        Definition: 1 s
+@@ 1:8::gaussian	K	
+        Definition: 1 K
+@@ 2:8::gaussian	K	
+        Definition: 1 K
+@@ 1:8::gaussian	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::gaussian	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::gaussian	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::gaussian	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::gaussian	1 electronmass	eV
+conformability error
+	9.1093837e-28 sqrt_g^2
+	1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::gaussian	1 electronmass	eV
+conformability error
+	1 electronmass = 9.1093837e-28 sqrt_g^2
+	eV = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::gaussian	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::gaussian	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::gaussian	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::gaussian	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::gaussian	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 2:8::gaussian	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 1:8::gaussian	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::gaussian	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::gaussian	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::gaussian	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::hlu	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 3.5449077 sqrt_cm^3 sqrt_g / s
+@@ 2:8::hlu	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 3.5449077 sqrt_cm^3 sqrt_g / s
+@@ 1:8::hlu	statvolt	
+        Definition: dyne cm / statamp sec = 0.28209479 sqrt_cm sqrt_g / s
+@@ 2:8::hlu	statvolt	
+        Definition: dyne cm / statamp sec = 0.28209479 sqrt_cm sqrt_g / s
+@@ 1:8::hlu	statampere	
+        Definition: statcoulomb / s = 3.5449077 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::hlu	statampere	
+        Definition: statcoulomb / s = 3.5449077 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::hlu	gauss	
+        Definition: maxwell / cm^2 = 0.28209479 sqrt_g / s sqrt_cm
+@@ 2:8::hlu	gauss	
+        Definition: maxwell / cm^2 = 0.28209479 sqrt_g / s sqrt_cm
+@@ 1:8::hlu	oersted	
+        Definition: gauss / mu0 = 0.28209479 sqrt_g / s sqrt_cm
+@@ 2:8::hlu	oersted	
+        Definition: gauss / mu0 = 0.28209479 sqrt_g / s sqrt_cm
+@@ 1:8::hlu	tesla	
+        Definition: Wb/m^2 = 2820.9479 sqrt_g / s sqrt_cm
+@@ 2:8::hlu	tesla	
+        Definition: Wb/m^2 = 2820.9479 sqrt_g / s sqrt_cm
+@@ 1:8::hlu	coulomb	
+        Definition: A s = 1.0627366e+10 sqrt_cm^3 sqrt_g / s
+@@ 2:8::hlu	coulomb	
+        Definition: A s = 1.0627366e+10 sqrt_cm^3 sqrt_g / s
+@@ 1:8::hlu	volt	
+        Definition: W/A = 0.00094096694 sqrt_cm sqrt_g / s
+@@ 2:8::hlu	volt	
+        Definition: W/A = 0.00094096694 sqrt_cm sqrt_g / s
+@@ 1:8::hlu	ohm	
+        Definition: V/A = 8.8541878e-14 s / sqrt_cm^2
+@@ 2:8::hlu	ohm	
+        Definition: V/A = 8.8541878e-14 s / sqrt_cm^2
+@@ 1:8::hlu	abampere	
+        Definition: 10 A = 1.0627366e+11 sqrt_cm^3 sqrt_g / s^2
+@@ 2:8::hlu	abampere	
+        Definition: 10 A = 1.0627366e+11 sqrt_cm^3 sqrt_g / s^2
+@@ 1:8::hlu	e	
+        Definition: 1.602176634e-19 C = 1.7026917e-09 sqrt_cm^3 sqrt_g / s
+@@ 2:8::hlu	e	
+        Definition: 1.602176634e-19 C = 1.7026917e-09 sqrt_cm^3 sqrt_g / s
+@@ 1:8::hlu	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 2:8::hlu	c	
+        Definition: 299792458 m/s = 2.9979246e+10 sqrt_cm^2 / s
+@@ 1:8::hlu	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 2:8::hlu	hbar	
+        Definition: h / 2 pi = 1.0545718e-27 sqrt_cm^4 sqrt_g^2 / s
+@@ 1:8::hlu	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 2:8::hlu	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 1:8::hlu	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 2:8::hlu	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 1:8::hlu	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 2:8::hlu	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 1:8::hlu	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 2:8::hlu	electronmass	
+        Definition: 5.48579909065e-4 u = 9.1093837e-28 sqrt_g^2
+@@ 1:8::hlu	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 2:8::hlu	planckmass	
+        Definition: sqrt(hbar c / G) = 2.1764343e-05 sqrt_g^2
+@@ 1:8::hlu	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 2:8::hlu	bohrradius	
+        Definition: hbar / alpha m_e c = 5.2917721e-09 sqrt_cm^2
+@@ 1:8::hlu	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::hlu	hartree	
+        Definition: 4.3597447222071e-18 J = 4.3597447e-11 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::hlu	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::hlu	eV	
+        Definition: e V = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::hlu	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 2:8::hlu	kg	
+        Definition: kilo sqrt_g^2 = 1000 sqrt_g^2
+@@ 1:8::hlu	m	
+        Definition: 100 sqrt_cm^2
+@@ 2:8::hlu	m	
+        Definition: 100 sqrt_cm^2
+@@ 1:8::hlu	s	
+        Definition: 1 s
+@@ 2:8::hlu	s	
+        Definition: 1 s
+@@ 1:8::hlu	K	
+        Definition: 1 K
+@@ 2:8::hlu	K	
+        Definition: 1 K
+@@ 1:8::hlu	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::hlu	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::hlu	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::hlu	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::hlu	1 electronmass	eV
+conformability error
+	9.1093837e-28 sqrt_g^2
+	1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 2:8::hlu	1 electronmass	eV
+conformability error
+	1 electronmass = 9.1093837e-28 sqrt_g^2
+	eV = 1.6021766e-12 sqrt_cm^4 sqrt_g^2 / s^2
+@@ 1:8::hlu	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::hlu	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::hlu	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::hlu	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::hlu	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 2:8::hlu	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 1:8::hlu	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::hlu	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::hlu	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::hlu	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::natural	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 6.3045849e+08
+@@ 2:8::natural	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 6.3045849e+08
+@@ 1:8::natural	statvolt	
+        Definition: dyne cm / statamp sec = 989.99524 eV
+@@ 2:8::natural	statvolt	
+        Definition: dyne cm / statamp sec = 989.99524 eV
+@@ 1:8::natural	statampere	
+        Definition: statcoulomb / s = 4.1497532e-07 eV
+@@ 2:8::natural	statampere	
+        Definition: statcoulomb / s = 4.1497532e-07 eV
+@@ 1:8::natural	gauss	
+        Definition: maxwell / cm^2 = 0.019535277 eV^2
+@@ 2:8::natural	gauss	
+        Definition: maxwell / cm^2 = 0.019535277 eV^2
+@@ 1:8::natural	oersted	
+        Definition: gauss / mu0 = 0.019535277 eV^2
+@@ 2:8::natural	oersted	
+        Definition: gauss / mu0 = 0.019535277 eV^2
+@@ 1:8::natural	tesla	
+        Definition: Wb/m^2 = 195.35277 eV^2
+@@ 2:8::natural	tesla	
+        Definition: Wb/m^2 = 195.35277 eV^2
+@@ 1:8::natural	coulomb	
+        Definition: A s = 1.890067e+18
+@@ 2:8::natural	coulomb	
+        Definition: A s = 1.890067e+18
+@@ 1:8::natural	volt	
+        Definition: W/A = 3.3022687 eV
+@@ 2:8::natural	volt	
+        Definition: W/A = 3.3022687 eV
+@@ 1:8::natural	ohm	
+        Definition: V/A = 0.0026544187
+@@ 2:8::natural	ohm	
+        Definition: V/A = 0.0026544187
+@@ 1:8::natural	abampere	
+        Definition: 10 A = 12440.647 eV
+@@ 2:8::natural	abampere	
+        Definition: 10 A = 12440.647 eV
+@@ 1:8::natural	e	
+        Definition: 1.602176634e-19 C = 0.30282212
+@@ 2:8::natural	e	
+        Definition: 1.602176634e-19 C = 0.30282212
+@@ 1:8::natural	c	
+        Definition: 1
+@@ 2:8::natural	c	
+        Definition: 1
+@@ 1:8::natural	hbar	
+        Definition: h / 2 pi = 1
+@@ 2:8::natural	hbar	
+        Definition: h / 2 pi = 1
+@@ 1:8::natural	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 2:8::natural	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 1:8::natural	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 2:8::natural	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 1:8::natural	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 2:8::natural	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 1:8::natural	electronmass	
+        Definition: 5.48579909065e-4 u = 510998.95 eV
+@@ 2:8::natural	electronmass	
+        Definition: 5.48579909065e-4 u = 510998.95 eV
+@@ 1:8::natural	planckmass	
+        Definition: sqrt(hbar c / G) = 1.2208901e+28 eV
+@@ 2:8::natural	planckmass	
+        Definition: sqrt(hbar c / G) = 1.2208901e+28 eV
+@@ 1:8::natural	bohrradius	
+        Definition: hbar / alpha m_e c = 0.00026817276 / eV
+@@ 2:8::natural	bohrradius	
+        Definition: hbar / alpha m_e c = 0.00026817276 / eV
+@@ 1:8::natural	hartree	
+        Definition: 4.3597447222071e-18 J = 27.211386 eV
+@@ 2:8::natural	hartree	
+        Definition: 4.3597447222071e-18 J = 27.211386 eV
+@@ 1:8::natural	eV	
+        Definition: 1 eV
+@@ 2:8::natural	eV	
+        Definition: 1 eV
+@@ 1:8::natural	kg	
+        Definition: (c_SI^2 / e_SI) eV = 5.6095886e+35 eV
+@@ 2:8::natural	kg	
+        Definition: (c_SI^2 / e_SI) eV = 5.6095886e+35 eV
+@@ 1:8::natural	m	
+        Definition: e_SI / hbar_SI c_SI eV = 5067730.7 / eV
+@@ 2:8::natural	m	
+        Definition: e_SI / hbar_SI c_SI eV = 5067730.7 / eV
+@@ 1:8::natural	s	
+        Definition: e_SI / hbar_SI eV = 1.5192674e+15 / eV
+@@ 2:8::natural	s	
+        Definition: e_SI / hbar_SI eV = 1.5192674e+15 / eV
+@@ 1:8::natural	K	
+        Definition: (k_SI / e_SI) eV = 8.6173333e-05 eV
+@@ 2:8::natural	K	
+        Definition: (k_SI / e_SI) eV = 8.6173333e-05 eV
+@@ 1:8::natural	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::natural	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::natural	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::natural	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::natural	1 electronmass	eV
+	* 510998.95
+	/ 1.9569512e-06
+@@ 2:8::natural	1 electronmass	eV
+	1 electronmass = 510998.95 eV
+	1 electronmass = (1 / 1.9569512e-06) eV
+@@ 1:8::natural	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::natural	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::natural	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::natural	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::natural	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 2:8::natural	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 1:8::natural	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::natural	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::natural	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::natural	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::natural-gauss	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 1.7784906e+08
+@@ 2:8::natural-gauss	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 1.7784906e+08
+@@ 1:8::natural-gauss	statvolt	
+        Definition: dyne cm / statamp sec = 3509.4417 eV
+@@ 2:8::natural-gauss	statvolt	
+        Definition: dyne cm / statamp sec = 3509.4417 eV
+@@ 1:8::natural-gauss	statampere	
+        Definition: statcoulomb / s = 1.1706238e-07 eV
+@@ 2:8::natural-gauss	statampere	
+        Definition: statcoulomb / s = 1.1706238e-07 eV
+@@ 1:8::natural-gauss	gauss	
+        Definition: maxwell / cm^2 = 0.069250754 eV^2
+@@ 2:8::natural-gauss	gauss	
+        Definition: maxwell / cm^2 = 0.069250754 eV^2
+@@ 1:8::natural-gauss	oersted	
+        Definition: gauss / mu0 = 0.069250754 eV^2
+@@ 2:8::natural-gauss	oersted	
+        Definition: gauss / mu0 = 0.069250754 eV^2
+@@ 1:8::natural-gauss	tesla	
+        Definition: Wb/m^2 = 692.50754 eV^2
+@@ 2:8::natural-gauss	tesla	
+        Definition: Wb/m^2 = 692.50754 eV^2
+@@ 1:8::natural-gauss	coulomb	
+        Definition: A s = 5.3317806e+17
+@@ 2:8::natural-gauss	coulomb	
+        Definition: A s = 5.3317806e+17
+@@ 1:8::natural-gauss	volt	
+        Definition: W/A = 11.706238 eV
+@@ 2:8::natural-gauss	volt	
+        Definition: W/A = 11.706238 eV
+@@ 1:8::natural-gauss	ohm	
+        Definition: V/A = 0.03335641
+@@ 2:8::natural-gauss	ohm	
+        Definition: V/A = 0.03335641
+@@ 1:8::natural-gauss	abampere	
+        Definition: 10 A = 3509.4417 eV
+@@ 2:8::natural-gauss	abampere	
+        Definition: 10 A = 3509.4417 eV
+@@ 1:8::natural-gauss	e	
+        Definition: 1.602176634e-19 C = 0.085424543
+@@ 2:8::natural-gauss	e	
+        Definition: 1.602176634e-19 C = 0.085424543
+@@ 1:8::natural-gauss	c	
+        Definition: 1
+@@ 2:8::natural-gauss	c	
+        Definition: 1
+@@ 1:8::natural-gauss	hbar	
+        Definition: h / 2 pi = 1
+@@ 2:8::natural-gauss	hbar	
+        Definition: h / 2 pi = 1
+@@ 1:8::natural-gauss	k_C	
+        Definition: coulombconst = 1
+@@ 2:8::natural-gauss	k_C	
+        Definition: coulombconst = 1
+@@ 1:8::natural-gauss	epsilon0	
+        Definition: 1 / k_C = 1
+@@ 2:8::natural-gauss	epsilon0	
+        Definition: 1 / k_C = 1
+@@ 1:8::natural-gauss	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 2:8::natural-gauss	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 1:8::natural-gauss	electronmass	
+        Definition: 5.48579909065e-4 u = 510998.95 eV
+@@ 2:8::natural-gauss	electronmass	
+        Definition: 5.48579909065e-4 u = 510998.95 eV
+@@ 1:8::natural-gauss	planckmass	
+        Definition: sqrt(hbar c / G) = 1.2208901e+28 eV
+@@ 2:8::natural-gauss	planckmass	
+        Definition: sqrt(hbar c / G) = 1.2208901e+28 eV
+@@ 1:8::natural-gauss	bohrradius	
+        Definition: hbar / alpha m_e c = 0.00026817276 / eV
+@@ 2:8::natural-gauss	bohrradius	
+        Definition: hbar / alpha m_e c = 0.00026817276 / eV
+@@ 1:8::natural-gauss	hartree	
+        Definition: 4.3597447222071e-18 J = 27.211386 eV
+@@ 2:8::natural-gauss	hartree	
+        Definition: 4.3597447222071e-18 J = 27.211386 eV
+@@ 1:8::natural-gauss	eV	
+        Definition: 1 eV
+@@ 2:8::natural-gauss	eV	
+        Definition: 1 eV
+@@ 1:8::natural-gauss	kg	
+        Definition: (c_SI^2 / e_SI) eV = 5.6095886e+35 eV
+@@ 2:8::natural-gauss	kg	
+        Definition: (c_SI^2 / e_SI) eV = 5.6095886e+35 eV
+@@ 1:8::natural-gauss	m	
+        Definition: e_SI / hbar_SI c_SI eV = 5067730.7 / eV
+@@ 2:8::natural-gauss	m	
+        Definition: e_SI / hbar_SI c_SI eV = 5067730.7 / eV
+@@ 1:8::natural-gauss	s	
+        Definition: e_SI / hbar_SI eV = 1.5192674e+15 / eV
+@@ 2:8::natural-gauss	s	
+        Definition: e_SI / hbar_SI eV = 1.5192674e+15 / eV
+@@ 1:8::natural-gauss	K	
+        Definition: (k_SI / e_SI) eV = 8.6173333e-05 eV
+@@ 2:8::natural-gauss	K	
+        Definition: (k_SI / e_SI) eV = 8.6173333e-05 eV
+@@ 1:8::natural-gauss	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::natural-gauss	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::natural-gauss	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::natural-gauss	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::natural-gauss	1 electronmass	eV
+	* 510998.95
+	/ 1.9569512e-06
+@@ 2:8::natural-gauss	1 electronmass	eV
+	1 electronmass = 510998.95 eV
+	1 electronmass = (1 / 1.9569512e-06) eV
+@@ 1:8::natural-gauss	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::natural-gauss	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::natural-gauss	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::natural-gauss	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::natural-gauss	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 2:8::natural-gauss	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.00058070487
+@@ 1:8::natural-gauss	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::natural-gauss	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::natural-gauss	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::natural-gauss	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::planck	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 6.3045849e+08
+@@ 2:8::planck	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 6.3045849e+08
+@@ 1:8::planck	statvolt	
+        Definition: dyne cm / statamp sec = 8.1087988e-26
+@@ 2:8::planck	statvolt	
+        Definition: dyne cm / statamp sec = 8.1087988e-26
+@@ 1:8::planck	statampere	
+        Definition: statcoulomb / s = 3.3989571e-35
+@@ 2:8::planck	statampere	
+        Definition: statcoulomb / s = 3.3989571e-35
+@@ 1:8::planck	gauss	
+        Definition: maxwell / cm^2 = 1.3105887e-58
+@@ 2:8::planck	gauss	
+        Definition: maxwell / cm^2 = 1.3105887e-58
+@@ 1:8::planck	oersted	
+        Definition: gauss / mu0 = 1.3105887e-58
+@@ 2:8::planck	oersted	
+        Definition: gauss / mu0 = 1.3105887e-58
+@@ 1:8::planck	tesla	
+        Definition: Wb/m^2 = 1.3105887e-54
+@@ 2:8::planck	tesla	
+        Definition: Wb/m^2 = 1.3105887e-54
+@@ 1:8::planck	coulomb	
+        Definition: A s = 1.890067e+18
+@@ 2:8::planck	coulomb	
+        Definition: A s = 1.890067e+18
+@@ 1:8::planck	volt	
+        Definition: W/A = 2.7048041e-28
+@@ 2:8::planck	volt	
+        Definition: W/A = 2.7048041e-28
+@@ 1:8::planck	ohm	
+        Definition: V/A = 0.0026544187
+@@ 2:8::planck	ohm	
+        Definition: V/A = 0.0026544187
+@@ 1:8::planck	abampere	
+        Definition: 10 A = 1.0189817e-24
+@@ 2:8::planck	abampere	
+        Definition: 10 A = 1.0189817e-24
+@@ 1:8::planck	e	
+        Definition: 1.602176634e-19 C = 0.30282212
+@@ 2:8::planck	e	
+        Definition: 1.602176634e-19 C = 0.30282212
+@@ 1:8::planck	c	
+        Definition: 1
+@@ 2:8::planck	c	
+        Definition: 1
+@@ 1:8::planck	hbar	
+        Definition: h / 2 pi = 1
+@@ 2:8::planck	hbar	
+        Definition: h / 2 pi = 1
+@@ 1:8::planck	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 2:8::planck	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 1:8::planck	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 2:8::planck	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 1:8::planck	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 2:8::planck	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 1:8::planck	electronmass	
+        Definition: 5.48579909065e-4 u = 4.1854622e-23
+@@ 2:8::planck	electronmass	
+        Definition: 5.48579909065e-4 u = 4.1854622e-23
+@@ 1:8::planck	planckmass	
+        Definition: sqrt(hbar c / G) = 1
+@@ 2:8::planck	planckmass	
+        Definition: sqrt(hbar c / G) = 1
+@@ 1:8::planck	bohrradius	
+        Definition: hbar / alpha m_e c = 3.2740948e+24
+@@ 2:8::planck	bohrradius	
+        Definition: hbar / alpha m_e c = 3.2740948e+24
+@@ 1:8::planck	hartree	
+        Definition: 4.3597447222071e-18 J = 2.2288153e-27
+@@ 2:8::planck	hartree	
+        Definition: 4.3597447222071e-18 J = 2.2288153e-27
+@@ 1:8::planck	eV	
+        Definition: e V = 8.1907452e-29
+@@ 2:8::planck	eV	
+        Definition: e V = 8.1907452e-29
+@@ 1:8::planck	kg	
+        Definition: sqrt(G_SI / hbar_SI c_SI) = 45946711
+@@ 2:8::planck	kg	
+        Definition: sqrt(G_SI / hbar_SI c_SI) = 45946711
+@@ 1:8::planck	m	
+        Definition: s / c_SI = 6.1871424e+34
+@@ 2:8::planck	m	
+        Definition: s / c_SI = 6.1871424e+34
+@@ 1:8::planck	s	
+        Definition: c_SI^2 / hbar_SI kg = 1.8548586e+43
+@@ 2:8::planck	s	
+        Definition: c_SI^2 / hbar_SI kg = 1.8548586e+43
+@@ 1:8::planck	K	
+        Definition: k_SI / hbar_SI s = 7.0582381e-33
+@@ 2:8::planck	K	
+        Definition: k_SI / hbar_SI s = 7.0582381e-33
+@@ 1:8::planck	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::planck	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::planck	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::planck	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::planck	1 electronmass	eV
+	* 510998.95
+	/ 1.9569512e-06
+@@ 2:8::planck	1 electronmass	eV
+	1 electronmass = 510998.95 eV
+	1 electronmass = (1 / 1.9569512e-06) eV
+@@ 1:8::planck	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::planck	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::planck	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::planck	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::planck	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 2:8::planck	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 1:8::planck	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::planck	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::planck	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::planck	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::planck-red	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 6.3045849e+08
+@@ 2:8::planck-red	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 6.3045849e+08
+@@ 1:8::planck-red	statvolt	
+        Definition: dyne cm / statamp sec = 4.0651489e-25
+@@ 2:8::planck-red	statvolt	
+        Definition: dyne cm / statamp sec = 4.0651489e-25
+@@ 1:8::planck-red	statampere	
+        Definition: statcoulomb / s = 1.7039844e-34
+@@ 2:8::planck-red	statampere	
+        Definition: statcoulomb / s = 1.7039844e-34
+@@ 1:8::planck-red	gauss	
+        Definition: maxwell / cm^2 = 3.2938686e-57
+@@ 2:8::planck-red	gauss	
+        Definition: maxwell / cm^2 = 3.2938686e-57
+@@ 1:8::planck-red	oersted	
+        Definition: gauss / mu0 = 3.2938686e-57
+@@ 2:8::planck-red	oersted	
+        Definition: gauss / mu0 = 3.2938686e-57
+@@ 1:8::planck-red	tesla	
+        Definition: Wb/m^2 = 3.2938686e-53
+@@ 2:8::planck-red	tesla	
+        Definition: Wb/m^2 = 3.2938686e-53
+@@ 1:8::planck-red	coulomb	
+        Definition: A s = 1.890067e+18
+@@ 2:8::planck-red	coulomb	
+        Definition: A s = 1.890067e+18
+@@ 1:8::planck-red	volt	
+        Definition: W/A = 1.3559877e-27
+@@ 2:8::planck-red	volt	
+        Definition: W/A = 1.3559877e-27
+@@ 1:8::planck-red	ohm	
+        Definition: V/A = 0.0026544187
+@@ 2:8::planck-red	ohm	
+        Definition: V/A = 0.0026544187
+@@ 1:8::planck-red	abampere	
+        Definition: 10 A = 5.1084167e-24
+@@ 2:8::planck-red	abampere	
+        Definition: 10 A = 5.1084167e-24
+@@ 1:8::planck-red	e	
+        Definition: 1.602176634e-19 C = 0.30282212
+@@ 2:8::planck-red	e	
+        Definition: 1.602176634e-19 C = 0.30282212
+@@ 1:8::planck-red	c	
+        Definition: 1
+@@ 2:8::planck-red	c	
+        Definition: 1
+@@ 1:8::planck-red	hbar	
+        Definition: h / 2 pi = 1
+@@ 2:8::planck-red	hbar	
+        Definition: h / 2 pi = 1
+@@ 1:8::planck-red	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 2:8::planck-red	k_C	
+        Definition: coulombconst = 1 / 4 pi = 0.079577472
+@@ 1:8::planck-red	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 2:8::planck-red	epsilon0	
+        Definition: 1 / 4 pi k_C = 1
+@@ 1:8::planck-red	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 2:8::planck-red	mu0	
+        Definition: 1 / epsilon0 = 1
+@@ 1:8::planck-red	electronmass	
+        Definition: 5.48579909065e-4 u = 2.0982796e-22
+@@ 2:8::planck-red	electronmass	
+        Definition: 5.48579909065e-4 u = 2.0982796e-22
+@@ 1:8::planck-red	planckmass	
+        Definition: sqrt(hbar c / G) = 5.0132565
+@@ 2:8::planck-red	planckmass	
+        Definition: sqrt(hbar c / G) = 5.0132565
+@@ 1:8::planck-red	bohrradius	
+        Definition: hbar / alpha m_e c = 6.5308742e+23
+@@ 2:8::planck-red	bohrradius	
+        Definition: hbar / alpha m_e c = 6.5308742e+23
+@@ 1:8::planck-red	hartree	
+        Definition: 4.3597447222071e-18 J = 1.1173623e-26
+@@ 2:8::planck-red	hartree	
+        Definition: 4.3597447222071e-18 J = 1.1173623e-26
+@@ 1:8::planck-red	eV	
+        Definition: e V = 4.1062307e-28
+@@ 2:8::planck-red	eV	
+        Definition: e V = 4.1062307e-28
+@@ 1:8::planck-red	kg	
+        Definition: sqrt(8 pi G_SI / hbar_SI c_SI) = 2.3034265e+08
+@@ 2:8::planck-red	kg	
+        Definition: sqrt(8 pi G_SI / hbar_SI c_SI) = 2.3034265e+08
+@@ 1:8::planck-red	m	
+        Definition: s / c_SI = 1.2341564e+34
+@@ 2:8::planck-red	m	
+        Definition: s / c_SI = 1.2341564e+34
+@@ 1:8::planck-red	s	
+        Definition: c_SI^2 / hbar_SI kg = 3.6999077e+42
+@@ 2:8::planck-red	s	
+        Definition: c_SI^2 / hbar_SI kg = 3.6999077e+42
+@@ 1:8::planck-red	K	
+        Definition: k_SI / hbar_SI s = 3.5384759e-32
+@@ 2:8::planck-red	K	
+        Definition: k_SI / hbar_SI s = 3.5384759e-32
+@@ 1:8::planck-red	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::planck-red	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::planck-red	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::planck-red	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::planck-red	1 electronmass	eV
+	* 510998.95
+	/ 1.9569512e-06
+@@ 2:8::planck-red	1 electronmass	eV
+	1 electronmass = 510998.95 eV
+	1 electronmass = (1 / 1.9569512e-06) eV
+@@ 1:8::planck-red	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::planck-red	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::planck-red	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::planck-red	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::planck-red	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 2:8::planck-red	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 1:8::planck-red	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::planck-red	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::planck-red	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::planck-red	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
+@@ 1:8::hartree	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 2.0819433e+09
+@@ 2:8::hartree	statcoulomb	
+        Definition: sqrt(dyne cm^2/k_C) = 2.0819433e+09
+@@ 1:8::hartree	statvolt	
+        Definition: dyne cm / statamp sec = 11.01717
+@@ 2:8::hartree	statvolt	
+        Definition: dyne cm / statamp sec = 11.01717
+@@ 1:8::hartree	statampere	
+        Definition: statcoulomb / s = 5.0359801e-08
+@@ 2:8::hartree	statampere	
+        Definition: statcoulomb / s = 5.0359801e-08
+@@ 1:8::hartree	gauss	
+        Definition: maxwell / cm^2 = 4.2543822e-10
+@@ 2:8::hartree	gauss	
+        Definition: maxwell / cm^2 = 4.2543822e-10
+@@ 1:8::hartree	oersted	
+        Definition: gauss / mu0 = 6.3576406e-07
+@@ 2:8::hartree	oersted	
+        Definition: gauss / mu0 = 6.3576406e-07
+@@ 1:8::hartree	tesla	
+        Definition: Wb/m^2 = 4.2543822e-06
+@@ 2:8::hartree	tesla	
+        Definition: Wb/m^2 = 4.2543822e-06
+@@ 1:8::hartree	coulomb	
+        Definition: A s = 6.2415091e+18
+@@ 2:8::hartree	coulomb	
+        Definition: A s = 6.2415091e+18
+@@ 1:8::hartree	volt	
+        Definition: W/A = 0.036749322
+@@ 2:8::hartree	volt	
+        Definition: W/A = 0.036749322
+@@ 1:8::hartree	ohm	
+        Definition: V/A = 0.00024341348
+@@ 2:8::hartree	ohm	
+        Definition: V/A = 0.00024341348
+@@ 1:8::hartree	abampere	
+        Definition: 10 A = 1509.7488
+@@ 2:8::hartree	abampere	
+        Definition: 10 A = 1509.7488
+@@ 1:8::hartree	e	
+        Definition: 1.602176634e-19 C = 1
+@@ 2:8::hartree	e	
+        Definition: 1.602176634e-19 C = 1
+@@ 1:8::hartree	c	
+        Definition: 299792458 m/s = 137.036
+@@ 2:8::hartree	c	
+        Definition: 299792458 m/s = 137.036
+@@ 1:8::hartree	hbar	
+        Definition: h / 2 pi = 1
+@@ 2:8::hartree	hbar	
+        Definition: h / 2 pi = 1
+@@ 1:8::hartree	k_C	
+        Definition: coulombconst = alpha hbar c / e^2 = 1
+@@ 2:8::hartree	k_C	
+        Definition: coulombconst = alpha hbar c / e^2 = 1
+@@ 1:8::hartree	epsilon0	
+        Definition: 1 / 4 pi k_C = 0.079577472
+@@ 2:8::hartree	epsilon0	
+        Definition: 1 / 4 pi k_C = 0.079577472
+@@ 1:8::hartree	mu0	
+        Definition: 1 / epsilon0 c^2 = 0.00066917626
+@@ 2:8::hartree	mu0	
+        Definition: 1 / epsilon0 c^2 = 0.00066917626
+@@ 1:8::hartree	electronmass	
+        Definition: 5.48579909065e-4 u = 1
+@@ 2:8::hartree	electronmass	
+        Definition: 5.48579909065e-4 u = 1
+@@ 1:8::hartree	planckmass	
+        Definition: sqrt(hbar c / G) = 2.3892224e+22
+@@ 2:8::hartree	planckmass	
+        Definition: sqrt(hbar c / G) = 2.3892224e+22
+@@ 1:8::hartree	bohrradius	
+        Definition: hbar / alpha m_e c = 1
+@@ 2:8::hartree	bohrradius	
+        Definition: hbar / alpha m_e c = 1
+@@ 1:8::hartree	hartree	
+        Definition: 1
+@@ 2:8::hartree	hartree	
+        Definition: 1
+@@ 1:8::hartree	eV	
+        Definition: e V = 0.036749322
+@@ 2:8::hartree	eV	
+        Definition: e V = 0.036749322
+@@ 1:8::hartree	kg	
+        Definition: 1/electronmass_SI = 1.0977691e+30
+@@ 2:8::hartree	kg	
+        Definition: 1/electronmass_SI = 1.0977691e+30
+@@ 1:8::hartree	m	
+        Definition: alpha c_SI electronmass_SI / hbar_SI = 1.8897261e+10
+@@ 2:8::hartree	m	
+        Definition: alpha c_SI electronmass_SI / hbar_SI = 1.8897261e+10
+@@ 1:8::hartree	s	
+        Definition: alpha c_SI m = 4.1341373e+16
+@@ 2:8::hartree	s	
+        Definition: alpha c_SI m = 4.1341373e+16
+@@ 1:8::hartree	K	
+        Definition: k_SI / hbar_SI s = 3.1668116e-06
+@@ 2:8::hartree	K	
+        Definition: k_SI / hbar_SI s = 3.1668116e-06
+@@ 1:8::hartree	1 tesla	gauss
+	* 10000
+	/ 0.0001
+@@ 2:8::hartree	1 tesla	gauss
+	1 tesla = 10000 gauss
+	1 tesla = (1 / 0.0001) gauss
+@@ 1:8::hartree	1 C	statcoulomb
+	* 2.9979246e+09
+	/ 3.335641e-10
+@@ 2:8::hartree	1 C	statcoulomb
+	1 C = 2.9979246e+09 statcoulomb
+	1 C = (1 / 3.335641e-10) statcoulomb
+@@ 1:8::hartree	1 electronmass	eV
+	* 27.211386
+	/ 0.036749322
+@@ 2:8::hartree	1 electronmass	eV
+	1 electronmass = 27.211386 eV
+	1 electronmass = (1 / 0.036749322) eV
+@@ 1:8::hartree	1 m	bohrradius
+	* 1.8897261e+10
+	/ 5.2917721e-11
+@@ 2:8::hartree	1 m	bohrradius
+	1 m = 1.8897261e+10 bohrradius
+	1 m = (1 / 5.2917721e-11) bohrradius
+@@ 1:8::hartree	1 A	abampere
+	* 0.1
+	/ 10
+@@ 2:8::hartree	1 A	abampere
+	1 A = 0.1 abampere
+	1 A = (1 / 10) abampere
+@@ 1:8::hartree	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 2:8::hartree	e^2 / (4 pi epsilon0 hbar c)	
+        Definition: 0.0072973526
+@@ 1:8::hartree	1 V/m	statvolt/cm
+	* 3.335641e-05
+	/ 29979.246
+@@ 2:8::hartree	1 V/m	statvolt/cm
+	1 V/m = 3.335641e-05 statvolt/cm
+	1 V/m = (1 / 29979.246) statvolt/cm
+@@ 1:8::hartree	3 ft	cm
+	* 91.44
+	/ 0.010936133
+@@ 2:8::hartree	3 ft	cm
+	3 ft = 91.44 cm
+	3 ft = (1 / 0.010936133) cm
