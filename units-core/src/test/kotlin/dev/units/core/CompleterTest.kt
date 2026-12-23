@@ -56,6 +56,13 @@ class CompleterTest {
         assertNull(Completer.prefixAt("2.5 ", 4))
         assertNull(Completer.prefixAt("(", 1))
         assertEquals("tempF", Completer.prefixAt("tempF(75", 5))
+        // A number written against a unit is not part of the name.
+        assertEquals("lb", Completer.prefixAt("2lb", 3))
+        assertEquals("f", Completer.prefixAt("2lbf*f", 6))
+        assertEquals("kg", Completer.prefixAt("3.5kg", 5))
+        assertEquals("m", Completer.prefixAt("1e3m", 4))
+        assertNull(Completer.prefixAt("1e3", 3))
+        assertNull(Completer.prefixAt("2lb", 1)) // cursor inside the number
     }
 
     @Test fun replacesOnlyTheCurrentWord() {
@@ -63,6 +70,7 @@ class CompleterTest {
         // Cursor in the middle of a word: the whole word is replaced; the rest stays.
         assertEquals("furlongs per fortnight + 1" to 22, Completer.replaceWord("furlongs per fo + 1", 14, "fortnight"))
         assertEquals("tempF(75)" to 5, Completer.replaceWord("tem(75)", 3, "tempF"))
+        assertEquals("2lbf*ft" to 4, Completer.replaceWord("2lb*ft", 3, "lbf"))
     }
 
     @Test fun isFast() {

@@ -289,4 +289,27 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("kilosecond"), 10_000)
         rule.waitUntilAtLeastOneExists(hasText("3628.8 kilosecond"), 10_000)
     }
+
+    @Test
+    fun suggestionsCloseAfterAPickAndWorkInsideExpressions() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        // "foot" is a prefix of other names (footcandle, ...): the menu must still close on a pick.
+        haveField().performTextInput("3 foo")
+        rule.waitUntilAtLeastOneExists(hasText("foot") and hasText("12 inch"), 10_000)
+        rule.onNode(hasText("foot") and hasText("12 inch")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("3 foot"), 10_000)
+        rule.waitForIdle()
+        rule.onNode(hasText("12 inch")).assertDoesNotExist()
+
+        // A number written against a unit: "2lbf" completes "lbf".
+        wantField().performTextInput("2lb")
+        rule.waitUntilAtLeastOneExists(hasText("lbf") and hasText("lb force"), 10_000)
+        rule.onNode(hasText("lbf") and hasText("lb force")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("2lbf"), 10_000)
+        // ... and after an operator.
+        wantField().performTextInput("*f")
+        rule.waitUntilAtLeastOneExists(hasText("ft") and hasText("foot"), 10_000)
+        rule.onNode(hasText("ft") and hasText("foot")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("2lbf*ft"), 10_000)
+    }
 }

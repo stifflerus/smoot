@@ -307,6 +307,9 @@ private fun UnitField(
                         val (newText, newCursor) = Completer.replaceWord(value.text, cursor, s.name)
                         value = TextFieldValue(newText, TextRange(newCursor))
                         onTextChange(newText)
+                        // Stay closed after a pick, even if the name starts longer ones
+                        // ("foot" of "footcandle"), until the user types or moves the cursor.
+                        dismissedFor = "$newCursor:${Completer.prefixAt(newText, newCursor)}"
                     },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
