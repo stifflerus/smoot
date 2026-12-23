@@ -14,9 +14,8 @@ import dev.units.core.SearchEntry
 import dev.units.core.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -30,7 +29,7 @@ data class HistoryEntry(val have: String, val want: String, val result: ResultVi
  * The engine keeps mutable state (the previous result, function parameters), so every call
  * runs on one single-threaded dispatcher.
  */
-@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val engineDispatcher = Dispatchers.Default.limitedParallelism(1)
     private var units: Units? = null
@@ -63,9 +62,20 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
             }
             units = loaded
             status = DatabaseStatus.Ready(loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount)
+            // collectLatest cancels the pending evaluation whenever a field changes, so the
+            // delays act as a debounce. Errors wait longer: a half-typed expression is usually
+            // invalid, and the last good result stays up until the user pauses.
             snapshotFlow { have to want }
-                .debounce(120)
-                .collectLatest { (h, w) -> result = evaluate(h, w, commit = false) }
+                .collectLatest { (h, w) ->
+                    if (h.isBlank()) {
+                        result = null
+                        return@collectLatest
+                    }
+                    delay(PREVIEW_DELAY_MS)
+                    val r = evaluate(h, w, commit = false)
+                    if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
+                    result = r
+                }
         }
     }
 
@@ -133,6 +143,8 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val KEY_HAVE = "have"
         const val KEY_WANT = "want"
         const val MAX_HISTORY = 100
+        const val PREVIEW_DELAY_MS = 500L
+        const val ERROR_DELAY_MS = 1200L
     }
 }
 
