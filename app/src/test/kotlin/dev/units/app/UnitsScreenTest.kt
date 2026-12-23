@@ -201,4 +201,47 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("3.335641e-10 A s"), 10_000)
         rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
     }
+
+    @Test
+    fun currencyRatesUpdateFromSettings() {
+        try {
+            rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+            haveField().performTextInput("10 US$")
+            wantField().performTextInput("uaedirham")
+            rule.waitUntilAtLeastOneExists(hasText("36.725 uaedirham"), 10_000)
+
+            rule.onNode(hasContentDescription("Settings")).performClick()
+            val bundled = "Currency exchange rates from exchangerate-api.com (USD base) on 2024-02-18."
+            rule.onNode(hasText(bundled)).performScrollTo()
+
+            // Offline: the bundled rates stay.
+            CurrencyRepository.fetch = { throw java.io.IOException("offline") }
+            rule.onNode(hasText("Update rates")).performScrollTo().performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Could not update", substring = true), 10_000)
+            rule.onNode(hasText(bundled)).assertExists()
+
+            CurrencyRepository.fetch = { url ->
+                assertEquals("https://open.er-api.com/v6/latest/USD", url)
+                """{"result":"success","time_last_update_unix":1766448001,"time_next_update_unix":4102444800,
+                   "base_code":"USD","rates":{"USD":1,"AED":4,"EUR":0.85,"GBP":0.75}}"""
+            }
+            rule.onNode(hasText("Update rates")).performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Rates updated."), 10_000)
+            rule.waitUntilAtLeastOneExists(
+                hasText("Currency exchange rates from exchangerate-api.com (USD base) on 2025-12-23."), 10_000,
+            )
+            rule.onNode(hasText("Rates By Exchange Rate API")).performScrollTo()
+            rule.onRoot().captureRoboImage("screenshots/11_currency.png")
+
+            // The server's next update is in the future: no second download.
+            CurrencyRepository.fetch = { error("should not download again") }
+            rule.onNode(hasText("Update rates")).performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Already the latest rates", substring = true), 10_000)
+
+            rule.activity.onBackPressedDispatcher.onBackPressed()
+            rule.waitUntilAtLeastOneExists(hasText("40 uaedirham"), 10_000)
+        } finally {
+            CurrencyRepository.fetch = { error("no network in tests") }
+        }
+    }
 }
