@@ -24,6 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AssistChip
@@ -47,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +63,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -76,7 +80,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UnitsScreen(vm: UnitsViewModel) {
+fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -89,6 +93,9 @@ fun UnitsScreen(vm: UnitsViewModel) {
                         IconButton(onClick = vm::clearHistory) {
                             Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.clear_history))
                         }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -125,6 +132,17 @@ fun UnitsScreen(vm: UnitsViewModel) {
             onDismiss = vm::dismissConformable,
         )
     }
+
+    vm.searchTarget?.let { target ->
+        SearchSheet(
+            target = target,
+            query = vm.searchQuery,
+            results = vm.searchResults,
+            onQueryChange = vm::onSearchQueryChange,
+            onPick = vm::pickSearchResult,
+            onDismiss = vm::dismissSearch,
+        )
+    }
 }
 
 @Composable
@@ -147,7 +165,12 @@ private fun QueryFields(vm: UnitsViewModel) {
             singleLine = true,
             isError = haveError != null,
             supportingText = { SupportingLine(haveError) },
-            trailingIcon = { ClearButton(vm.have.isNotEmpty()) { vm.onHaveChange("") } },
+            trailingIcon = {
+                Row {
+                    SearchButton(R.string.search_have) { vm.openSearch(Answer.Field.HAVE) }
+                    ClearButton(vm.have.isNotEmpty()) { vm.onHaveChange("") }
+                }
+            },
             keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { wantFocus.requestFocus() }),
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
@@ -174,6 +197,7 @@ private fun QueryFields(vm: UnitsViewModel) {
             supportingText = { SupportingLine(wantError) },
             trailingIcon = {
                 Row {
+                    SearchButton(R.string.search_want) { vm.openSearch(Answer.Field.WANT) }
                     ClearButton(vm.want.isNotEmpty()) { vm.onWantChange("") }
                     IconButton(onClick = { vm.submit(); keyboard?.hide() }, enabled = vm.have.isNotBlank()) {
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -214,6 +238,11 @@ private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     if (visible) {
         IconButton(onClick = onClick) { Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear)) }
     }
+}
+
+@Composable
+private fun SearchButton(description: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(Icons.Filled.Search, contentDescription = stringResource(description)) }
 }
 
 @Composable
@@ -325,6 +354,63 @@ private fun ConformableSheet(
                 ListItem(
                     headlineContent = { Text(e.name, fontFamily = FontFamily.Monospace) },
                     supportingContent = { Text(e.definition, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.clickable { onPick(e.name) },
+                )
+            }
+        }
+    }
+}
+
+/** GNU units' `search` command: units whose names contain the text, with their definitions. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchSheet(
+    target: Answer.Field,
+    query: String,
+    results: List<dev.units.core.SearchEntry>?,
+    onQueryChange: (String) -> Unit,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Text(
+                stringResource(if (target == Answer.Field.HAVE) R.string.search_title_have else R.string.search_title_want),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                label = { Text(stringResource(R.string.search_label)) },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = { ClearButton(query.isNotEmpty()) { onQueryChange("") } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+            val count = results?.size
+            Text(
+                when {
+                    query.isEmpty() -> stringResource(R.string.search_hint)
+                    count == null -> ""
+                    count == 0 -> stringResource(R.string.search_none, query)
+                    else -> pluralStringResource(R.plurals.search_count, count, count)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        LazyColumn(Modifier.imePadding()) {
+            items(results.orEmpty(), key = { it.name }) { e ->
+                ListItem(
+                    headlineContent = { Text(e.name, fontFamily = FontFamily.Monospace) },
+                    supportingContent = { Text(e.definition, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.clickable { onPick(e.name) },
                 )
             }

@@ -5,8 +5,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.units.core.Answer
 import dev.units.core.Database
@@ -30,7 +31,8 @@ data class HistoryEntry(val have: String, val want: String, val result: ResultVi
  * runs on one single-threaded dispatcher.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
+class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
+    val settings = AppSettings(app)
     private val engineDispatcher = Dispatchers.Default.limitedParallelism(1)
     private var units: Units? = null
 
@@ -53,7 +55,30 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var conformable by mutableStateOf<List<SearchEntry>?>(null)
         private set
 
+    /** The field a unit search was opened from, or null while the search sheet is closed. */
+    var searchTarget by mutableStateOf<Answer.Field?>(null)
+        private set
+    var searchQuery by mutableStateOf("")
+        private set
+
+    /** Units whose names contain [searchQuery] (GNU units' `search`), or null while searching. */
+    var searchResults by mutableStateOf<List<SearchEntry>?>(emptyList())
+        private set
+
     init {
+        viewModelScope.launch {
+            snapshotFlow { searchQuery }
+                .collectLatest { q ->
+                    if (q.isEmpty()) {
+                        searchResults = emptyList()
+                        return@collectLatest
+                    }
+                    searchResults = null
+                    delay(SEARCH_DELAY_MS)
+                    val u = units ?: return@collectLatest
+                    searchResults = withContext(engineDispatcher) { u.search(q) }
+                }
+        }
         viewModelScope.launch {
             val loaded = withContext(engineDispatcher) {
                 val l = Locale.getDefault()
@@ -65,8 +90,9 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
             // collectLatest cancels the pending evaluation whenever a field changes, so the
             // delays act as a debounce. Errors wait longer: a half-typed expression is usually
             // invalid, and the last good result stays up until the user pauses.
-            snapshotFlow { have to want }
-                .collectLatest { (h, w) ->
+            // Reading settings here re-runs the preview when a setting changes.
+            snapshotFlow { Triple(have, want, settings.digits) }
+                .collectLatest { (h, w, _) ->
                     if (h.isBlank()) {
                         result = null
                         return@collectLatest
@@ -119,10 +145,14 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun loadConformable() {
         val h = have
+        val digits = settings.digits
         conformable = null
         viewModelScope.launch {
             val u = units ?: return@launch
-            conformable = withContext(engineDispatcher) { u.conformable(h) } ?: emptyList()
+            conformable = withContext(engineDispatcher) {
+                u.precision = digits
+                u.conformable(h)
+            } ?: emptyList()
         }
     }
 
@@ -130,10 +160,37 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
         conformable = null
     }
 
+    /** Opens unit search; a picked name goes into [field]. */
+    fun openSearch(field: Answer.Field) {
+        searchQuery = ""
+        searchTarget = field
+    }
+
+    fun onSearchQueryChange(value: String) {
+        searchQuery = value
+    }
+
+    fun pickSearchResult(name: String) {
+        when (searchTarget) {
+            Answer.Field.HAVE -> onHaveChange(name)
+            Answer.Field.WANT -> onWantChange(name)
+            null -> {}
+        }
+        dismissSearch()
+    }
+
+    fun dismissSearch() {
+        searchTarget = null
+        searchQuery = ""
+    }
+
     private suspend fun evaluate(h: String, w: String, commit: Boolean): ResultView? {
         val u = units ?: return null
         if (h.isBlank()) return null
+        // Settings are Compose state, read on the main thread and handed to the engine thread.
+        val digits = settings.digits
         return withContext(engineDispatcher) {
+            u.precision = digits
             val answer: Answer = u.convert(h, w, commit)
             ResultView.from(h.trim(), answer)
         }
@@ -145,6 +202,7 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val MAX_HISTORY = 100
         const val PREVIEW_DELAY_MS = 500L
         const val ERROR_DELAY_MS = 1200L
+        const val SEARCH_DELAY_MS = 150L
     }
 }
 

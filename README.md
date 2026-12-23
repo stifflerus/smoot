@@ -30,10 +30,11 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 ## Fidelity testing
 
 `units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.23 binary for
-8,140 queries:
+10,168 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
+- the same corpus again with `-d 1`, `-d 4` and `-d 15` (significant digits)
 - the definition of every unit, prefix and function name in the data files
 
 `GoldenTest` requires this port to print identical text for every case, and it currently does.
@@ -53,6 +54,11 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/de
   `_name = expr` variables work as in GNU units.
 - **Compatible units** opens a bottom sheet listing units conformable with "You have"
   (GNU units' `?`), with a filter. Tapping one fills "You want".
+- **Search** (the magnifier in each field) lists every unit, function and unit list whose name
+  contains the text, with its definition (GNU units' `search`). Tapping one fills the field the
+  search was opened from.
+- **Settings** (gear icon): significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`).
+  Settings are saved.
 - Errors point at the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi
