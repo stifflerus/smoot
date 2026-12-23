@@ -1,6 +1,8 @@
 package dev.units.app
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -112,5 +114,31 @@ class UnitsScreenTest {
         rule.onNode(hasText("fortnight") and hasText("14 day")).performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("fortnight"), 10_000)
         rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
+    }
+
+    @Test
+    fun digitsSettingChangesResultsAndPersists() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntilAtLeastOneExists(hasText("(1 / 0.010936133) cm"), 10_000)
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasContentDescription("Significant digits")).performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        rule.waitUntilAtLeastOneExists(hasText("π = 3.142    1/3 = 0.3333"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/08_settings.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // Same as units -d 4 -v '3 ft' cm
+        rule.waitUntilAtLeastOneExists(hasText("(1 / 0.01094) cm"), 10_000)
+        rule.onNode(hasText("91.44 cm")).assertExists()
+        assertEquals(4, AppSettings(rule.activity).digits)
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasContentDescription("Significant digits")).performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
+        rule.waitUntilAtLeastOneExists(hasText("15 (max)"), 10_000)
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntilAtLeastOneExists(hasText("(1 / 0.0109361329833771) cm"), 10_000)
+        assertEquals(15, AppSettings(rule.activity).digits)
     }
 }

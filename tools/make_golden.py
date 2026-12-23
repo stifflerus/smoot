@@ -3,10 +3,13 @@
 
 Usage: make_golden.py <units-binary> <data-dir> <output-file>
 
-Runs the reference binary non-interactively (units -f definitions.units [-v] have [want])
-for every query in tools/corpus.txt, at default and -v verbosity, and for every unit,
-prefix and function name in the data files (have = name, no want: the definition).
-The output file is read by GoldenTest.kt.
+Runs the reference binary non-interactively (units -f definitions.units [-v] [-d N] have [want])
+for every query in tools/corpus.txt, at default and -v verbosity (and again with a few -d
+values), and for every unit, prefix and function name in the data files (have = name, no
+want: the definition). The output file is read by GoldenTest.kt.
+
+Each case starts with a header line "@@ <verbose>[:<digits>]\t<have>\t<want>"; digits is
+left out for the default of 8.
 """
 import concurrent.futures
 import os
@@ -22,10 +25,15 @@ env.pop("UNITS_SYSTEM", None)
 env.pop("UNITS_ENGLISH", None)
 
 
-def run(verbose, have, want):
+DIGITS = (1, 4, 15)  # extra -d values replayed over the corpus
+
+
+def run(verbose, have, want, digits=None):
     args = [binary, "-f", defs]
     if verbose == 2:
         args.append("-v")
+    if digits is not None:
+        args += ["-d", str(digits)]
     args.append("--")  # so inputs like "-3 m" are not read as options
     args.append(have)
     if want:
@@ -35,14 +43,17 @@ def run(verbose, have, want):
 
 
 queries = []
+corpus = []
 with open(os.path.join(here, "corpus.txt"), encoding="utf-8") as f:
     for line in f:
         line = line.rstrip("\n")
         if not line or line.startswith("#"):
             continue
         have, _, want = line.partition("\t")
-        for v in (1, 2):
-            queries.append((v, have, want))
+        corpus.append((have, want))
+for have, want in corpus:
+    for v in (1, 2):
+        queries.append((v, have, want))
 
 names = set()
 for fn in ("definitions.units", "elements.units", "currency.units", "cpi.units"):
@@ -58,11 +69,17 @@ for fn in ("definitions.units", "elements.units", "currency.units", "cpi.units")
             names.add(name)
 for n in sorted(names):
     queries.append((1, n, ""))
+for d in DIGITS:
+    for have, want in corpus:
+        for v in (1, 2):
+            queries.append((v, have, want, d))
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
     results = list(ex.map(lambda q: run(*q), queries))
 
 with open(outfile, "w", encoding="utf-8") as out:
-    for (v, have, want), res in zip(queries, results):
-        out.write(f"@@ {v}\t{have}\t{want}\n{res}\n")
+    for q, res in zip(queries, results):
+        v, have, want = q[:3]
+        tag = f"{v}:{q[3]}" if len(q) > 3 else f"{v}"
+        out.write(f"@@ {tag}\t{have}\t{want}\n{res}\n")
 print(f"wrote {len(queries)} cases to {outfile}")
