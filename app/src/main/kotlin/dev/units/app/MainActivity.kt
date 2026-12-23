@@ -25,7 +25,13 @@ class MainActivity : ComponentActivity() {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 if (showSettings) {
                     BackHandler { showSettings = false }
-                    SettingsScreen(vm.settings, onBack = { showSettings = false })
+                    SettingsScreen(
+                        vm.settings,
+                        onBack = { showSettings = false },
+                        status = vm.status,
+                        currencyRefresh = vm.currencyRefresh,
+                        onRefreshCurrency = vm::refreshCurrency,
+                    )
                 } else {
                     UnitsScreen(vm, onOpenSettings = { showSettings = true })
                 }

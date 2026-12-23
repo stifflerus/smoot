@@ -65,4 +65,11 @@
     <string name="system_planck_red_desc">Rationalized, reduced Planck units: ħ = c = k = ε0 = 8πG = 1</string>
     <string name="system_hartree">Hartree</string>
     <string name="system_hartree_desc">Atomic units: mₑ = ħ = e = 1/(4πε0) = bohr radius = 1</string>
+    <string name="currency_title">Currency rates</string>
+    <string name="currency_refresh">Update rates</string>
+    <string name="currency_updated">Rates updated.</string>
+    <string name="currency_current">Already the latest rates. The server updates once a day; next update %1$s.</string>
+    <string name="currency_failed">Could not update: %1$s. Using the rates above.</string>
+    <string name="currency_attribution">Rates By Exchange Rate API</string>
+    <string name="currency_summary">Downloads current exchange rates and rewrites currency.units, like GNU units\' units_cur. Without a download, or offline, the rates bundled with the app are used. Bitcoin and precious metal prices and US consumer price index data (cpi.units) stay as bundled.</string>
 </resources>

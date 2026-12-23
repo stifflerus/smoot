@@ -40,6 +40,9 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
 - the definition of every unit, prefix and function name in the data files
 
+`CurrencyUpdaterTest` checks that the generated `currency.units` is byte-identical to what
+`units_cur` writes for the same server reply.
+
 `GoldenTest` requires this port to print identical text for every case, and it currently does.
 To regenerate the data after changing the corpus or data files:
 
@@ -63,7 +66,11 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/de
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
   Planck, Hartree: GNU units' `-u`; a chip on the main screen shows a non-SI system), result style (Full, i.e. `-v`, optionally without the reciprocal
   line as with `-1`; or Number only, i.e. `-t`, where copy gives just the number) and
-  significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`). Settings are saved.
+  significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`), and **currency rates**:
+  "Update rates" downloads current exchange rates from exchangerate-api.com's open endpoint and
+  rewrites `currency.units` in app storage as GNU units' `units_cur` does (the bundled file
+  stays as the fallback). Bitcoin and metal prices and `cpi.units` stay as bundled. Settings
+  are saved.
 - Errors point at the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi

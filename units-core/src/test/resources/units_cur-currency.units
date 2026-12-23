@@ -1,0 +1,376 @@
+# ISO Currency Codes
+
+ATS                    austriaschilling
+BEF                    belgiumfranc
+CYP                    cypruspound
+EEK                    estoniakroon
+FIM                    finlandmarkka
+FRF                    francefranc
+DEM                    germanymark
+GRD                    greecedrachma
+IEP                    irelandpunt
+ITL                    italylira
+LVL                    latvialats
+LTL                    lithuanialitas
+LUF                    luxembourgfranc
+MTL                    maltalira
+SKK                    slovakiakoruna
+SIT                    sloveniatolar
+ESP                    spainpeseta
+NLG                    netherlandsguilder
+PTE                    portugalescudo
+CVE                    capeverdeescudo
+BGN                    bulgarialev
+BAM                    bosniaconvertiblemark
+KMF                    comorosfranc
+XOF                    westafricafranc
+XPF                    cfpfranc
+XAF                    centralafricacfafranc
+AED                    uaedirham
+AFN                    afghanistanafghani
+ALL                    albanialek
+AMD                    armeniadram
+ANG                    antillesguilder
+AOA                    angolakwanza
+ARS                    argentinapeso
+AUD                    australiadollar
+AWG                    arubaflorin
+AZN                    azerbaijanmanat
+BBD                    barbadosdollar
+BDT                    bangladeshtaka
+BHD                    bahraindinar
+BIF                    burundifranc
+BMD                    bermudadollar
+BND                    bruneidollar
+BOB                    boliviaboliviano
+BRL                    brazilreal
+BSD                    bahamasdollar
+BTN                    bhutanngultrum
+BWP                    botswanapula
+BYN                    belarusruble
+BYR                    oldbelarusruble
+BZD                    belizedollar
+CAD                    canadadollar
+CDF                    drcfranccongolais
+CHF                    swissfranc
+CLP                    chilepeso
+CNY                    chinayuan
+COP                    colombiapeso
+CRC                    costaricacolon
+CUP                    cubapeso
+CZK                    czechiakoruna
+DJF                    djiboutifranc
+DKK                    denmarkkrone
+DOP                    dominicanrepublicpeso
+DZD                    algeriadinar
+EGP                    egyptpound
+ERN                    eritreanakfa
+ETB                    ethiopiabirr
+EUR                    euro
+FJD                    fijidollar
+FKP                    falklandislandspound
+GBP                    ukpound
+GEL                    georgialari
+GHS                    ghanacedi
+GIP                    gibraltarpound
+GMD                    gambiadalasi
+GNF                    guineafranc
+GTQ                    guatemalaquetzal
+GYD                    guyanadollar
+HKD                    hongkongdollar
+HNL                    honduraslempira
+HRK                    croatiakuna
+HTG                    haitigourde
+HUF                    hungaryforint
+IDR                    indonesiarupiah
+ILS                    israelnewshekel
+INR                    indiarupee
+IQD                    iraqdinar
+IRR                    iranrial
+ISK                    icelandkrona
+JMD                    jamaicadollar
+JOD                    jordandinar
+JPY                    japanyen
+KES                    kenyaschilling
+KGS                    kyrgyzstansom
+KHR                    cambodiariel
+KRW                    southkoreawon
+KWD                    kuwaitdinar
+KYD                    caymanislandsdollar
+KZT                    kazakhstantenge
+LAK                    laokip
+LBP                    lebanonpound
+LKR                    srilankarupee
+LRD                    liberiadollar
+LSL                    lesotholoti
+LYD                    libyadinar
+MAD                    moroccodirham
+MDL                    moldovaleu
+MGA                    madagascarariary
+MKD                    macedoniadenar
+MMK                    myanmarkyat
+MNT                    mongoliatugrik
+MOP                    macaupataca
+MRO                    mauritaniaoldouguiya
+MRU                    mauritaniaouguiya
+MUR                    mauritiusrupee
+MVR                    maldiverufiyaa
+MWK                    malawikwacha
+MXN                    mexicopeso
+MYR                    malaysiaringgit
+MZN                    mozambiquemetical
+NAD                    namibiadollar
+NGN                    nigerianaira
+NIO                    nicaraguacordobaoro
+NOK                    norwaykrone
+NPR                    nepalrupee
+NZD                    newzealanddollar
+OMR                    omanrial
+PAB                    panamabalboa
+PEN                    perunuevosol
+PGK                    papuanewguineakina
+PHP                    philippinepeso
+PKR                    pakistanrupee
+PLN                    polandzloty
+PYG                    paraguayguarani
+QAR                    qatarrial
+RON                    romanianewlei
+RSD                    serbiadinar
+RUB                    russiaruble
+RWF                    rwandafranc
+SAR                    saudiarabiariyal
+SBD                    solomonislandsdollar
+SCR                    seychellesrupee
+SDG                    sudanpound
+SEK                    swedenkrona
+SGD                    singaporedollar
+SHP                    sainthelenapound
+SOS                    somaliaschilling
+SRD                    surinamedollar
+SSP                    southsudanpound
+STN                    saotome&principedobra
+SYP                    syriapound
+SZL                    swazilandlilangeni
+THB                    thailandbaht
+TJS                    tajikistansomoni
+TMT                    turkmenistanmanat
+TND                    tunisiadinar
+TOP                    tongapa'anga
+TRY                    turkeylira
+TTD                    trinidadandtobagodollar
+TWD                    taiwandollar
+TZS                    tanzaniashilling
+UAH                    ukrainehryvnia
+UGX                    ugandaschilling
+USD                    US$
+UYU                    uruguaypeso
+UZS                    uzbekistansum
+VES                    venezuelabolivarsoberano
+VND                    vietnamdong
+VUV                    vanuatuvatu
+WST                    samoatala
+XCD                    eastcaribbeandollar
+XDR                    specialdrawingrights
+YER                    yemenrial
+ZAR                    southafricarand
+ZMW                    zambiakwacha
+FOK                    faroeislandskróna
+GGP                    guernseypound
+IMP                    isleofmanpound
+JEP                    jerseypound
+KID                    kiribatidollar
+TVD                    tuvaludollar
+
+# Currency exchange rates source 
+
+!message Currency exchange rates from exchangerate-api.com (USD base) on 2026-12-23
+
+austriaschilling          1|13.7603 euro
+belgiumfranc              1|40.3399 euro
+cypruspound               1|0.585274 euro
+estoniakroon              1|15.6466 euro # Equal to 1|8 germanymark
+finlandmarkka             1|5.94573 euro
+francefranc               1|6.55957 euro
+germanymark               1|1.95583 euro
+greecedrachma             1|340.75 euro
+irelandpunt               1|0.787564 euro
+italylira                 1|1936.27 euro
+latvialats                1|0.702804 euro
+lithuanialitas            1|3.4528 euro
+luxembourgfranc           1|40.3399 euro
+maltalira                 1|0.4293 euro
+slovakiakoruna            1|30.1260 euro
+sloveniatolar             1|239.640 euro
+spainpeseta               1|166.386 euro
+netherlandsguilder        1|2.20371 euro
+portugalescudo            1|200.482 euro
+capeverdeescudo           1|103.344675 USD
+bulgarialev               1|1.8331 USD
+bosniaconvertiblemark     1|1.83308 USD
+comorosfranc              1|461.091435 USD
+westafricafranc           1|655.957 euro
+cfpfranc                  1|119.33 euro
+centralafricacfafranc     1|614.78858 USD
+uaedirham                 1|3.709225 USD
+afghanistanafghani        1|74.393445 USD
+albanialek                1|97.347835 USD
+armeniadram               1|409.424864 USD
+antillesguilder           1|1.8079 USD
+angolakwanza              1|842.837965 USD
+argentinapeso             1|843.4005 USD
+australiadollar           1|1.546095 USD
+arubaflorin               1|1.8079 USD
+azerbaijanmanat           1|1.717075 USD
+barbadosdollar            1|2.02 USD
+bangladeshtaka            1|110.830735 USD
+bahraindinar              1|0.37976 USD
+burundifranc              1|2877.207123 USD
+bermudadollar             1|1.01 USD
+bruneidollar              1|1.360145 USD
+boliviaboliviano          1|6.983484 USD
+brazilreal                1|5.01958 USD
+bahamasdollar             1|1.01 USD
+bhutanngultrum            1|83.877892 USD
+botswanapula              1|13.841595 USD
+belarusruble              1|3.295863 USD
+oldbelarusruble           1|10000 BYN
+belizedollar              1|2.02 USD
+canadadollar              1|1.361779 USD
+drcfranccongolais         1|2762.102901 USD
+swissfranc                1|0.889719 USD
+chilepeso                 1|979.709766 USD
+chinayuan                 1|7.279797 USD
+colombiapeso              1|3941.421225 USD
+costaricacolon            1|520.212025 USD
+cubapeso                  1|24.24 USD
+czechiakoruna             1|23.848019 USD
+djiboutifranc             1|179.49821 USD
+denmarkkrone              1|6.989933 USD
+dominicanrepublicpeso     1|59.051192 USD
+algeriadinar              1|135.895609 USD
+egyptpound                1|31.209173 USD
+eritreanakfa              1|15.15 USD
+ethiopiabirr              1|57.265732 USD
+euro                      1|0.937197 USD
+fijidollar                1|2.268281 USD
+falklandislandspound      1|0.801234 USD
+ukpound                   1|0.801223 USD
+georgialari               1|2.66709 USD
+ghanacedi                 1|12.619863 USD
+gibraltarpound            1|0.801234 USD
+gambiadalasi              1|67.969049 USD
+guineafranc               1|8644.637947 USD
+guatemalaquetzal          1|7.876348 USD
+guyanadollar              1|211.452423 USD
+hongkongdollar            1|7.899575 USD
+honduraslempira           1|24.888458 USD
+croatiakuna               1|7.061628 USD
+haitigourde               1|133.416476 USD
+hungaryforint             1|364.918213 USD
+indonesiarupiah           1|15803.199235 USD
+israelnewshekel           1|3.644168 USD
+indiarupee                1|83.877906 USD
+iraqdinar                 1|1322.72341 USD
+iranrial                  1|42428.932088 USD
+icelandkrona              1|139.874266 USD
+jamaicadollar             1|158.227958 USD
+jordandinar               1|0.71609 USD
+japanyen                  1|151.701105 USD
+kenyaschilling            1|148.371379 USD
+kyrgyzstansom             1|90.346748 USD
+cambodiariel              1|4142.214112 USD
+southkoreawon             1|1346.301327 USD
+kuwaitdinar               1|0.310996 USD
+caymanislandsdollar       1|0.841666 USD
+kazakhstantenge           1|454.543134 USD
+laokip                    1|20851.058088 USD
+lebanonpound              1|15150.0 USD
+srilankarupee             1|315.416714 USD
+liberiadollar             1|193.885605 USD
+lesotholoti               1|19.069337 USD
+libyadinar                1|4.89649 USD
+moroccodirham             1|10.16559 USD
+moldovaleu                1|17.998347 USD
+madagascarariary          1|4582.47286 USD
+macedoniadenar            1|57.894823 USD
+myanmarkyat               1|2115.471063 USD
+mongoliatugrik            1|3451.408864 USD
+macaupataca               1|8.136562 USD
+mauritaniaoldouguiya      1|10 MRU
+mauritaniaouguiya         1|39.9479 USD
+mauritiusrupee            1|47.280878 USD
+maldiverufiyaa            1|15.579829 USD
+malawikwacha              1|1701.313051 USD
+mexicopeso                1|17.22729 USD
+malaysiaringgit           1|4.828226 USD
+mozambiquemetical         1|64.483323 USD
+namibiadollar             1|19.069337 USD
+nigerianaira              1|1520.368442 USD
+nicaraguacordobaoro       1|37.120166 USD
+norwaykrone               1|10.623495 USD
+nepalrupee                1|134.204627 USD
+newzealanddollar          1|1.647887 USD
+omanrial                  1|0.388342 USD
+panamabalboa              1|1.01 USD
+perunuevosol              1|3.881488 USD
+papuanewguineakina        1|3.825485 USD
+philippinepeso            1|56.504311 USD
+pakistanrupee             1|282.080005 USD
+polandzloty               1|4.064838 USD
+paraguayguarani           1|7371.342937 USD
+qatarrial                 1|3.6764 USD
+romanianewlei             1|4.667149 USD
+serbiadinar               1|109.85772 USD
+russiaruble               1|93.045929 USD
+rwandafranc               1|1284.926262 USD
+saudiarabiariyal          1|3.7875 USD
+solomonislandsdollar      1|8.609576 USD
+seychellesrupee           1|13.832196 USD
+sudanpound                1|463.028507 USD
+swedenkrona               1|10.540437 USD
+singaporedollar           1|1.360146 USD
+sainthelenapound          1|0.801234 USD
+somaliaschilling          1|576.726364 USD
+surinamedollar            1|36.738214 USD
+southsudanpound           1|1208.039852 USD
+saotome&principedobra     1|22.962359 USD
+syriapound                1|13040.137359 USD
+swazilandlilangeni        1|19.069337 USD
+thailandbaht              1|36.36352 USD
+tajikistansomoni          1|11.05304 USD
+turkmenistanmanat         1|3.533257 USD
+tunisiadinar              1|3.168357 USD
+tongapa'anga              1|2.359801 USD
+turkeylira                1|31.1758 USD
+trinidadandtobagodollar   1|6.833776 USD
+taiwandollar              1|31.640909 USD
+tanzaniashilling          1|2566.56193 USD
+ukrainehryvnia            1|38.340435 USD
+ugandaschilling           1|3930.58128 USD
+US$                       !        # Base unit, the primitive unit of currency
+uruguaypeso               1|39.481772 USD
+uzbekistansum             1|12643.089817 USD
+venezuelabolivarsoberano  1|36.699158 USD
+vietnamdong               1|24771.641874 USD
+vanuatuvatu               1|121.798034 USD
+samoatala                 1|2.754571 USD
+eastcaribbeandollar       1|2.727 USD
+specialdrawingrights      1|0.762437 USD
+yemenrial                 1|252.729928 USD
+southafricarand           1|19.069346 USD
+zambiakwacha              1|25.307699 USD
+faroeislandskróna         DKK
+guernseypound             GBP
+isleofmanpound            GBP
+jerseypound               GBP
+kiribatidollar            AUD
+tuvaludollar              AUD
+bitcoin                   51884.75 US$ # From services.packetizer.com/btc
+
+
+# Precious metals prices from Packetizer (services.packetizer.com/spotprices)
+
+silverprice        23.42 US$/troyounce
+goldprice          2013.78 US$/troyounce
+platinumprice      915.15 US$/troyounce
+

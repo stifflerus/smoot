@@ -18,6 +18,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
@@ -34,9 +36,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import androidx.compose.ui.unit.dp
 import dev.units.app.AppSettings
+import dev.units.app.CurrencyRefresh
+import dev.units.app.CurrencyRepository
+import dev.units.app.DatabaseStatus
 import dev.units.app.R
 import dev.units.app.ResultStyle
 import dev.units.app.UnitSystem
@@ -45,7 +62,13 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, onBack: () -> Unit) {
+fun SettingsScreen(
+    settings: AppSettings,
+    onBack: () -> Unit,
+    status: DatabaseStatus = DatabaseStatus.Loading,
+    currencyRefresh: CurrencyRefresh = CurrencyRefresh.Idle,
+    onRefreshCurrency: () -> Unit = {},
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -65,6 +88,7 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit) {
             UnitSystemSetting(settings)
             ResultStyleSetting(settings)
             DigitsSetting(settings)
+            CurrencySetting(status, currencyRefresh, onRefreshCurrency)
         }
     }
 }
@@ -170,6 +194,55 @@ private fun DigitsSetting(settings: AppSettings) {
         )
         Text(
             stringResource(R.string.digits_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun CurrencySetting(status: DatabaseStatus, refresh: CurrencyRefresh, onRefresh: () -> Unit) {
+    SettingSection(stringResource(R.string.currency_title)) {
+        val message = (status as? DatabaseStatus.Ready)?.currencyMessage
+        Text(message?.let { "$it." } ?: "", style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(onClick = onRefresh, enabled = refresh != CurrencyRefresh.Running) {
+                if (refresh == CurrencyRefresh.Running) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, Modifier.size(18.dp))
+                }
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.currency_refresh))
+            }
+        }
+        val outcome = (refresh as? CurrencyRefresh.Finished)?.outcome
+        if (outcome != null) {
+            Text(
+                when (outcome) {
+                    CurrencyRepository.Outcome.Updated -> stringResource(R.string.currency_updated)
+                    is CurrencyRepository.Outcome.AlreadyCurrent -> stringResource(
+                        R.string.currency_current,
+                        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(outcome.nextUpdate.atZone(ZoneId.systemDefault())),
+                    )
+                    is CurrencyRepository.Outcome.Failed -> stringResource(R.string.currency_failed, outcome.message)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (outcome is CurrencyRepository.Outcome.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // exchangerate-api.com's terms for the open endpoint ask for this attribution link.
+        val linkColor = MaterialTheme.colorScheme.primary
+        Text(
+            buildAnnotatedString {
+                withLink(LinkAnnotation.Url("https://www.exchangerate-api.com", TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
+                    append(stringResource(R.string.currency_attribution))
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            stringResource(R.string.currency_summary),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
