@@ -20,7 +20,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -29,6 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -101,27 +111,54 @@ internal fun SettingSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** A dropdown of unit systems; the menu and the closed field both show each system's description. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UnitSystemSetting(settings: AppSettings) {
-    val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
+    var expanded by remember { mutableStateOf(false) }
+    val current = settings.unitSystem
     SettingSection(stringResource(R.string.system_title)) {
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+            OutlinedTextField(
+                value = stringResource(current.label),
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                label = { Text(stringResource(R.string.system_title)) },
+                supportingText = { Text(stringResource(current.description)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            )
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                for (system in UnitSystem.entries) {
+                    DropdownMenuItem(
+                        text = {
+                            Column(Modifier.padding(vertical = 4.dp)) {
+                                Text(stringResource(system.label))
+                                Text(
+                                    stringResource(system.description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        trailingIcon = if (system == current) {
+                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                        } else null,
+                        onClick = {
+                            settings.updateUnitSystem(system)
+                            expanded = false
+                        },
+                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    )
+                }
+            }
+        }
         Text(
             stringResource(R.string.system_summary),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Column(Modifier.selectableGroup()) {
-            for (system in UnitSystem.entries) {
-                val selected = settings.unitSystem == system
-                ListItem(
-                    headlineContent = { Text(stringResource(system.label)) },
-                    supportingContent = { Text(stringResource(system.description)) },
-                    leadingContent = { RadioButton(selected = selected, onClick = null) },
-                    colors = transparent,
-                    modifier = Modifier.selectable(selected, role = Role.RadioButton) { settings.updateUnitSystem(system) },
-                )
-            }
-        }
     }
 }
 

@@ -185,7 +185,12 @@ class UnitsScreenTest {
         rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
 
         rule.onNode(hasContentDescription("Settings")).performClick()
-        rule.onNode(hasText("Gaussian")).performClick()
+        rule.onNode(hasText("International System of Units (default)")).assertExists() // description of the selection
+        rule.onNode(hasText("Unit system") and hasText("SI")).performClick() // opens the dropdown
+        rule.waitUntilAtLeastOneExists(hasText("Gaussian") and hasText("CGS-Gaussian", substring = true), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/13_unit_system_menu.png")
+        rule.onNode(hasText("Gaussian") and hasText("CGS-Gaussian", substring = true)).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Unit system") and hasText("Gaussian"), 10_000)
         rule.activity.onBackPressedDispatcher.onBackPressed()
 
         // Same as units -u gaussian statcoulomb
@@ -196,7 +201,10 @@ class UnitsScreenTest {
 
         // The chip opens Settings; back to SI.
         rule.onNode(hasText("Gaussian units")).performClick()
-        rule.onNode(hasText("SI")).performClick()
+        rule.onNode(hasText("Unit system") and hasText("Gaussian")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("SI") and hasText("International System of Units (default)"), 10_000)
+        rule.onNode(hasText("SI") and hasText("International System of Units (default)")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Unit system") and hasText("SI"), 10_000)
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntilAtLeastOneExists(hasText("3.335641e-10 A s"), 10_000)
         rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
