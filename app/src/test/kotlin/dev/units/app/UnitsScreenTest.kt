@@ -1,6 +1,8 @@
 package dev.units.app
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
@@ -83,5 +85,32 @@ class UnitsScreenTest {
         // The error is shown once, under the field, not again in a result card.
         rule.onNode(hasText("Error in", substring = true)).assertDoesNotExist()
         rule.onRoot().captureRoboImage("screenshots/05_parse_error.png")
+    }
+
+    @Test
+    fun searchesUnitsAndFillsTheFieldItWasOpenedFrom() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("2 brgallon")
+
+        rule.onNode(hasContentDescription("Search units for You want")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Search units for “You want”"), 10_000)
+        rule.onNode(hasText("Unit name contains")).performTextInput("gallon")
+        rule.waitUntilAtLeastOneExists(hasText("usgallon") and hasText("231 in^3"), 10_000)
+        rule.onNode(hasText("brgallon") and hasText("4.54609 l")).assertExists() // name and definition
+        rule.onRoot().captureRoboImage("screenshots/07_search.png")
+
+        rule.onNode(hasText("usgallon") and hasText("231 in^3")).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Search units for “You want”")).fetchSemanticsNodes().isEmpty() }
+        rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
+        rule.onNode(hasSetTextAction() and hasText("2 brgallon")).assertExists()
+        rule.waitUntilAtLeastOneExists(hasText("2.4018999 usgallon"), 10_000)
+
+        // Opened from "You have", the pick replaces "You have" instead.
+        rule.onNode(hasContentDescription("Search units for You have")).performClick()
+        rule.onNode(hasText("Unit name contains")).performTextInput("fortnight")
+        rule.waitUntilAtLeastOneExists(hasText("fortnight") and hasText("14 day"), 10_000)
+        rule.onNode(hasText("fortnight") and hasText("14 day")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("fortnight"), 10_000)
+        rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
     }
 }

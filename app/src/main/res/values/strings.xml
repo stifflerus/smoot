@@ -17,4 +17,15 @@
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
     <string name="reciprocal">Reciprocal conversion</string>
+    <string name="search_have">Search units for You have</string>
+    <string name="search_want">Search units for You want</string>
+    <string name="search_title_have">Search units for “You have”</string>
+    <string name="search_title_want">Search units for “You want”</string>
+    <string name="search_label">Unit name contains</string>
+    <string name="search_hint">Lists every unit, function and unit list whose name contains the text, like GNU units\' search command.</string>
+    <string name="search_none">No unit names contain “%1$s”</string>
+    <plurals name="search_count">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
 </resources>

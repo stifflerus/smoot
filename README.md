@@ -53,6 +53,9 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/de
   `_name = expr` variables work as in GNU units.
 - **Compatible units** opens a bottom sheet listing units conformable with "You have"
   (GNU units' `?`), with a filter. Tapping one fills "You want".
+- **Search** (the magnifier in each field) lists every unit, function and unit list whose name
+  contains the text, with its definition (GNU units' `search`). Tapping one fills the field the
+  search was opened from.
 - Errors point at the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi

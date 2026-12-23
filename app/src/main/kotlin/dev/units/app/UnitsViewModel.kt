@@ -53,7 +53,30 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var conformable by mutableStateOf<List<SearchEntry>?>(null)
         private set
 
+    /** The field a unit search was opened from, or null while the search sheet is closed. */
+    var searchTarget by mutableStateOf<Answer.Field?>(null)
+        private set
+    var searchQuery by mutableStateOf("")
+        private set
+
+    /** Units whose names contain [searchQuery] (GNU units' `search`), or null while searching. */
+    var searchResults by mutableStateOf<List<SearchEntry>?>(emptyList())
+        private set
+
     init {
+        viewModelScope.launch {
+            snapshotFlow { searchQuery }
+                .collectLatest { q ->
+                    if (q.isEmpty()) {
+                        searchResults = emptyList()
+                        return@collectLatest
+                    }
+                    searchResults = null
+                    delay(SEARCH_DELAY_MS)
+                    val u = units ?: return@collectLatest
+                    searchResults = withContext(engineDispatcher) { u.search(q) }
+                }
+        }
         viewModelScope.launch {
             val loaded = withContext(engineDispatcher) {
                 val l = Locale.getDefault()
@@ -130,6 +153,30 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
         conformable = null
     }
 
+    /** Opens unit search; a picked name goes into [field]. */
+    fun openSearch(field: Answer.Field) {
+        searchQuery = ""
+        searchTarget = field
+    }
+
+    fun onSearchQueryChange(value: String) {
+        searchQuery = value
+    }
+
+    fun pickSearchResult(name: String) {
+        when (searchTarget) {
+            Answer.Field.HAVE -> onHaveChange(name)
+            Answer.Field.WANT -> onWantChange(name)
+            null -> {}
+        }
+        dismissSearch()
+    }
+
+    fun dismissSearch() {
+        searchTarget = null
+        searchQuery = ""
+    }
+
     private suspend fun evaluate(h: String, w: String, commit: Boolean): ResultView? {
         val u = units ?: return null
         if (h.isBlank()) return null
@@ -145,6 +192,7 @@ class UnitsViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val MAX_HISTORY = 100
         const val PREVIEW_DELAY_MS = 500L
         const val ERROR_DELAY_MS = 1200L
+        const val SEARCH_DELAY_MS = 150L
     }
 }
 
