@@ -3,6 +3,6 @@ build/
 /local.properties
 .idea/
 *.iml
-units-debug.apk
+*-debug.apk
 app/screenshots/
 .kotlin/
