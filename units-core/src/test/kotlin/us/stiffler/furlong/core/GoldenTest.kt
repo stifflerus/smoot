@@ -1,0 +1,66 @@
+package us.stiffler.furlong.core
+
+import kotlin.test.Test
+import kotlin.test.fail
+
+/**
+ * Replays output recorded from the GNU units 2.23 binary (tools/make_golden.py) and checks
+ * that this port prints the same text for every query.
+ */
+class GoldenTest {
+    private data class Case(val verbose: Int, val digits: Int, val flags: String, val system: String, val have: String, val want: String, val expected: String)
+
+    private fun loadCases(): List<Case> {
+        val text = javaClass.getResourceAsStream("/golden.txt")!!.readBytes().toString(Charsets.UTF_8)
+        val cases = ArrayList<Case>()
+        var header: List<String>? = null
+        val body = StringBuilder()
+        fun flush() {
+            val h = header ?: return
+            // "<verbose>[:<digits>[:<flags>[:<system>]]]": digits as units -d (default 8); flags "1"
+            // for -1, "t" for -t (terse = compact, strict and one-line); system as units -u.
+            val tag = h[0].split(':')
+            cases += Case(tag[0].toInt(), tag.getOrNull(1)?.toInt() ?: 8, tag.getOrNull(2) ?: "", tag.getOrNull(3) ?: "", h[1], h.getOrElse(2) { "" }, body.toString().trimEnd('\n'))
+        }
+        for (line in text.split('\n')) {
+            if (line.startsWith("@@ ")) {
+                flush()
+                header = line.substring(3).split('\t')
+                body.setLength(0)
+            } else {
+                body.append(line).append('\n')
+            }
+        }
+        flush()
+        return cases
+    }
+
+    @Test
+    fun matchesGnuUnits() {
+        val engines = HashMap<String, Units>()
+        fun engine(system: String) = engines.getOrPut(system) {
+            Units(Database.loadBundled(locale = "C", env = if (system.isEmpty()) emptyMap() else mapOf("UNITS_SYSTEM" to system)))
+        }
+        val failures = ArrayList<String>()
+        val cases = loadCases()
+        for (c in cases) {
+            val units = engine(c.system)
+            units.verbose = c.verbose
+            units.precision = c.digits
+            units.oneLine = c.flags == "1" || c.flags == "t"
+            units.strict = c.flags == "t"
+            units.context.lastUnit = null
+            val actual = try {
+                units.convert(c.have, c.want).text
+            } catch (e: Throwable) {
+                "EXCEPTION $e"
+            }
+            if (actual != c.expected) {
+                failures += "[verbose ${c.verbose} -d${c.digits} ${c.flags} -u ${c.system}] have='${c.have}' want='${c.want}'\n--- expected\n${c.expected}\n--- actual\n$actual"
+            }
+        }
+        if (failures.isNotEmpty()) {
+            fail("${failures.size} of ${cases.size} golden cases differ:\n\n" + failures.take(60).joinToString("\n\n"))
+        }
+    }
+}

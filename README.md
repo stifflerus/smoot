@@ -1,7 +1,11 @@
-# Units for Android
+# Furlong
 
-An Android app that replicates [GNU units](https://www.gnu.org/software/units/): the same
-unit database, expression syntax and results, behind a Material 3 "You have / You want" screen.
+A unit converter for Android that replicates [GNU units](https://www.gnu.org/software/units/):
+the same unit database, expression syntax and results, behind a Material 3 "You have / You want"
+screen. Named for the classic test of any unit converter: furlongs per fortnight (about a
+centimeter a minute).
+
+App ID: `us.stiffler.furlong`.
 
 ## How it is built
 
@@ -9,7 +13,7 @@ unit database, expression syntax and results, behind a Material 3 "You have / Yo
 engine instead of an FFI/NDK wrapper around the C code:
 
 - **The database is GNU's own.** `definitions.units`, `elements.units`, `currency.units` and
-  `cpi.units` ship unmodified in `units-core/src/main/resources/dev/units/data/`. Updating to a
+  `cpi.units` ship unmodified in `units-core/src/main/resources/us/stiffler/furlong/data/`. Updating to a
   newer GNU units release means dropping in new files.
 - **Parser:** `Evaluator.kt` is a recursive-descent port of `parse.y` (lexer rules, precedence
   of space/`*`/`/`/`|`/`^`, `per`, unit exponents like `cm3`, `_`, built-in functions).
@@ -47,7 +51,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 To regenerate the data after changing the corpus or data files:
 
 ```bash
-python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/dev/units/data units-core/src/test/resources/golden.txt
+python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us/stiffler/furlong/data units-core/src/test/resources/golden.txt
 ```
 
 ## The app

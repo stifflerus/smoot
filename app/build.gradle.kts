@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.units.app"
+    namespace = "us.stiffler.furlong"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.units.app"
+        applicationId = "us.stiffler.furlong"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

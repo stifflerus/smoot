@@ -17,7 +17,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "units-android"
+rootProject.name = "furlong"
 include(":units-core")
 
 // Build only the pure-Kotlin engine (no Android SDK needed) with -PcoreOnly.
