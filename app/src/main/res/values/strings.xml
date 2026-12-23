@@ -34,4 +34,12 @@
     <string name="digits_title">Significant digits</string>
     <string name="digits_value_max">%1$d (max)</string>
     <string name="digits_summary">Digits shown in results and unit lists, like units -d. 15 is the full precision of a double (--digits max).</string>
+    <string name="style_title">Result style</string>
+    <string name="style_full">Full</string>
+    <string name="style_full_example">3 ft → cm gives 91.44 cm. Copy gives “91.44 cm”.</string>
+    <string name="style_number">Number only</string>
+    <string name="style_number_example">3 ft → cm gives 91.44, ready to paste elsewhere (units -t). No reciprocal conversions.</string>
+    <string name="show_reciprocal">Show reciprocal line</string>
+    <string name="show_reciprocal_summary">The second line, e.g. (1 / 0.010936133) cm. Off is units -1.</string>
+    <string name="show_reciprocal_disabled">Not shown with Number only</string>
 </resources>

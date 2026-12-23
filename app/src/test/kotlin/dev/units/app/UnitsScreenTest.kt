@@ -141,4 +141,38 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("(1 / 0.0109361329833771) cm"), 10_000)
         assertEquals(15, AppSettings(rule.activity).digits)
     }
+
+    @Test
+    fun resultStyleSettingChangesResultsAndCopy() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntilAtLeastOneExists(hasText("(1 / 0.010936133) cm"), 10_000)
+
+        // Full without the reciprocal line (units -1 -v).
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Show reciprocal line")).performClick()
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("(1 / 0.010936133) cm")).fetchSemanticsNodes().isEmpty() }
+        rule.onNode(hasText("91.44 cm")).assertExists()
+
+        // Number only (units -t): just the number, and copy gives just the number.
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Number only")).performClick()
+        rule.onRoot().captureRoboImage("screenshots/09_result_style.png")
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntilAtLeastOneExists(hasText("91.44"), 10_000)
+        rule.onNode(hasContentDescription("Copy")).performClick()
+        val clip = rule.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!
+        assertEquals("91.44", clip.getItemAt(0).text.toString())
+
+        // Terse mode is strict: no reciprocal conversions, as with units -t.
+        haveField().performTextReplacement("Hz")
+        wantField().performTextReplacement("s")
+        rule.waitUntilAtLeastOneExists(hasText("Conformability error: 1 / s vs s"), 10_000)
+
+        val saved = AppSettings(rule.activity)
+        assertEquals(ResultStyle.NUMBER_ONLY, saved.resultStyle)
+        assertEquals(false, saved.showReciprocal)
+    }
 }

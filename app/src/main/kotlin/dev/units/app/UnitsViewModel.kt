@@ -91,7 +91,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             // delays act as a debounce. Errors wait longer: a half-typed expression is usually
             // invalid, and the last good result stays up until the user pauses.
             // Reading settings here re-runs the preview when a setting changes.
-            snapshotFlow { Triple(have, want, settings.digits) }
+            snapshotFlow { Triple(have, want, EngineOptions.from(settings)) }
                 .collectLatest { (h, w, _) ->
                     if (h.isBlank()) {
                         result = null
@@ -145,12 +145,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun loadConformable() {
         val h = have
-        val digits = settings.digits
+        val options = EngineOptions.from(settings)
         conformable = null
         viewModelScope.launch {
             val u = units ?: return@launch
             conformable = withContext(engineDispatcher) {
-                u.precision = digits
+                options.applyTo(u)
                 u.conformable(h)
             } ?: emptyList()
         }
@@ -188,9 +188,9 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         val u = units ?: return null
         if (h.isBlank()) return null
         // Settings are Compose state, read on the main thread and handed to the engine thread.
-        val digits = settings.digits
+        val options = EngineOptions.from(settings)
         return withContext(engineDispatcher) {
-            u.precision = digits
+            options.applyTo(u)
             val answer: Answer = u.convert(h, w, commit)
             ResultView.from(h.trim(), answer)
         }
@@ -203,6 +203,22 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         const val PREVIEW_DELAY_MS = 500L
         const val ERROR_DELAY_MS = 1200L
         const val SEARCH_DELAY_MS = 150L
+    }
+}
+
+/** A snapshot of the settings that change engine output, applied on the engine thread. */
+private data class EngineOptions(val digits: Int, val style: ResultStyle, val showReciprocal: Boolean) {
+    fun applyTo(u: Units) {
+        u.precision = digits
+        when (style) {
+            ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showReciprocal; u.strict = false }
+            // units -t: --compact --strict --one-line
+            ResultStyle.NUMBER_ONLY -> { u.verbose = 0; u.oneLine = true; u.strict = true }
+        }
+    }
+
+    companion object {
+        fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showReciprocal)
     }
 }
 

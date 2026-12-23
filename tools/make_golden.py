@@ -8,8 +8,9 @@ for every query in tools/corpus.txt, at default and -v verbosity (and again with
 values), and for every unit, prefix and function name in the data files (have = name, no
 want: the definition). The output file is read by GoldenTest.kt.
 
-Each case starts with a header line "@@ <verbose>[:<digits>]\t<have>\t<want>"; digits is
-left out for the default of 8.
+Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>]]\t<have>\t<want>";
+digits is left out for the default of 8. flags is "1" for -1 (one line) or "t" for -t (terse,
+recorded as verbose 0).
 """
 import concurrent.futures
 import os
@@ -28,12 +29,16 @@ env.pop("UNITS_ENGLISH", None)
 DIGITS = (1, 4, 15)  # extra -d values replayed over the corpus
 
 
-def run(verbose, have, want, digits=None):
+def run(verbose, have, want, digits=None, flags=""):
     args = [binary, "-f", defs]
     if verbose == 2:
         args.append("-v")
     if digits is not None:
         args += ["-d", str(digits)]
+    if flags == "1":
+        args.append("-1")
+    elif flags == "t":
+        args.append("-t")  # --compact --strict --one-line --quiet
     args.append("--")  # so inputs like "-3 m" are not read as options
     args.append(have)
     if want:
@@ -73,6 +78,10 @@ for d in DIGITS:
     for have, want in corpus:
         for v in (1, 2):
             queries.append((v, have, want, d))
+for have, want in corpus:
+    for v in (1, 2):
+        queries.append((v, have, want, None, "1"))
+    queries.append((0, have, want, None, "t"))
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
     results = list(ex.map(lambda q: run(*q), queries))
@@ -80,6 +89,12 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as e
 with open(outfile, "w", encoding="utf-8") as out:
     for q, res in zip(queries, results):
         v, have, want = q[:3]
-        tag = f"{v}:{q[3]}" if len(q) > 3 else f"{v}"
+        digits = q[3] if len(q) > 3 else None
+        flags = q[4] if len(q) > 4 else ""
+        tag = f"{v}"
+        if digits is not None or flags:
+            tag += f":{digits if digits is not None else 8}"
+        if flags:
+            tag += f":{flags}"
         out.write(f"@@ {tag}\t{have}\t{want}\n{res}\n")
 print(f"wrote {len(queries)} cases to {outfile}")

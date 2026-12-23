@@ -224,7 +224,11 @@ private fun SupportingLine(error: ResultView?) {
 private fun errorMessage(r: ResultView): String = when (r.kind) {
     Answer.Kind.CONFORMABILITY_ERROR -> {
         // details hold the reduced forms of both sides, e.g. "3 kg" and "1 m"; drop the numbers.
-        val dims = r.details.map { d -> d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d }
+        // A pure denominator keeps its 1: "1 / s" stays "1 / s", not "/ s".
+        val dims = r.details.map { d ->
+            val units = d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d
+            if (units.startsWith("/")) "1 $units" else units
+        }
         if (dims.size == 2) "Conformability error: ${dims[0]} vs ${dims[1]}" else "Conformability error"
     }
     else -> {
