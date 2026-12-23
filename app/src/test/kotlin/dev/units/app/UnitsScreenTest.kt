@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -206,6 +207,10 @@ class UnitsScreenTest {
         // Same as units -u gaussian statcoulomb
         rule.waitUntilAtLeastOneExists(hasText("1 sqrt_cm^3 sqrt_g / s"), 10_000)
         rule.onNode(hasText("Gaussian units")).assertExists()
+        // On its own line above "You have", not squeezed in next to "Compatible units".
+        val banner = rule.onNode(hasText("Gaussian units")).fetchSemanticsNode().boundsInRoot
+        val have = haveField().fetchSemanticsNode().boundsInRoot
+        assertTrue(banner.bottom <= have.top)
         rule.onRoot().captureRoboImage("screenshots/10_gaussian.png")
         assertEquals(UnitSystem.GAUSSIAN, AppSettings(rule.activity).unitSystem)
 

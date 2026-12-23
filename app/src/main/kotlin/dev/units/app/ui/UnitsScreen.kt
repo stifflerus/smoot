@@ -3,8 +3,6 @@ package dev.units.app.ui
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -51,6 +50,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -120,7 +120,10 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { QueryFields(vm, onOpenSettings) }
+            if (vm.settings.unitSystem != UnitSystem.DEFAULT) {
+                item { UnitSystemBanner(vm.settings.unitSystem, onOpenSettings) }
+            }
+            item { QueryFields(vm) }
             item { StatusOrResult(vm, snackbar) }
             if (vm.history.isNotEmpty()) {
                 item {
@@ -158,8 +161,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
 }
 
 @Composable
-private fun QueryFields(vm: UnitsViewModel, onOpenSettings: () -> Unit) {
-    val settings = vm.settings
+private fun QueryFields(vm: UnitsViewModel) {
     val wantFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val result = vm.result
@@ -188,11 +190,7 @@ private fun QueryFields(vm: UnitsViewModel, onOpenSettings: () -> Unit) {
             keyboardActions = KeyboardActions(onNext = { wantFocus.requestFocus() }),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalIconButton(onClick = vm::swap) {
                 Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap))
             }
@@ -202,15 +200,6 @@ private fun QueryFields(vm: UnitsViewModel, onOpenSettings: () -> Unit) {
                 label = { Text(stringResource(R.string.conformable)) },
                 leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
             )
-            // The active unit system, like GNU units' "(Gaussian)" prompt prefix. SI shows nothing.
-            val system = settings.unitSystem
-            if (system != UnitSystem.DEFAULT) {
-                AssistChip(
-                    onClick = onOpenSettings,
-                    label = { Text(stringResource(R.string.system_active, stringResource(system.label))) },
-                    leadingIcon = { Icon(Icons.Filled.Straighten, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
-                )
-            }
         }
         UnitField(
             text = vm.want,
@@ -362,6 +351,39 @@ private fun errorMessage(r: ResultView): String = when (r.kind) {
 private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     if (visible) {
         IconButton(onClick = onClick) { Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear)) }
+    }
+}
+
+/**
+ * The active unit system on its own line above the fields, like the prompt prefix GNU units
+ * shows ("(Gaussian) You have:"). Only shown for systems other than SI; tapping opens Settings.
+ */
+@Composable
+private fun UnitSystemBanner(system: UnitSystem, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Filled.Straighten, contentDescription = null, Modifier.size(18.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.system_active, stringResource(system.label)), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(system.description),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
     }
 }
 
