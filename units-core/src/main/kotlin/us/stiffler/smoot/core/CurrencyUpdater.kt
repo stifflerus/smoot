@@ -1,4 +1,4 @@
-package us.stiffler.furlong.core
+package us.stiffler.smoot.core
 
 /**
  * Rebuilds `currency.units` from current exchange rates, as GNU units' `units_cur` script

@@ -1,4 +1,4 @@
-package us.stiffler.furlong.core
+package us.stiffler.smoot.core
 
 import java.math.BigDecimal
 import java.math.MathContext

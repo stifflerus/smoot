@@ -1,4 +1,4 @@
-package us.stiffler.furlong
+package us.stiffler.smoot
 
 import android.content.Context
 import androidx.annotation.StringRes

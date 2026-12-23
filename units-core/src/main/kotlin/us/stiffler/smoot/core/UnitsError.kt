@@ -1,4 +1,4 @@
-package us.stiffler.furlong.core
+package us.stiffler.smoot.core
 
 /**
  * Error codes and messages, numbered and worded as in GNU units (units.h / errormsg[]).

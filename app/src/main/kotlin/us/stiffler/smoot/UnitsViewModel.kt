@@ -1,4 +1,4 @@
-package us.stiffler.furlong
+package us.stiffler.smoot
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,12 +10,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import us.stiffler.furlong.core.Answer
-import us.stiffler.furlong.core.Completer
-import us.stiffler.furlong.core.CurrencyUpdater
-import us.stiffler.furlong.core.Database
-import us.stiffler.furlong.core.SearchEntry
-import us.stiffler.furlong.core.Units
+import us.stiffler.smoot.core.Answer
+import us.stiffler.smoot.core.Completer
+import us.stiffler.smoot.core.CurrencyUpdater
+import us.stiffler.smoot.core.Database
+import us.stiffler.smoot.core.SearchEntry
+import us.stiffler.smoot.core.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay

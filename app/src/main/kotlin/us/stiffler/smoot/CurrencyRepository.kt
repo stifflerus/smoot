@@ -1,9 +1,9 @@
-package us.stiffler.furlong
+package us.stiffler.smoot
 
 import android.content.Context
 import androidx.core.content.edit
-import us.stiffler.furlong.core.CurrencyUpdater
-import us.stiffler.furlong.core.Database
+import us.stiffler.smoot.core.CurrencyUpdater
+import us.stiffler.smoot.core.Database
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

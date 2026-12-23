@@ -1,4 +1,4 @@
-package us.stiffler.furlong.core
+package us.stiffler.smoot.core
 
 /**
  * A unit value: a numeric factor times a product of unit names over a product of unit names.

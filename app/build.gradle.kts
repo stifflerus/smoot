@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "us.stiffler.furlong"
+    namespace = "us.stiffler.smoot"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "us.stiffler.furlong"
+        applicationId = "us.stiffler.smoot"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

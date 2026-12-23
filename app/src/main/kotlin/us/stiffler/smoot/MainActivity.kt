@@ -1,4 +1,4 @@
-package us.stiffler.furlong
+package us.stiffler.smoot
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,9 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import us.stiffler.furlong.ui.SettingsScreen
-import us.stiffler.furlong.ui.UnitsScreen
-import us.stiffler.furlong.ui.FurlongTheme
+import us.stiffler.smoot.ui.SettingsScreen
+import us.stiffler.smoot.ui.UnitsScreen
+import us.stiffler.smoot.ui.SmootTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: UnitsViewModel by viewModels()
@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            FurlongTheme {
+            SmootTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 if (showSettings) {
                     BackHandler { showSettings = false }

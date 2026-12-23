@@ -1,4 +1,4 @@
-package us.stiffler.furlong.core
+package us.stiffler.smoot.core
 
 import kotlin.math.abs
 import kotlin.math.floor

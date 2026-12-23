@@ -1,4 +1,4 @@
-package us.stiffler.furlong.core
+package us.stiffler.smoot.core
 
 /**
  * Suggests unit, prefix, function and unit-list names for the word being typed, the way

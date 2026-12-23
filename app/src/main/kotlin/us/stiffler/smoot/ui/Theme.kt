@@ -1,4 +1,4 @@
-package us.stiffler.furlong.ui
+package us.stiffler.smoot.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -25,7 +25,7 @@ private val DarkColors = darkColorScheme(
 
 /** Material 3 theme; uses the wallpaper-based dynamic colors on Android 12 and later. */
 @Composable
-fun FurlongTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun SmootTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colors = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current

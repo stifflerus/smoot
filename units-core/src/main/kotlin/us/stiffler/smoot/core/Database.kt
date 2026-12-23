@@ -1,4 +1,4 @@
-package us.stiffler.furlong.core
+package us.stiffler.smoot.core
 
 /** One side (forward or inverse) of a nonlinear unit definition. */
 class FuncSide(
@@ -623,7 +623,7 @@ class Database private constructor() {
 
         /** Text of a data file bundled in this library (e.g. "currency.units"), or null. */
         fun bundledFile(name: String): String? =
-            Database::class.java.getResourceAsStream("/us/stiffler/furlong/data/$name")?.use { it.readBytes().toString(Charsets.UTF_8) }
+            Database::class.java.getResourceAsStream("/us/stiffler/smoot/data/$name")?.use { it.readBytes().toString(Charsets.UTF_8) }
 
         /** hassubscript(): name ends in `_` followed by digits (or `.`/`,`). */
         fun hasSubscript(s: String): Boolean {

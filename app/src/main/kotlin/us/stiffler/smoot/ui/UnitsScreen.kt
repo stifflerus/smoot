@@ -1,4 +1,4 @@
-package us.stiffler.furlong.ui
+package us.stiffler.smoot.ui
 
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
@@ -80,14 +80,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import us.stiffler.furlong.DatabaseStatus
-import us.stiffler.furlong.HistoryEntry
-import us.stiffler.furlong.R
-import us.stiffler.furlong.ResultView
-import us.stiffler.furlong.UnitSystem
-import us.stiffler.furlong.UnitsViewModel
-import us.stiffler.furlong.core.Answer
-import us.stiffler.furlong.core.Completer
+import us.stiffler.smoot.DatabaseStatus
+import us.stiffler.smoot.HistoryEntry
+import us.stiffler.smoot.R
+import us.stiffler.smoot.ResultView
+import us.stiffler.smoot.UnitSystem
+import us.stiffler.smoot.UnitsViewModel
+import us.stiffler.smoot.core.Answer
+import us.stiffler.smoot.core.Completer
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -468,7 +468,7 @@ private fun HistoryRow(entry: HistoryEntry, onClick: () -> Unit) {
 @Composable
 private fun ConformableSheet(
     have: String,
-    entries: List<us.stiffler.furlong.core.SearchEntry>,
+    entries: List<us.stiffler.smoot.core.SearchEntry>,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -513,7 +513,7 @@ private fun ConformableSheet(
 private fun SearchSheet(
     target: Answer.Field,
     query: String,
-    results: List<us.stiffler.furlong.core.SearchEntry>?,
+    results: List<us.stiffler.smoot.core.SearchEntry>?,
     onQueryChange: (String) -> Unit,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,

@@ -1,4 +1,4 @@
-package us.stiffler.furlong.ui
+package us.stiffler.smoot.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,14 +60,14 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import androidx.compose.ui.unit.dp
-import us.stiffler.furlong.AppSettings
-import us.stiffler.furlong.CurrencyRefresh
-import us.stiffler.furlong.CurrencyRepository
-import us.stiffler.furlong.DatabaseStatus
-import us.stiffler.furlong.R
-import us.stiffler.furlong.ResultStyle
-import us.stiffler.furlong.UnitSystem
-import us.stiffler.furlong.core.CNumbers
+import us.stiffler.smoot.AppSettings
+import us.stiffler.smoot.CurrencyRefresh
+import us.stiffler.smoot.CurrencyRepository
+import us.stiffler.smoot.DatabaseStatus
+import us.stiffler.smoot.R
+import us.stiffler.smoot.ResultStyle
+import us.stiffler.smoot.UnitSystem
+import us.stiffler.smoot.core.CNumbers
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,4 +1,4 @@
-package us.stiffler.furlong
+package us.stiffler.smoot
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi

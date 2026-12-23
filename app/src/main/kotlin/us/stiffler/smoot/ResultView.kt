@@ -1,6 +1,6 @@
-package us.stiffler.furlong
+package us.stiffler.smoot
 
-import us.stiffler.furlong.core.Answer
+import us.stiffler.smoot.core.Answer
 
 /**
  * An [Answer] arranged for display: a prominent [headline] (e.g. "91.44 cm"), optional
