@@ -93,27 +93,32 @@ class Completer(private val db: Database) {
 
         private val TOKEN = Regex("""[^\s*/+\-^|()\[\],;=~:!0-9.][^\s*/+\-^|()\[\],;=~:!]*""")
 
-        /** The word containing the cursor (start inclusive, end exclusive), or null. */
+        /** A number at the start of a word, as GNU units reads it: "2", "3.5", ".5", "1e3", "2.5E-3". */
+        private val LEADING_NUMBER = Regex("""^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?""")
+
+        /**
+         * The name containing the cursor (start inclusive, end exclusive), or null. A number
+         * written against a unit is not part of it: in "2lbf" the name is "lbf".
+         */
         fun wordAt(text: String, cursor: Int): IntRange? {
             val c = cursor.coerceIn(0, text.length)
             var start = c
             while (start > 0 && text[start - 1] !in DELIMITERS) start--
             var end = c
             while (end < text.length && text[end] !in DELIMITERS) end++
-            return if (start == end) null else start until end
+            LEADING_NUMBER.find(text.substring(start, end))?.let { start += it.value.length }
+            return if (start >= end || c < start) null else start until end
         }
 
         /**
-         * The part of the word before the cursor to complete, or null if the cursor is not in
+         * The part of the name before the cursor to complete, or null if the cursor is not in
          * a name (e.g. in a number such as "3" or "2.5").
          */
         fun prefixAt(text: String, cursor: Int): String? {
             val word = wordAt(text, cursor) ?: return null
             val c = cursor.coerceIn(0, text.length)
             if (c <= word.first) return null
-            val typed = text.substring(word.first, c)
-            if (typed[0].isDigit() || typed[0] == '.') return null
-            return typed
+            return text.substring(word.first, c)
         }
 
         /**
