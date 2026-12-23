@@ -111,7 +111,7 @@ internal fun SettingSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** A dropdown of unit systems; the menu and the closed field both show each system's description. */
+/** A dropdown of unit systems: names in the menu, the selected system's description under the field. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UnitSystemSetting(settings: AppSettings) {
@@ -132,16 +132,7 @@ private fun UnitSystemSetting(settings: AppSettings) {
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 for (system in UnitSystem.entries) {
                     DropdownMenuItem(
-                        text = {
-                            Column(Modifier.padding(vertical = 4.dp)) {
-                                Text(stringResource(system.label))
-                                Text(
-                                    stringResource(system.description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
+                        text = { Text(stringResource(system.label)) },
                         trailingIcon = if (system == current) {
                             { Icon(Icons.Filled.Check, contentDescription = null) }
                         } else null,

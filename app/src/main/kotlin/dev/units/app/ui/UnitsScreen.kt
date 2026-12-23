@@ -376,15 +376,11 @@ private fun UnitSystemBanner(system: UnitSystem, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(Icons.Filled.Straighten, contentDescription = null, Modifier.size(18.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.system_active, stringResource(system.label)), style = MaterialTheme.typography.labelLarge)
-                Text(
-                    stringResource(system.description),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                stringResource(R.string.system_active, stringResource(system.label)),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f),
+            )
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
