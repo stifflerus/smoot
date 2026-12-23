@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  A ruler exactly one smoot long, measured in feet: 5 ft 7 in = 67/12 = 5.58333 units.
+  The body spans x = 24..84 (60 dp), so one unit is 60 / (67/12) = 720/67 dp. The ticks
+  mark 1-5 units; the last section is 7/12 of a unit.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -10,6 +15,6 @@
             android:pathData="M24,46h60v16h-60z" />
         <path
             android:fillColor="#1E5AA8"
-            android:pathData="M30,46h2v7h-2zM38,46h2v5h-2zM46,46h2v9h-2zM54,46h2v5h-2zM62,46h2v7h-2zM70,46h2v5h-2zM78,46h2v9h-2z" />
+            android:pathData="M33.7463,46h2v8h-2zM44.4925,46h2v8h-2zM55.2388,46h2v8h-2zM65.9851,46h2v8h-2zM76.7313,46h2v8h-2z" />
     </group>
 </vector>
