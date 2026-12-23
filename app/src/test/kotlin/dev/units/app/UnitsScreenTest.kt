@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -198,9 +199,10 @@ class UnitsScreenTest {
         rule.onNode(hasContentDescription("Settings")).performClick()
         rule.onNode(hasText("International System of Units (default)")).assertExists() // description of the selection
         rule.onNode(hasText("Unit system") and hasText("SI")).performClick() // opens the dropdown
-        rule.waitUntilAtLeastOneExists(hasText("Gaussian") and hasText("CGS-Gaussian", substring = true), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Gaussian") and hasClickAction(), 10_000)
+        rule.onNode(hasText("CGS-Gaussian", substring = true)).assertDoesNotExist() // menu rows show names only
         rule.onRoot().captureRoboImage("screenshots/13_unit_system_menu.png")
-        rule.onNode(hasText("Gaussian") and hasText("CGS-Gaussian", substring = true)).performClick()
+        rule.onNode(hasText("Gaussian") and hasClickAction()).performClick()
         rule.waitUntilAtLeastOneExists(hasText("Unit system") and hasText("Gaussian"), 10_000)
         rule.activity.onBackPressedDispatcher.onBackPressed()
 
@@ -211,14 +213,16 @@ class UnitsScreenTest {
         val banner = rule.onNode(hasText("Gaussian units")).fetchSemanticsNode().boundsInRoot
         val have = haveField().fetchSemanticsNode().boundsInRoot
         assertTrue(banner.bottom <= have.top)
+        // The banner shows just the system's name.
+        rule.onNode(hasText("CGS-Gaussian", substring = true)).assertDoesNotExist()
         rule.onRoot().captureRoboImage("screenshots/10_gaussian.png")
         assertEquals(UnitSystem.GAUSSIAN, AppSettings(rule.activity).unitSystem)
 
         // The chip opens Settings; back to SI.
         rule.onNode(hasText("Gaussian units")).performClick()
         rule.onNode(hasText("Unit system") and hasText("Gaussian")).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("SI") and hasText("International System of Units (default)"), 10_000)
-        rule.onNode(hasText("SI") and hasText("International System of Units (default)")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("SI") and hasClickAction() and !hasText("Unit system"), 10_000)
+        rule.onNode(hasText("SI") and hasClickAction() and !hasText("Unit system")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("Unit system") and hasText("SI"), 10_000)
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntilAtLeastOneExists(hasText("3.335641e-10 A s"), 10_000)
