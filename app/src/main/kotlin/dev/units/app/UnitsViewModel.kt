@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dev.units.core.Answer
+import dev.units.core.Completer
 import dev.units.core.CurrencyUpdater
 import dev.units.core.Database
 import dev.units.core.SearchEntry
@@ -55,6 +56,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     var result by mutableStateOf<ResultView?>(null)
         private set
 
+    /** Name suggestions for the loaded database, or null while loading. */
+    var completer by mutableStateOf<Completer?>(null)
+        private set
+
     /** Database summary line, e.g. "3069 units, 109 prefixes, 125 nonlinear units". */
     var status by mutableStateOf<DatabaseStatus>(DatabaseStatus.Loading)
         private set
@@ -94,15 +99,19 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             // previous preview loop below and starts a new one with the new engine.
             snapshotFlow { settings.unitSystem to dataVersion }.collectLatest { (system, _) ->
                 units = null
+                completer = null
                 status = DatabaseStatus.Loading
+                var names: Completer? = null
                 val loaded = withContext(engineDispatcher) {
                     val l = Locale.getDefault()
                     val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
                     val overrides = currency.downloadedFile()?.let { mapOf("currency.units" to it) } ?: emptyMap()
                     val db = Database.loadBundled(locale = "${l.language}_${l.country}", env = env, overrides = overrides)
+                    names = Completer(db)
                     Units(db, verbose = 2)
                 }
                 units = loaded
+                completer = names
                 status = DatabaseStatus.Ready(
                     loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount, system,
                     CurrencyUpdater.ratesMessage(loaded.db),

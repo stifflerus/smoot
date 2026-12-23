@@ -244,4 +244,26 @@ class UnitsScreenTest {
             CurrencyRepository.fetch = { error("no network in tests") }
         }
     }
+
+    @Test
+    fun suggestsNamesWhileTypingAndReplacesOnlyTheWord() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 fortn")
+        rule.waitUntilAtLeastOneExists(hasText("fortnight") and hasText("14 day"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/12_suggestions.png")
+        rule.onNode(hasText("fortnight") and hasText("14 day")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("3 fortnight"), 10_000)
+        rule.onNode(hasText("14 day")).assertDoesNotExist() // the menu closes: nothing more to complete
+
+        // Prefixes and functions are suggested too, with their kind.
+        wantField().performTextInput("kil")
+        rule.waitUntilAtLeastOneExists(hasText("kilo-") and hasText("prefix"), 10_000)
+        rule.onNode(hasText("kilo-") and hasText("prefix")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("kilo"), 10_000)
+        wantField().performTextInput("sec")
+        rule.waitUntilAtLeastOneExists(hasText("kilosecond"), 10_000)
+        rule.onNode(hasText("kilosecond")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("kilosecond"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("3628.8 kilosecond"), 10_000)
+    }
 }
