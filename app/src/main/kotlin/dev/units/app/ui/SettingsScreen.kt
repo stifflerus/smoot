@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import dev.units.app.AppSettings
 import dev.units.app.R
 import dev.units.app.ResultStyle
+import dev.units.app.UnitSystem
 import dev.units.core.CNumbers
 import kotlin.math.roundToInt
 
@@ -61,6 +62,7 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            UnitSystemSetting(settings)
             ResultStyleSetting(settings)
             DigitsSetting(settings)
         }
@@ -72,6 +74,30 @@ internal fun SettingSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         content()
+    }
+}
+
+@Composable
+private fun UnitSystemSetting(settings: AppSettings) {
+    val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
+    SettingSection(stringResource(R.string.system_title)) {
+        Text(
+            stringResource(R.string.system_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(Modifier.selectableGroup()) {
+            for (system in UnitSystem.entries) {
+                val selected = settings.unitSystem == system
+                ListItem(
+                    headlineContent = { Text(stringResource(system.label)) },
+                    supportingContent = { Text(stringResource(system.description)) },
+                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                    colors = transparent,
+                    modifier = Modifier.selectable(selected, role = Role.RadioButton) { settings.updateUnitSystem(system) },
+                )
+            }
+        }
     }
 }
 

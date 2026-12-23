@@ -80,28 +80,37 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
         }
         viewModelScope.launch {
-            val loaded = withContext(engineDispatcher) {
-                val l = Locale.getDefault()
-                val db = Database.loadBundled(locale = "${l.language}_${l.country}")
-                Units(db, verbose = 2)
-            }
-            units = loaded
-            status = DatabaseStatus.Ready(loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount)
-            // collectLatest cancels the pending evaluation whenever a field changes, so the
-            // delays act as a debounce. Errors wait longer: a half-typed expression is usually
-            // invalid, and the last good result stays up until the user pauses.
-            // Reading settings here re-runs the preview when a setting changes.
-            snapshotFlow { Triple(have, want, EngineOptions.from(settings)) }
-                .collectLatest { (h, w, _) ->
-                    if (h.isBlank()) {
-                        result = null
-                        return@collectLatest
-                    }
-                    delay(PREVIEW_DELAY_MS)
-                    val r = evaluate(h, w, commit = false)
-                    if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
-                    result = r
+            // Changing the unit system reloads the database; collectLatest cancels the
+            // previous preview loop below and starts a new one with the new engine.
+            snapshotFlow { settings.unitSystem }.collectLatest { system ->
+                units = null
+                status = DatabaseStatus.Loading
+                val loaded = withContext(engineDispatcher) {
+                    val l = Locale.getDefault()
+                    val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
+                    val db = Database.loadBundled(locale = "${l.language}_${l.country}", env = env)
+                    Units(db, verbose = 2)
                 }
+                units = loaded
+                status = DatabaseStatus.Ready(
+                    loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount, system,
+                )
+                // collectLatest cancels the pending evaluation whenever a field changes, so the
+                // delays act as a debounce. Errors wait longer: a half-typed expression is usually
+                // invalid, and the last good result stays up until the user pauses.
+                // Reading settings here re-runs the preview when a setting changes.
+                snapshotFlow { Triple(have, want, EngineOptions.from(settings)) }
+                    .collectLatest { (h, w, _) ->
+                        if (h.isBlank()) {
+                            result = null
+                            return@collectLatest
+                        }
+                        delay(PREVIEW_DELAY_MS)
+                        val r = evaluate(h, w, commit = false)
+                        if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
+                        result = r
+                    }
+            }
         }
     }
 
@@ -224,5 +233,10 @@ private data class EngineOptions(val digits: Int, val style: ResultStyle, val sh
 
 sealed interface DatabaseStatus {
     data object Loading : DatabaseStatus
-    data class Ready(val units: Int, val prefixes: Int, val functions: Int) : DatabaseStatus
+    data class Ready(
+        val units: Int,
+        val prefixes: Int,
+        val functions: Int,
+        val system: UnitSystem = UnitSystem.DEFAULT,
+    ) : DatabaseStatus
 }

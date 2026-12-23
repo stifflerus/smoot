@@ -8,9 +8,9 @@ for every query in tools/corpus.txt, at default and -v verbosity (and again with
 values), and for every unit, prefix and function name in the data files (have = name, no
 want: the definition). The output file is read by GoldenTest.kt.
 
-Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>]]\t<have>\t<want>";
-digits is left out for the default of 8. flags is "1" for -1 (one line) or "t" for -t (terse,
-recorded as verbose 0).
+Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>[:<system>]]]\t<have>\t<want>";
+digits is left out for the default of 8. flags is "1" for -1 (one line), "t" for -t (terse,
+recorded as verbose 0) or empty. system is the -u unit system, left out for the default.
 """
 import concurrent.futures
 import os
@@ -28,9 +28,22 @@ env.pop("UNITS_ENGLISH", None)
 
 DIGITS = (1, 4, 15)  # extra -d values replayed over the corpus
 
+# Unit systems (-u) and the queries replayed in each: the names and conversions they change.
+SYSTEMS = ("si", "esu", "emu", "gaussian", "hlu", "natural", "natural-gauss", "planck", "planck-red", "hartree")
+SYSTEM_QUERIES = [(n, "") for n in (
+    "statcoulomb", "statvolt", "statampere", "gauss", "oersted", "tesla", "coulomb", "volt", "ohm",
+    "abampere", "e", "c", "hbar", "k_C", "epsilon0", "mu0", "electronmass", "planckmass",
+    "bohrradius", "hartree", "eV", "kg", "m", "s", "K",
+)] + [
+    ("1 tesla", "gauss"), ("1 C", "statcoulomb"), ("1 electronmass", "eV"), ("1 m", "bohrradius"),
+    ("1 A", "abampere"), ("e^2 / (4 pi epsilon0 hbar c)", ""), ("1 V/m", "statvolt/cm"), ("3 ft", "cm"),
+]
 
-def run(verbose, have, want, digits=None, flags=""):
+
+def run(verbose, have, want, digits=None, flags="", system=None):
     args = [binary, "-f", defs]
+    if system:
+        args += ["-u", system]
     if verbose == 2:
         args.append("-v")
     if digits is not None:
@@ -82,6 +95,10 @@ for have, want in corpus:
     for v in (1, 2):
         queries.append((v, have, want, None, "1"))
     queries.append((0, have, want, None, "t"))
+for system in SYSTEMS:
+    for have, want in SYSTEM_QUERIES:
+        for v in (1, 2):
+            queries.append((v, have, want, None, "", system))
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
     results = list(ex.map(lambda q: run(*q), queries))
@@ -91,10 +108,13 @@ with open(outfile, "w", encoding="utf-8") as out:
         v, have, want = q[:3]
         digits = q[3] if len(q) > 3 else None
         flags = q[4] if len(q) > 4 else ""
+        system = q[5] if len(q) > 5 else ""
         tag = f"{v}"
-        if digits is not None or flags:
+        if digits is not None or flags or system:
             tag += f":{digits if digits is not None else 8}"
-        if flags:
+        if flags or system:
             tag += f":{flags}"
+        if system:
+            tag += f":{system}"
         out.write(f"@@ {tag}\t{have}\t{want}\n{res}\n")
 print(f"wrote {len(queries)} cases to {outfile}")

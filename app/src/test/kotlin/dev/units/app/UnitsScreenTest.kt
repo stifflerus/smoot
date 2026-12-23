@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -151,14 +152,14 @@ class UnitsScreenTest {
 
         // Full without the reciprocal line (units -1 -v).
         rule.onNode(hasContentDescription("Settings")).performClick()
-        rule.onNode(hasText("Show reciprocal line")).performClick()
+        rule.onNode(hasText("Show reciprocal line")).performScrollTo().performClick()
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("(1 / 0.010936133) cm")).fetchSemanticsNodes().isEmpty() }
         rule.onNode(hasText("91.44 cm")).assertExists()
 
         // Number only (units -t): just the number, and copy gives just the number.
         rule.onNode(hasContentDescription("Settings")).performClick()
-        rule.onNode(hasText("Number only")).performClick()
+        rule.onNode(hasText("Number only")).performScrollTo().performClick()
         rule.onRoot().captureRoboImage("screenshots/09_result_style.png")
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntilAtLeastOneExists(hasText("91.44"), 10_000)
@@ -174,5 +175,30 @@ class UnitsScreenTest {
         val saved = AppSettings(rule.activity)
         assertEquals(ResultStyle.NUMBER_ONLY, saved.resultStyle)
         assertEquals(false, saved.showReciprocal)
+    }
+
+    @Test
+    fun unitSystemSettingReloadsTheDatabase() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("statcoulomb")
+        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Gaussian")).performClick()
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+
+        // Same as units -u gaussian statcoulomb
+        rule.waitUntilAtLeastOneExists(hasText("1 sqrt_cm^3 sqrt_g / s"), 10_000)
+        rule.onNode(hasText("Gaussian units")).assertExists()
+        rule.onRoot().captureRoboImage("screenshots/10_gaussian.png")
+        assertEquals(UnitSystem.GAUSSIAN, AppSettings(rule.activity).unitSystem)
+
+        // The chip opens Settings; back to SI.
+        rule.onNode(hasText("Gaussian units")).performClick()
+        rule.onNode(hasText("SI")).performClick()
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntilAtLeastOneExists(hasText("3.335641e-10 A s"), 10_000)
+        rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
     }
 }
