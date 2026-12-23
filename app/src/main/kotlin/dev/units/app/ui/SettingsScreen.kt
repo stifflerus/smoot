@@ -173,10 +173,12 @@ private fun DigitsSetting(settings: AppSettings) {
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.weight(1f),
             )
-            if (digits != AppSettings.DEFAULT_DIGITS) {
-                TextButton(onClick = { settings.updateDigits(AppSettings.DEFAULT_DIGITS) }) {
-                    Text(stringResource(R.string.reset_default, AppSettings.DEFAULT_DIGITS))
-                }
+            // Always present (disabled at the default) so the row never changes height.
+            TextButton(
+                onClick = { settings.updateDigits(AppSettings.DEFAULT_DIGITS) },
+                enabled = digits != AppSettings.DEFAULT_DIGITS,
+            ) {
+                Text(stringResource(R.string.reset_default, AppSettings.DEFAULT_DIGITS))
             }
         }
         val label = stringResource(R.string.digits_title)

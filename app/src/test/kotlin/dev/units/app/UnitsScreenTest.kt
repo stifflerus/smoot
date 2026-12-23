@@ -2,6 +2,8 @@ package dev.units.app
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -125,7 +127,15 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("(1 / 0.010936133) cm"), 10_000)
 
         rule.onNode(hasContentDescription("Settings")).performClick()
+        // "Reset to 8" is always there, disabled at the default, so the layout never shifts.
+        val reset = rule.onNode(hasText("Reset to 8"))
+        reset.assertIsNotEnabled()
+        reset.performScrollTo()
+        rule.onRoot().captureRoboImage("screenshots/08a_digits_default.png")
+        val sliderBefore = rule.onNode(hasContentDescription("Significant digits")).fetchSemanticsNode().boundsInRoot
         rule.onNode(hasContentDescription("Significant digits")).performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        reset.assertIsEnabled()
+        assertEquals(sliderBefore, rule.onNode(hasContentDescription("Significant digits")).fetchSemanticsNode().boundsInRoot)
         rule.waitUntilAtLeastOneExists(hasText("π = 3.142    1/3 = 0.3333"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/08_settings.png")
         rule.onNode(hasContentDescription("Back")).performClick()
