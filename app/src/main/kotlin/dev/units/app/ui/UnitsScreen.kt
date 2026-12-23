@@ -3,6 +3,8 @@ package dev.units.app.ui
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,13 +28,18 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -60,12 +67,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,8 +84,10 @@ import dev.units.app.DatabaseStatus
 import dev.units.app.HistoryEntry
 import dev.units.app.R
 import dev.units.app.ResultView
+import dev.units.app.UnitSystem
 import dev.units.app.UnitsViewModel
 import dev.units.core.Answer
+import dev.units.core.Completer
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,7 +120,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { QueryFields(vm) }
+            item { QueryFields(vm, onOpenSettings) }
             item { StatusOrResult(vm, snackbar) }
             if (vm.history.isNotEmpty()) {
                 item {
@@ -146,7 +158,8 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
 }
 
 @Composable
-private fun QueryFields(vm: UnitsViewModel) {
+private fun QueryFields(vm: UnitsViewModel, onOpenSettings: () -> Unit) {
+    val settings = vm.settings
     val wantFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val result = vm.result
@@ -158,11 +171,11 @@ private fun QueryFields(vm: UnitsViewModel) {
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(
-            value = vm.have,
-            onValueChange = vm::onHaveChange,
+        UnitField(
+            text = vm.have,
+            onTextChange = vm::onHaveChange,
+            completer = vm.completer,
             label = { Text(stringResource(R.string.you_have)) },
-            singleLine = true,
             isError = haveError != null,
             supportingText = { SupportingLine(haveError) },
             trailingIcon = {
@@ -173,10 +186,13 @@ private fun QueryFields(vm: UnitsViewModel) {
             },
             keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { wantFocus.requestFocus() }),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
             FilledTonalIconButton(onClick = vm::swap) {
                 Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap))
             }
@@ -186,13 +202,22 @@ private fun QueryFields(vm: UnitsViewModel) {
                 label = { Text(stringResource(R.string.conformable)) },
                 leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
             )
+            // The active unit system, like GNU units' "(Gaussian)" prompt prefix. SI shows nothing.
+            val system = settings.unitSystem
+            if (system != UnitSystem.DEFAULT) {
+                AssistChip(
+                    onClick = onOpenSettings,
+                    label = { Text(stringResource(R.string.system_active, stringResource(system.label))) },
+                    leadingIcon = { Icon(Icons.Filled.Straighten, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
         }
-        OutlinedTextField(
-            value = vm.want,
-            onValueChange = vm::onWantChange,
+        UnitField(
+            text = vm.want,
+            onTextChange = vm::onWantChange,
+            completer = vm.completer,
             label = { Text(stringResource(R.string.you_want)) },
             placeholder = { Text(stringResource(R.string.you_want_hint)) },
-            singleLine = true,
             isError = wantError != null,
             supportingText = { SupportingLine(wantError) },
             trailingIcon = {
@@ -206,10 +231,106 @@ private fun QueryFields(vm: UnitsViewModel) {
             },
             keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { vm.submit(); keyboard?.hide() }),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.fillMaxWidth().focusRequester(wantFocus),
         )
     }
+}
+
+/**
+ * A "You have" / "You want" field with name suggestions: while typing, a dropdown under the
+ * field lists unit, prefix and function names starting with the word at the cursor (like
+ * GNU units' Tab completion). Picking one replaces only that word.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnitField(
+    text: String,
+    onTextChange: (String) -> Unit,
+    completer: Completer?,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: (@Composable () -> Unit)? = null,
+    isError: Boolean = false,
+    supportingText: @Composable () -> Unit = {},
+    trailingIcon: @Composable () -> Unit = {},
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    // The field keeps its own cursor; text set from outside (search, swap, history) puts
+    // the cursor at the end.
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    if (value.text != text) value = TextFieldValue(text, TextRange(text.length))
+    var focused by remember { mutableStateOf(false) }
+
+    val cursor = value.selection.start
+    val prefix = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
+    val suggestions = remember(completer, prefix) { prefix?.let { completer?.complete(it) }.orEmpty() }
+    // Dismissing (tapping outside, Back) hides the menu until the word or cursor changes.
+    val key = "$cursor:$prefix"
+    var dismissedFor by remember { mutableStateOf<String?>(null) }
+    val onlyWhatIsTyped = suggestions.size == 1 && suggestions[0].name == prefix
+    val expanded = focused && suggestions.isNotEmpty() && !onlyWhatIsTyped && dismissedFor != key
+
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { dismissedFor = if (it) null else key }) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                value = it
+                if (it.text != text) onTextChange(it.text)
+            },
+            label = label,
+            placeholder = placeholder,
+            singleLine = true,
+            isError = isError,
+            supportingText = supportingText,
+            trailingIcon = trailingIcon,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            modifier = modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                .onFocusChanged { focused = it.isFocused },
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { dismissedFor = key }) {
+            for (s in suggestions) {
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                if (s.kind == Completer.Kind.PREFIX) "${s.name}-" else s.name,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                s.definition,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    trailingIcon = kindLabel(s.kind)?.let { res ->
+                        { Text(stringResource(res), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                    },
+                    onClick = {
+                        val (newText, newCursor) = Completer.replaceWord(value.text, cursor, s.name)
+                        value = TextFieldValue(newText, TextRange(newCursor))
+                        onTextChange(newText)
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
+    }
+}
+
+private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
+    Completer.Kind.UNIT -> null
+    Completer.Kind.PREFIX -> R.string.kind_prefix
+    Completer.Kind.FUNCTION -> R.string.kind_function
+    Completer.Kind.UNIT_LIST -> R.string.kind_unit_list
 }
 
 /**
@@ -224,7 +345,11 @@ private fun SupportingLine(error: ResultView?) {
 private fun errorMessage(r: ResultView): String = when (r.kind) {
     Answer.Kind.CONFORMABILITY_ERROR -> {
         // details hold the reduced forms of both sides, e.g. "3 kg" and "1 m"; drop the numbers.
-        val dims = r.details.map { d -> d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d }
+        // A pure denominator keeps its 1: "1 / s" stays "1 / s", not "/ s".
+        val dims = r.details.map { d ->
+            val units = d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d
+            if (units.startsWith("/")) "1 $units" else units
+        }
         if (dims.size == 2) "Conformability error: ${dims[0]} vs ${dims[1]}" else "Conformability error"
     }
     else -> {

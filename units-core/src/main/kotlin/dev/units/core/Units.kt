@@ -30,13 +30,19 @@ data class SearchEntry(val name: String, val definition: String)
  * "You want" pair, including definitions, nonlinear units, unit lists and the
  * previous-result variable `_`.
  *
- * @param verbose 0 = terse (`-t`-like numbers only), 1 = default, 2 = `-v` ("3 ft = 91.44 cm").
+ * @param verbose 0 = compact (`-c`, numbers only), 1 = default, 2 = `-v` ("3 ft = 91.44 cm").
+ * @param oneLine `-1`: omit the second (reciprocal) line of a conversion.
+ * @param strict `-s`: no reciprocal conversions (e.g. Hz to s is a conformability error).
+ *
+ * GNU units' `-t` (terse) is `verbose = 0, oneLine = true, strict = true`.
  */
 class Units(
     val db: Database,
     flags: ParserFlags = ParserFlags(),
     var precision: Int = 8,
     var verbose: Int = 1,
+    var oneLine: Boolean = false,
+    var strict: Boolean = false,
 ) {
     val context = EvalContext(flags)
 
@@ -77,7 +83,7 @@ class Units(
             db.function(have.substring(1).trim(' '))?.let { showFuncDefinition(it, true, out); return Answer(Answer.Kind.DEFINITION, out.finish()) }
         }
         db.alias(have)?.let {
-            out.append(DEFTEXT).append("unit list, ").append(tight(it.definition)).append('\n')
+            out.append(defText).append("unit list, ").append(tight(it.definition)).append('\n')
             return Answer(Answer.Kind.DEFINITION, out.finish())
         }
 
@@ -153,6 +159,9 @@ class Units(
 
     private val fmtPrecision get() = precision
 
+    /** C's deftext: compact output (`-c`, `-t`) leaves out the "Definition: " label. */
+    private val defText get() = if (verbose > 0) DEFTEXT else ""
+
     private fun fmt(v: Double) = CNumbers.formatG(v, fmtPrecision)
 
     private fun StringBuilder.finish() = toString().trimEnd('\n')
@@ -209,7 +218,7 @@ class Units(
     }
 
     private fun showDefinition(unitStr: String, q: Quantity, out: StringBuilder) {
-        out.append(DEFTEXT)
+        out.append(defText)
         val show = unitString(q)
         var buf = ""
         var s: String? = unitStr
@@ -240,7 +249,7 @@ class Units(
             dimFactor = r?.factor ?: 1.0
         }
         out.append("(").append(f.param).append(") = ").append(f.def)
-        val pad = " ".repeat(DEFTEXT.length)
+        val pad = " ".repeat(defText.length)
         val showDim = f.dimen != null && (notDimless || dimFactor != 1.0)
         fun dimSuffix() { if (showDim) { if (f.dimen!!.isNotEmpty() && f.dimen[0] in DIGITS) out.append(" *"); out.append(' ').append(f.dimen) } }
         if (f.domainMin != null || f.domainMax != null) {
@@ -269,7 +278,7 @@ class Units(
     private fun showFuncDefinition(f: UnitFunction, inverse: Boolean, out: StringBuilder) {
         val table = f.table
         if (table != null) {
-            out.append(DEFTEXT).append("interpolated table with points\n")
+            out.append(defText).append("interpolated table with points\n")
             val tu = f.tableUnit ?: ""
             val star = if (tu.isNotEmpty() && tu[0] in DIGITS) " *" else ""
             val indent = if (verbose > 0) "\t\t    " else ""
@@ -286,7 +295,7 @@ class Units(
                 }
             }
         } else {
-            out.append(DEFTEXT).append(if (inverse) "~" else "").append(f.name)
+            out.append(defText).append(if (inverse) "~" else "").append(f.name)
             showFunctionSide(if (inverse) f.inverse else f.forward, out)
         }
     }
@@ -381,7 +390,7 @@ class Units(
         var rec = false
         if (!db.conformable(have, want, ignoreDimless = true)) {
             val inv = have.copy().apply { invert() }
-            if (!db.conformable(inv, want, ignoreDimless = true)) {
+            if (strict || !db.conformable(inv, want, ignoreDimless = true)) {
                 showConformabilityErr(haveStr, have, wantStr, want, out)
                 return Answer.Kind.CONFORMABILITY_ERROR
             }
@@ -401,6 +410,10 @@ class Units(
         }
         if (verbose == 2) showUnitName(have.factor / want.factor, wantStr, true, out)
         else out.append(fmt(have.factor / want.factor))
+        if (oneLine) {
+            out.append('\n')
+            return if (rec) Answer.Kind.RECIPROCAL else Answer.Kind.CONVERSION
+        }
         when (verbose) {
             2 -> out.append("\n\t").append(left).append(haveStr).append(right).append(" = (1 / ")
             1 -> out.append("\n\t/ ")
