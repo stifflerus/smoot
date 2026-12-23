@@ -60,6 +60,10 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/de
   `_name = expr` variables work as in GNU units.
 - **Compatible units** opens a bottom sheet listing units conformable with "You have"
   (GNU units' `?`), with a filter. Tapping one fills "You want".
+- **Name suggestions** while typing: a dropdown under the field lists unit, prefix, function and
+  unit-list names starting with the word at the cursor (GNU units completes names with Tab),
+  commoner units first; prefixed units complete too (`kilosec` → `kilosecond`). Picking one
+  replaces only that word.
 - **Search** (the magnifier in each field) lists every unit, function and unit list whose name
   contains the text, with its definition (GNU units' `search`). Tapping one fills the field the
   search was opened from.

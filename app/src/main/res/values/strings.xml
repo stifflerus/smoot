@@ -72,4 +72,7 @@
     <string name="currency_failed">Could not update: %1$s. Using the rates above.</string>
     <string name="currency_attribution">Rates By Exchange Rate API</string>
     <string name="currency_summary">Downloads current exchange rates and rewrites currency.units, like GNU units\' units_cur. Without a download, or offline, the rates bundled with the app are used. Bitcoin and precious metal prices and US consumer price index data (cpi.units) stay as bundled.</string>
+    <string name="kind_prefix">prefix</string>
+    <string name="kind_function">function</string>
+    <string name="kind_unit_list">unit list</string>
 </resources>
