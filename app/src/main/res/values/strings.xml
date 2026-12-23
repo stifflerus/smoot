@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Units</string>
+    <string name="app_name">Smoot</string>
     <string name="you_have">You have</string>
     <string name="you_want">You want</string>
     <string name="you_want_hint">Leave blank to see the definition</string>

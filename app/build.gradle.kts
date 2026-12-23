@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.units.app"
+    namespace = "us.stiffler.smoot"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.units.app"
+        applicationId = "us.stiffler.smoot"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
