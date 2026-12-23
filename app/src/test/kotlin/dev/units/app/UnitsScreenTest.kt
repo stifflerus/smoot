@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,7 +60,7 @@ class UnitsScreenTest {
 
         haveField().performTextReplacement("3 kg")
         wantField().performTextReplacement("m")
-        rule.waitUntilAtLeastOneExists(hasText("conformability error"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Conformability error: kg vs m"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/04_conformability.png")
 
         haveField().performTextReplacement("furlong")
@@ -72,8 +73,15 @@ class UnitsScreenTest {
         rule.onNode(hasText("au / tan(arcsec)")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("6.5194109e-15 parsec", substring = true), 10_000)
 
+        // An error appears under the field without changing its height or moving what follows.
+        val haveBefore = haveField().fetchSemanticsNode().boundsInRoot
+        val wantBefore = wantField().fetchSemanticsNode().boundsInRoot
         haveField().performTextReplacement("3 ft +")
-        rule.waitUntilAtLeastOneExists(hasText("Parse error", substring = true), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Parse error (at character 6)"), 10_000)
+        assertEquals(haveBefore, haveField().fetchSemanticsNode().boundsInRoot)
+        assertEquals(wantBefore, wantField().fetchSemanticsNode().boundsInRoot)
+        // The error is shown once, under the field, not again in a result card.
+        rule.onNode(hasText("Error in", substring = true)).assertDoesNotExist()
         rule.onRoot().captureRoboImage("screenshots/05_parse_error.png")
     }
 }

@@ -24,12 +24,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -148,7 +146,7 @@ private fun QueryFields(vm: UnitsViewModel) {
             label = { Text(stringResource(R.string.you_have)) },
             singleLine = true,
             isError = haveError != null,
-            supportingText = haveError?.let { { ErrorText(it) } },
+            supportingText = { SupportingLine(haveError) },
             trailingIcon = { ClearButton(vm.have.isNotEmpty()) { vm.onHaveChange("") } },
             keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { wantFocus.requestFocus() }),
@@ -173,7 +171,7 @@ private fun QueryFields(vm: UnitsViewModel) {
             placeholder = { Text(stringResource(R.string.you_want_hint)) },
             singleLine = true,
             isError = wantError != null,
-            supportingText = wantError?.takeIf { it.kind == Answer.Kind.ERROR }?.let { { ErrorText(it) } },
+            supportingText = { SupportingLine(wantError) },
             trailingIcon = {
                 Row {
                     ClearButton(vm.want.isNotEmpty()) { vm.onWantChange("") }
@@ -190,10 +188,25 @@ private fun QueryFields(vm: UnitsViewModel) {
     }
 }
 
+/**
+ * The line under a text field. It is always present, blank when there is no error, so the
+ * field keeps the same height and nothing below it moves when an error comes and goes.
+ */
 @Composable
-private fun ErrorText(r: ResultView) {
-    val where = if (r.errorPosition >= 0) " (at character ${r.errorPosition})" else ""
-    Text(r.headline.substringAfter("': ") + where)
+private fun SupportingLine(error: ResultView?) {
+    Text(error?.let(::errorMessage) ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+private fun errorMessage(r: ResultView): String = when (r.kind) {
+    Answer.Kind.CONFORMABILITY_ERROR -> {
+        // details hold the reduced forms of both sides, e.g. "3 kg" and "1 m"; drop the numbers.
+        val dims = r.details.map { d -> d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d }
+        if (dims.size == 2) "Conformability error: ${dims[0]} vs ${dims[1]}" else "Conformability error"
+    }
+    else -> {
+        val where = if (r.errorPosition >= 0) " (at character ${r.errorPosition})" else ""
+        r.headline.substringAfter("': ") + where
+    }
 }
 
 @Composable
@@ -212,7 +225,7 @@ private fun StatusOrResult(vm: UnitsViewModel, snackbar: SnackbarHostState) {
             Text(stringResource(R.string.loading, "definitions.units"), style = MaterialTheme.typography.bodyMedium)
         }
         is DatabaseStatus.Ready -> {
-            val r = vm.result
+            val r = vm.result?.takeUnless { it.isError }
             AnimatedVisibility(visible = r != null) {
                 if (r != null) ResultCard(r, snackbar)
             }
@@ -232,46 +245,28 @@ private fun ResultCard(r: ResultView, snackbar: SnackbarHostState) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val copiedText = stringResource(R.string.copied)
-    val colors = if (r.isError) {
-        CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        )
-    } else {
-        CardDefaults.elevatedCardColors()
-    }
-    ElevatedCard(colors = colors, modifier = Modifier.fillMaxWidth()) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 r.label?.let {
                     Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
-                if (r.isError) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.ErrorOutline, contentDescription = null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(r.headline, style = MaterialTheme.typography.titleMedium)
-                    }
-                } else {
-                    Text(r.headline, style = MaterialTheme.typography.headlineSmall)
-                }
+                Text(r.headline, style = MaterialTheme.typography.headlineSmall)
                 for (line in r.details) {
                     Text(
                         line,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                        color = if (r.isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (!r.isError) {
-                IconButton(onClick = {
-                    scope.launch {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("units", r.headline)))
-                        snackbar.showSnackbar(copiedText)
-                    }
-                }) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy))
+            IconButton(onClick = {
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("units", r.headline)))
+                    snackbar.showSnackbar(copiedText)
                 }
+            }) {
+                Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy))
             }
         }
     }
