@@ -10,15 +10,19 @@ import us.stiffler.smoot.ui.insertName
 /** The rules for when a query is recorded and how variable names are inserted. */
 class QueryRulesTest {
     @Test
-    fun aNewQueryStartsWhenAFieldIsEmptiedOrReplaced() {
-        assertTrue(startsNewQuery("cm", ""))       // cleared or backspaced to empty
-        assertTrue(startsNewQuery("cm", "inch"))   // select all and type, or paste
-        assertFalse(startsNewQuery("cm", "cmm"))   // typing
-        assertFalse(startsNewQuery("cmm", "cm"))   // backspace
-        assertFalse(startsNewQuery("ft", "2 ft"))  // typing at the start
-        assertFalse(startsNewQuery("3 ft", "3 m")) // editing the middle... keeps a common prefix
-        assertFalse(startsNewQuery("", "cm"))      // a new query anyway; nothing to record
-        assertFalse(startsNewQuery("cm", "cm"))
+    fun aConversionReplacesOnlyItsOwnDefinition() {
+        val definition = HistoryEntry("3 ft", "", "0.9144 m")
+        val conversion = HistoryEntry("3 ft", "cm", "91.44 cm")
+        assertTrue(completesDefinition(definition, conversion))
+        assertFalse(completesDefinition(conversion, definition))
+        assertFalse(completesDefinition(conversion, HistoryEntry("3 ft", "in", "36 in")))
+        assertFalse(completesDefinition(definition, HistoryEntry("4 ft", "cm", "121.92 cm")))
+    }
+
+    @Test
+    fun findsThePreviousResultInAnExpression() {
+        for (e in listOf("_", "2 _", "2_", "(_)", "_ ft", "_^2")) assertTrue(e, usesPrevious(e))
+        for (e in listOf("", "3 ft", "_x", "2 _x", "US_foot", "m_")) assertFalse(e, usesPrevious(e))
     }
 
     @Test

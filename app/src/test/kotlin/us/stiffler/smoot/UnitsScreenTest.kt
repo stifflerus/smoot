@@ -204,21 +204,30 @@ class UnitsScreenTest {
     }
 
     @Test
-    fun historyRecordsAQueryWhenYouMoveOnFromIt() {
+    fun historyRecordsAQueryWhenYouReturnFromYouWant() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        haveField().performTextInput("3 ft")
-        // Nothing is recorded for "You have" alone, nor while the query is being typed or edited.
-        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
-        rule.onNode(chip("_")).assertDoesNotExist()
-        wantField().open()
+        haveField().open()
+        haveField().editor.performTextInput("3 ft")
+        rule.waitUntil(10_000) { vm().result?.headline == "0.9144 m" }
+        // The page never shows the answer.
+        rule.onNode(hasText("0.9144 m", substring = true)).assertDoesNotExist()
+        // Enter goes on to "You want" and records nothing yet, nor does typing or leaving the app.
+        haveField().editor.performImeAction()
+        rule.waitUntilAtLeastOneExists(hasContentDescription("You want") and hasSetTextAction(), 10_000)
         val want = wantField().editor
         want.performTextInput("cm")
-        rule.waitUntilAtLeastOneExists(hasText("= 91.44 cm"), 10_000)
+        rule.waitUntil(10_000) { vm().result?.headline == "91.44 cm" }
+        rule.onNode(hasText("91.44", substring = true)).assertDoesNotExist()
         want.performTextInput("^2")
         rule.waitUntilAtLeastOneExists(hasText("Conformability error", substring = true), 10_000)
-        want.performTextReplacement("cm + mm")
+        want.performTextReplacement("")
+        want.performTextReplacement("mm")
         want.performTextReplacement("cm")
-        rule.waitUntilAtLeastOneExists(hasText("= 91.44 cm"), 10_000)
+        waitGone("Conformability error: m vs m^2")
+        rule.waitUntil(10_000) { vm().result?.headline == "91.44 cm" }
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.waitForIdle()
         rule.runOnUiThread { assertTrue(vm().history.isEmpty()) }
 
         // Leaving the page finishes the query: it is recorded and becomes _.
@@ -275,6 +284,50 @@ class UnitsScreenTest {
         confirmClearAll()
         rule.waitUntilAtLeastOneExists(hasText("No history yet", substring = true), 10_000)
         rule.onNode(chip("_")).assertDoesNotExist() // clearing the history clears _ too
+    }
+
+    private fun history() = rule.runOnUiThread<List<HistoryEntry>> { vm().history.toList() }
+
+    @Test
+    fun aDefinitionIsRecordedOnReturningAndReplacedByItsConversion() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        rule.waitUntil(10_000) { history() == listOf(HistoryEntry("3 ft", "", "0.9144 m")) }
+        wantField().performTextInput("cm")
+        rule.waitUntil(10_000) { history() == listOf(HistoryEntry("3 ft", "cm", "91.44 cm")) }
+        // Another "You want" is another conversion.
+        wantField().performTextReplacement("in")
+        rule.waitUntil(10_000) { history().size == 2 }
+        assertEquals(HistoryEntry("3 ft", "in", "36 in"), history().first())
+
+        // Returning with an error records nothing, not even the last valid result while typing.
+        wantField().open()
+        wantField().editor.performTextReplacement("mm")
+        rule.waitUntil(10_000) { vm().result?.headline == "914.4 mm" }
+        wantField().editor.performTextInput("^2")
+        back()
+        rule.waitUntilAtLeastOneExists(hasText("Conformability error: m vs m^2"), 10_000)
+        assertEquals(2, history().size)
+    }
+
+    /** Recording changes `_`, but not for the "You have" that was recorded with it. */
+    @Test
+    fun thePreviousResultStaysTheSameWhileYouWantIsFilledIn() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        haveField().performTextReplacement("2 _")
+        rule.waitUntilAtLeastOneExists(previousChip("1.8288 m"), 10_000)
+        wantField().performTextInput("in")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "in", "72 in") }
+        wantField().performTextReplacement("ft")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "ft", "6 ft") }
+        assertEquals(listOf("ft", "in", ""), history().map { it.want })
+        rule.waitUntilAtLeastOneExists(previousChip("1.8288 m"), 10_000)
+        // Typed anew, it starts from the latest result.
+        haveField().performTextReplacement("")
+        haveField().performTextReplacement("2 _")
+        rule.waitUntilAtLeastOneExists(previousChip("3.6576 m"), 10_000)
     }
 
     @Test
@@ -520,11 +573,11 @@ class UnitsScreenTest {
         assertEquals(place, wantField().editor.fetchSemanticsNode().boundsInRoot) // nothing moves
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(suggestion("yard", "3 ft"))
 
-        // Picking a unit puts it in the field, with its result, and the page stays open. The space
+        // Picking a unit puts it in the field, and the page stays open. The space
         // after it ends the word, so the list clears.
         rule.onNode(suggestion("yard", "3 ft")).performClick()
         waitForEditor("yard ")
-        rule.waitUntilAtLeastOneExists(hasText("= 1 yard"), 10_000)
+        rule.waitUntil(10_000) { vm().result?.headline == "1 yard" }
         waitGone("3 irishfeet")
         rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
         rule.onRoot().captureRoboImage("screenshots/23_picked.png")
@@ -574,7 +627,7 @@ class UnitsScreenTest {
         haveField().editor.performTextInput("c / ")
         rule.onNode(chip("_lambda")).performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("c / _lambda"), 10_000)
-        rule.waitUntilAtLeastOneExists(hasText("= 4.737554", substring = true), 10_000)
+        rule.waitUntil(10_000) { vm().result?.headline?.startsWith("4.737554") == true }
         rule.onRoot().captureRoboImage("screenshots/22_have_page.png")
     }
 

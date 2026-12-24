@@ -60,12 +60,15 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 `app/` is Jetpack Compose with Material 3 components (dynamic color on Android 12+):
 
 - "You have" and "You want" fields. Tapping one opens it as a full page, so the list of units has all
-  the space above the keyboard. The result updates as you type; there is no Enter step.
+  the space above the keyboard. Errors show under the field as you type; the result is on the main
+  screen.
 - Blank "You want" shows the definition. Function names (`tempC`) and unit lists (`ft;in`) work
   too.
-- **History** records queries by itself, with no Enter: a query is recorded when you move on
-  from it (a field emptied or replaced, swap, "You want" filled in, Done, the app left, the result
-  copied or saved, a query restored). Edits within a query don't create entries. The newest
+- **History** records the query when you return to the main screen from a field's page, with Enter
+  or Back. With "You want" empty that is a definition; filling in "You want" next replaces it with
+  the conversion. A result that came about without typing, such as by Swap, is recorded when you use
+  it or move on (copy, save, swap, clear both, restore a query, open Settings, leave the app).
+  Nothing is recorded while you type, nor a query with an error. The newest
   recorded query's result is `_`. The History button (between the fields)
   opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
   restarts (up to 1000 queries per unit system).
