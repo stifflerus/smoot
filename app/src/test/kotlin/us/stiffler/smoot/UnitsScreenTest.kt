@@ -1040,6 +1040,46 @@ class UnitsScreenTest {
     }
 
     @Test
+    fun englishUnitsSettingKeepsHistoryAndVariables() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        rule.runOnUiThread { vm().saveVariable("_tank", "10 gallon") }
+        haveField().performTextInput("_tank")
+        wantField().performTextInput("liter")
+        rule.waitUntilAtLeastOneExists(hasText("37.854118 liter"), 10_000)
+        val history = vm().history.toList()
+        assertTrue(history.isNotEmpty())
+        val previous = vm().previousValue
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Follows the phone’s region: now US", substring = true)).performScrollTo().performClick()
+        rule.waitUntilAtLeastOneExists(hasText("British") and hasClickAction(), 10_000)
+        rule.onNode(hasText("British") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/26_english_units.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // The variable is kept as text, so it now holds British gallons. What is recorded stays as it was.
+        rule.waitUntilAtLeastOneExists(hasText("45.4609 liter"), 10_000)
+        assertEquals(history, vm().history.toList())
+        assertEquals(previous, vm().previousValue)
+        assertEquals(listOf(Variable("_tank", "10 gallon")), vm().variables)
+        assertEquals(EnglishUnits.BRITISH, AppSettings(rule.activity).englishUnits)
+    }
+
+    @Test
+    fun automaticEnglishUnitsFollowThePhonesRegion() {
+        val s = AppSettings(rule.activity)
+        assertEquals(EnglishUnits.AUTOMATIC, s.englishUnits)
+        for ((country, expected) in listOf("GB" to EnglishUnits.BRITISH, "US" to EnglishUnits.US, "AU" to EnglishUnits.US)) {
+            s.phoneCountry = country
+            assertEquals(expected, s.effectiveEnglish)
+        }
+        s.updateEnglishUnits(EnglishUnits.US)
+        s.phoneCountry = "GB"
+        assertEquals(EnglishUnits.US, s.effectiveEnglish)
+    }
+
+    @Test
     fun unitSystemSettingReloadsTheDatabase() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("statcoulomb")

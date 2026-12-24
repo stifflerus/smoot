@@ -144,9 +144,9 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     init {
         viewModelScope.launch {
-            // Changing the unit system reloads the database; collectLatest cancels the
+            // Changing the unit system, or US to British units, reloads the database; collectLatest cancels the
             // previous preview loop below and starts a new one with the new engine.
-            snapshotFlow { settings.unitSystem to dataVersion }.collectLatest { (system, _) ->
+            snapshotFlow { Triple(settings.unitSystem, settings.effectiveEnglish, dataVersion) }.collectLatest { (system, english, _) ->
                 units = null
                 if (records.system != system) {
                     // Opening Settings has already recorded the query in the system it was made in.
@@ -164,7 +164,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 var cpiMonth: java.time.YearMonth? = null
                 val loaded = withContext(engineDispatcher) {
                     val l = Locale.getDefault()
-                    val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
+                    val env = buildMap {
+                        if (system != UnitSystem.DEFAULT) put("UNITS_SYSTEM", system.value)
+                        put("UNITS_ENGLISH", if (english == EnglishUnits.BRITISH) "GB" else "US")
+                    }
                     val cpiFile = cpi.downloadedFile()
                     cpiMonth = CpiUpdater.lastMonth(cpiFile ?: Database.bundledFile("cpi.units").orEmpty())
                     val overrides = buildMap {

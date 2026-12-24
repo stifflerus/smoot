@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import us.stiffler.smoot.core.NumberFormat
+import java.util.Locale
 
 /** How results are printed. */
 enum class ResultStyle {
@@ -34,6 +35,14 @@ enum class UnitSystem(val value: String, @StringRes val label: Int, @StringRes v
     PLANCK("planck", R.string.system_planck, R.string.system_planck_desc),
     PLANCK_RED("planck-red", R.string.system_planck_red, R.string.system_planck_red_desc),
     HARTREE("hartree", R.string.system_hartree, R.string.system_hartree_desc),
+}
+
+/** Whether names such as `gallon` mean the US or the British unit (the UNITS_ENGLISH variable). */
+enum class EnglishUnits(@StringRes val label: Int) {
+    /** British in the United Kingdom, US everywhere else. */
+    AUTOMATIC(R.string.english_auto),
+    US(R.string.english_us),
+    BRITISH(R.string.english_british),
 }
 
 /**
@@ -114,6 +123,28 @@ class AppSettings(context: Context) {
         prefs.edit { putString(KEY_SYSTEM, value.value) }
     }
 
+    /** US or British units. Changing it reloads the database, with the same history and variables. */
+    var englishUnits by mutableStateOf(
+        EnglishUnits.entries.firstOrNull { it.name == prefs.getString(KEY_ENGLISH, null) } ?: EnglishUnits.AUTOMATIC,
+    )
+        private set
+
+    fun updateEnglishUnits(value: EnglishUnits) {
+        englishUnits = value
+        prefs.edit { putString(KEY_ENGLISH, value.name) }
+    }
+
+    /** The country of the phone's region, e.g. "GB". The activity updates it, since it can change while the app runs. */
+    var phoneCountry: String by mutableStateOf(Locale.getDefault().country)
+
+    /** [englishUnits] with [EnglishUnits.AUTOMATIC] worked out from the phone's region. */
+    val effectiveEnglish: EnglishUnits
+        get() = when {
+            englishUnits != EnglishUnits.AUTOMATIC -> englishUnits
+            phoneCountry == "GB" -> EnglishUnits.BRITISH
+            else -> EnglishUnits.US
+        }
+
     companion object {
         const val DEFAULT_DIGITS = 8
         const val DEFAULT_DECIMALS = 3
@@ -127,6 +158,7 @@ class AppSettings(context: Context) {
         private const val KEY_ROUND_LISTS = "round_lists"
         private const val KEY_STYLE = "result_style"
         private const val KEY_INVERSE = "show_reciprocal"
+        private const val KEY_ENGLISH = "english_units"
         private const val KEY_SYSTEM = "unit_system"
     }
 }

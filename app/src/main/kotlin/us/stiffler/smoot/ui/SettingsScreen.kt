@@ -73,6 +73,7 @@ import us.stiffler.smoot.CpiRepository
 import us.stiffler.smoot.CurrencyRefresh
 import us.stiffler.smoot.CurrencyRepository
 import us.stiffler.smoot.DatabaseStatus
+import us.stiffler.smoot.EnglishUnits
 import us.stiffler.smoot.R
 import us.stiffler.smoot.ResultStyle
 import us.stiffler.smoot.UnitSystem
@@ -102,6 +103,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             UnitSystemSetting(settings)
+            EnglishUnitsSetting(settings)
             ResultStyleSetting(settings)
             NumbersSetting(settings)
             OnlineDataSetting(status, currencyRefresh, onRefreshCurrency)
@@ -117,43 +119,95 @@ internal fun SettingSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** A dropdown of unit systems: names in the menu, the selected system's description under the field. */
+/** A dropdown of [options], with the [description] of the selected one, [current], under the field. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UnitSystemSetting(settings: AppSettings) {
+private fun <T> ChoiceField(
+    label: String,
+    options: List<T>,
+    current: T,
+    name: @Composable (T) -> String,
+    description: String?,
+    onChoose: (T) -> Unit,
+    /** Shown under each name in the menu. */
+    example: ((T) -> String)? = null,
+) {
     var expanded by remember { mutableStateOf(false) }
-    val current = settings.unitSystem
-    SettingSection(stringResource(R.string.system_title)) {
-        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-            OutlinedTextField(
-                value = stringResource(current.label),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                label = { Text(stringResource(R.string.system_title)) },
-                supportingText = { Text(stringResource(current.description)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                for (system in UnitSystem.entries) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(system.label)) },
-                        trailingIcon = if (system == current) {
-                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                        } else null,
-                        onClick = {
-                            settings.updateUnitSystem(system)
-                            expanded = false
-                        },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                        modifier = Modifier.semantics { selected = system == current },
-                    )
-                }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = name(current),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            supportingText = description?.let { { Text(it) } },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (option in options) {
+                DropdownMenuItem(
+                    text = {
+                        if (example == null) Text(name(option))
+                        else Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(name(option))
+                            Text(
+                                example(option),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailingIcon = if (option == current) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else null,
+                    onClick = {
+                        onChoose(option)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    modifier = Modifier.semantics { selected = option == current },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun UnitSystemSetting(settings: AppSettings) {
+    SettingSection(stringResource(R.string.system_title)) {
+        ChoiceField(
+            label = stringResource(R.string.system_title),
+            options = UnitSystem.entries,
+            current = settings.unitSystem,
+            name = { stringResource(it.label) },
+            description = stringResource(settings.unitSystem.description),
+            onChoose = settings::updateUnitSystem,
+        )
         Text(
             stringResource(R.string.system_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun EnglishUnitsSetting(settings: AppSettings) {
+    val current = settings.englishUnits
+    SettingSection(stringResource(R.string.english_title)) {
+        ChoiceField(
+            label = stringResource(R.string.english_title),
+            options = EnglishUnits.entries,
+            current = current,
+            name = { stringResource(it.label) },
+            description = if (current != EnglishUnits.AUTOMATIC) null else stringResource(
+                if (settings.effectiveEnglish == EnglishUnits.BRITISH) R.string.english_auto_british else R.string.english_auto_us,
+            ),
+            onChoose = settings::updateEnglishUnits,
+        )
+        Text(
+            stringResource(R.string.english_summary),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -213,7 +267,17 @@ private fun NumbersSetting(settings: AppSettings) {
     val fixed = format == NumberFormat.FIXED
     val precision = settings.precision
     SettingSection(stringResource(R.string.numbers_title)) {
-        FormatField(settings)
+        ChoiceField(
+            label = stringResource(R.string.format_title),
+            options = NumberFormat.entries,
+            current = format,
+            name = { stringResource(describe(it).first) },
+            description = stringResource(describe(format).second),
+            onChoose = settings::updateNumberFormat,
+            example = {
+                CNumbers.format(SAMPLES.first().toDouble(), it, if (it == NumberFormat.FIXED) settings.decimals else settings.digits)
+            },
+        )
         Text(
             stringResource(R.string.precision_title),
             style = MaterialTheme.typography.titleSmall,
@@ -276,53 +340,6 @@ private fun NumbersSetting(settings: AppSettings) {
 
 /** A large, a round and a small number, which the formats write differently. */
 private val SAMPLES = listOf("123456.789", "5", "0.000012345678")
-
-/** A dropdown of number formats, each with the first of the [SAMPLES] written in it. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FormatField(settings: AppSettings) {
-    var expanded by remember { mutableStateOf(false) }
-    val current = settings.numberFormat
-    val (name, description) = describe(current)
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = stringResource(name),
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            label = { Text(stringResource(R.string.format_title)) },
-            supportingText = { Text(stringResource(description)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            for (format in NumberFormat.entries) {
-                val precision = if (format == NumberFormat.FIXED) settings.decimals else settings.digits
-                DropdownMenuItem(
-                    text = {
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(stringResource(describe(format).first))
-                            Text(
-                                CNumbers.format(SAMPLES.first().toDouble(), format, precision),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    trailingIcon = if (format == current) {
-                        { Icon(Icons.Filled.Check, contentDescription = null) }
-                    } else null,
-                    onClick = {
-                        settings.updateNumberFormat(format)
-                        expanded = false
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                    modifier = Modifier.semantics { selected = format == current },
-                )
-            }
-        }
-    }
-}
 
 private fun formatTime(instant: java.time.Instant): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(instant.atZone(ZoneId.systemDefault()))

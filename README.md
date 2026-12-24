@@ -26,8 +26,8 @@ engine instead of an FFI/NDK wrapper around the C code:
   conformability errors and `%.8g`, `%e` and `%f` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
   `-1` (one line), `-s` (strict), `-d` (digits) and `-r` (round unit lists).
 - **Data file directives:** `!locale`, `!var`/`!varnot`, `!set`, `!include`, `!utf8`,
-  `!unitlist`, `!message`, `!prompt`. The device locale picks US or British definitions
-  (`en_GB` gives the imperial gallon).
+  `!unitlist`, `!message`, `!prompt`. `UNITS_ENGLISH` picks US or British definitions
+  (`GB` gives the imperial gallon).
 
 Why not FFI? `units.c` is a CLI: global state, stdio output, `exit()` on errors and a yacc
 parser. Wrapping it in JNI would mean patching it into a library anyway. A port of about 2,000
@@ -36,7 +36,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 ## Fidelity testing
 
 `units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.27 binary for
-20,864 queries:
+20,906 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
@@ -100,7 +100,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   have", everyday ones first, and while typing those come before the others (except inside an
   expression such as `m/s`, whose parts need not fit).
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
-  Planck, Hartree; a banner above the fields names a non-SI system), result style (Full, optionally
+  Planck, Hartree; a banner above the fields names a non-SI system), US or
+  British units (by default as in the phone's region; history and variables are shared), result style (Full, optionally
   without the inverse; or Number only, where copy gives just the number), number
   format (float, fixed decimals, scientific or engineering) with its precision (1 to 15 significant digits,
   or 0 to 15 decimal places), rounding the last unit of a unit list, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint
