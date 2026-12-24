@@ -211,5 +211,16 @@ class Completer(private val db: Database) {
             val word = wordAt(text, cursor) ?: return (text.substring(0, cursor) + name + text.substring(cursor)) to cursor + name.length
             return (text.substring(0, word.first) + name + text.substring(word.last + 1)) to word.first + name.length
         }
+
+        /**
+         * [replaceWord] with a picked suggestion, and the cursor past a space after it, ready for the
+         * next name. A prefix gets no space, since its unit has to follow directly.
+         */
+        fun insertPicked(text: String, cursor: Int, picked: Suggestion): Pair<String, Int> {
+            val (new, end) = replaceWord(text, cursor, picked.name)
+            if (picked.kind == Kind.PREFIX) return new to end
+            val spaced = if (new.getOrNull(end) == ' ') new else new.substring(0, end) + " " + new.substring(end)
+            return spaced to end + 1
+        }
     }
 }

@@ -1,7 +1,10 @@
 package us.stiffler.smoot
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -116,6 +119,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(suggestion("parsec", "au / tan(arcsec)"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/06_compatible_units.png")
         rule.onNode(suggestion("parsec", "au / tan(arcsec)")).performClick()
+        back()
         rule.waitUntilAtLeastOneExists(hasText("6.5194109e-15 parsec", substring = true), 10_000)
 
         // An error appears under the field without changing its height or moving what follows.
@@ -422,6 +426,11 @@ class UnitsScreenTest {
         rule.onNode(chip("_len")).assertDoesNotExist()
     }
 
+    /** Waits for the open page's field to hold exactly [text]. */
+    private fun waitForEditor(text: String) = rule.waitUntilAtLeastOneExists(
+        SemanticsMatcher("field holds '$text'") { it.config.getOrNull(SemanticsProperties.EditableText)?.text == text }, 10_000,
+    )
+
     private fun suggestion(name: String, definition: String) = hasText(name) and hasText(definition) and hasClickAction()
 
     @Test
@@ -447,21 +456,38 @@ class UnitsScreenTest {
         assertEquals(place, wantField().editor.fetchSemanticsNode().boundsInRoot) // nothing moves
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(suggestion("yard", "3 ft"))
 
-        // Picking a unit is all there is to do, so the page closes.
+        // Picking a unit puts it in the field, with its result, and the page stays open. The space
+        // after it ends the word, so the list clears.
         rule.onNode(suggestion("yard", "3 ft")).performClick()
-        rule.waitUntilAtLeastOneExists(shows("yard"), 10_000)
-        rule.waitUntilAtLeastOneExists(hasText("1 yard"), 10_000)
+        waitForEditor("yard ")
+        rule.waitUntilAtLeastOneExists(hasText("= 1 yard"), 10_000)
+        waitGone("3 irishfeet")
+        rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
+        rule.onRoot().captureRoboImage("screenshots/23_picked.png")
 
-        // Within an expression a name need not fit "You have" by itself, but picking it closes the page too.
+        // Back drops the space, so on returning the list is there to pick another.
+        back()
+        rule.onNode(shows("yard")).assertExists()
+        wantField().open()
+        rule.waitUntilAtLeastOneExists(suggestion("irishyard", "3 irishfeet"), 10_000)
+        rule.onNode(suggestion("irishyard", "3 irishfeet")).performClick()
+        waitForEditor("irishyard ")
+        wantField().editor.assertIsFocused()
+
+        // Enter closes it.
+        wantField().editor.performImeAction()
+        rule.waitUntilAtLeastOneExists(shows("irishyard"), 10_000)
+        rule.runOnUiThread { assertEquals("irishyard", vm().history.first().want) }
+
+        // Within an expression a name need not fit "You have" by itself.
         wantField().open()
         wantField().editor.performTextReplacement("m/ye")
         rule.waitUntilAtLeastOneExists(suggestion("year", "tropicalyear"), 10_000)
         rule.onNode(hasText("Compatible with 3 ft")).assertDoesNotExist()
         rule.onNode(suggestion("year", "tropicalyear")).performClick()
-        rule.waitUntilAtLeastOneExists(shows("m/year"), 10_000)
+        waitForEditor("m/year ")
 
         // System Back returns too, keeping the text.
-        wantField().open()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntilAtLeastOneExists(shows("m/year"), 10_000)
 
@@ -728,9 +754,11 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(suggestion("fortnight", "14 day"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/12_suggestions.png")
         rule.onNode(suggestion("fortnight", "14 day")).performClick()
-        rule.waitUntilAtLeastOneExists(shows("3 fortnight"), 10_000)
+        waitForEditor("3 fortnight ")
+        back()
+        rule.onNode(shows("3 fortnight")).assertExists()
 
-        // Prefixes and functions are suggested too, with their kind. A prefix needs a unit, so the page stays.
+        // Prefixes and functions are suggested too, with their kind.
         wantField().open()
         val want = wantField().editor
         want.performTextInput("kilo")
@@ -739,7 +767,8 @@ class UnitsScreenTest {
         want.performTextInput("sec")
         rule.waitUntilAtLeastOneExists(hasText("kilosecond") and hasClickAction(), 10_000)
         rule.onNode(hasText("kilosecond") and hasClickAction()).performClick()
-        rule.waitUntilAtLeastOneExists(shows("kilosecond"), 10_000)
+        waitForEditor("kilosecond ")
+        back()
         rule.waitUntilAtLeastOneExists(hasText("3628.8 kilosecond"), 10_000)
     }
 
@@ -751,17 +780,17 @@ class UnitsScreenTest {
         haveField().editor.performTextInput("ft*2lb")
         rule.waitUntilAtLeastOneExists(suggestion("lbf", "lb force"), 10_000)
         rule.onNode(suggestion("lbf", "lb force")).performClick()
-        rule.waitUntilAtLeastOneExists(shows("ft*2lbf"), 10_000)
-        haveField().open()
+        waitForEditor("ft*2lbf ")
+        // Typing goes on right after the name.
         haveField().editor.performTextInput("*f")
         rule.waitUntilAtLeastOneExists(suggestion("ft", "foot"), 10_000)
         rule.onNode(suggestion("ft", "foot")).performClick()
-        rule.waitUntilAtLeastOneExists(shows("ft*2lbf*ft"), 10_000)
+        waitForEditor("ft*2lbf *ft ")
     }
 
     /**
-     * A keyboard keeps the word being typed as unfinished ("composing") text, and hands it back when
-     * the page closes. That must not undo the pick.
+     * A keyboard keeps the word being typed as unfinished ("composing") text, and hands it back
+     * later. That must not undo the pick, neither while typing goes on nor when the page closes.
      */
     @Test
     fun pickingAUnitReplacesTheWordTheKeyboardIsComposing() {
@@ -774,7 +803,17 @@ class UnitsScreenTest {
             rule.onNode(suggestion("joule", "N m")).performClick()
             rule.runOnUiThread { keyboard.finishComposingText() }
             rule.waitForIdle()
-            rule.onNode(hasContentDescription("${field.label}: joule")).assertExists()
+            waitForEditor("joule ")
+            // Typing on adds to the picked name, and Back keeps it all.
+            val restarted = keyboard()
+            rule.runOnUiThread { restarted.commitText("*", 1); restarted.setComposingText("se", 1) }
+            waitForEditor("joule *se")
+            rule.waitUntilAtLeastOneExists(hasText("sec") and hasClickAction() and !hasSetTextAction(), 10_000)
+            rule.onNode(hasText("sec") and hasClickAction() and !hasSetTextAction()).performClick()
+            back()
+            rule.runOnUiThread { restarted.finishComposingText() }
+            rule.waitForIdle()
+            rule.onNode(hasContentDescription("${field.label}: joule *sec")).assertExists()
         }
     }
 

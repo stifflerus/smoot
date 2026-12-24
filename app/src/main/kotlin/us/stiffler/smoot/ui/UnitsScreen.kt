@@ -70,6 +70,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -374,7 +375,8 @@ private fun FieldButton(label: String, text: String, error: ResultView?, onClick
  *
  * The list holds names starting with or containing the word at the cursor. For "You want" those
  * that fit "You have" come first, and all of them are listed while the field is empty. Picking
- * one replaces only that word and closes the page, unless it can't stand without more typing.
+ * one replaces only that word, followed by a space, which ends the word and so clears the list.
+ * The page stays open to go on typing, until the keyboard's Enter or Back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -395,10 +397,22 @@ private fun FieldPage(
         onCursor(new)
         if (edited) { if (isHave) vm.onHaveChange(new.text) else vm.onWantChange(new.text) }
     }
-    // As the page closes, the text field reports the keyboard's unfinished word ("jou") once more,
-    // which would undo the pick ("joule") that closed it.
+    // Changes the text other than by typing, such as with a picked unit. Until the text field has
+    // taken it over, on the next recomposition, the keyboard may still report its unfinished word
+    // ("jou"), which would undo the pick ("joule").
+    var replacing by remember { mutableStateOf(false) }
+    val replace = { new: TextFieldValue -> replacing = true; change(new) }
+    if (replacing) SideEffect { replacing = false }
+    // As the page closes, the text field reports the keyboard's unfinished word once more, which
+    // must not change the text any more.
     var closed by remember { mutableStateOf(false) }
-    val close = { done: Boolean -> closed = true; onClose(done) }
+    val leave = {
+        // Without the space after a picked unit, coming back lists units for that word again.
+        val trimmed = value.text.trimEnd()
+        if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
+        closed = true
+    }
+    val close = { done: Boolean -> leave(); onClose(done) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus(); onCursor(value) }
     BackHandler { close(false) }
@@ -433,7 +447,7 @@ private fun FieldPage(
             val next = isHave && vm.want.isBlank()
             OutlinedTextField(
                 value = value,
-                onValueChange = { if (!closed) change(it) },
+                onValueChange = { if (!closed && !replacing) change(it) },
                 placeholder = { Text(stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint)) },
                 singleLine = true,
                 isError = error != null,
@@ -442,13 +456,13 @@ private fun FieldPage(
                     if (error != null || result == null || result.isError) SupportingLine(error)
                     else Text("= ${result.headline}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
-                trailingIcon = { ClearButton(value.text.isNotEmpty()) { change(TextFieldValue("")) } },
+                trailingIcon = { ClearButton(value.text.isNotEmpty()) { replace(TextFieldValue("")) } },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
                     imeAction = if (next) ImeAction.Next else ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onNext = { closed = true; onNext() }, onDone = { close(true) }),
+                keyboardActions = KeyboardActions(onNext = { leave(); onNext() }, onDone = { close(true) }),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
                     .semantics { contentDescription = title },
@@ -466,7 +480,7 @@ private fun FieldPage(
                                     val (newText, newCursor) =
                                         if (word == null) insertName(value.text, value.selection, name)
                                         else Completer.replaceWord(value.text, cursor, name)
-                                    change(TextFieldValue(newText, TextRange(newCursor)))
+                                    replace(TextFieldValue(newText, TextRange(newCursor)))
                                     if (name != "_") vm.useVariable(name)
                                 },
                                 onCopy = null,
@@ -493,11 +507,8 @@ private fun FieldPage(
                             ListHeading(stringResource(R.string.other_units))
                         }
                         SuggestionRow(s) {
-                            val (newText, newCursor) = Completer.replaceWord(value.text, cursor, s.name)
-                            change(TextFieldValue(newText, TextRange(newCursor)))
-                            // A prefix needs a unit, and a function in "You have" its argument.
-                            val moreToType = s.kind == Completer.Kind.PREFIX || isHave && s.kind == Completer.Kind.FUNCTION
-                            if (!moreToType) close(false)
+                            val (newText, newCursor) = Completer.insertPicked(value.text, cursor, s)
+                            replace(TextFieldValue(newText, TextRange(newCursor)))
                         }
                     }
                 }
