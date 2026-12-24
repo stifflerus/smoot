@@ -11,7 +11,15 @@ package us.stiffler.smoot.core
  * other units: `m`, `inch`, `pound` and `gallon` appear in hundreds, obscure units in none.
  */
 class Completer(private val db: Database) {
-    enum class Kind { UNIT, PREFIX, FUNCTION, UNIT_LIST }
+    enum class Kind {
+        UNIT, PREFIX, UNIT_LIST,
+
+        /** A function from the data files, such as `tempF`, whose bare name can be converted to. */
+        FUNCTION,
+
+        /** A function of the parser, such as `sqrt`, which means nothing without its parentheses. */
+        BUILTIN_FUNCTION,
+    }
 
     data class Suggestion(
         /** The name, as it is typed. */
@@ -37,8 +45,12 @@ class Completer(private val db: Database) {
         for (f in db.functions.values) { f.forward.def?.let(::count); f.forward.params.forEach { it.dimen?.let(::count) }; f.tableUnit?.let(::count) }
         db.aliases.values.forEach { count(it.definition) }
 
-        val list = ArrayList<Entry>(db.unitCount + db.prefixCount + db.functionCount + db.aliases.size)
-        fun add(name: String, kind: Kind) = list.add(Entry(name, name.lowercase(), kind, uses[name] ?: 0))
+        val list = ArrayList<Entry>(db.unitCount + db.prefixCount + db.functionCount + db.aliases.size + BuiltinFunction.descriptions.size)
+        // The parser reads a built-in function's name before looking in the database.
+        fun add(name: String, kind: Kind) {
+            if (kind == Kind.BUILTIN_FUNCTION || name !in BuiltinFunction.descriptions) list.add(Entry(name, name.lowercase(), kind, uses[name] ?: 0))
+        }
+        BuiltinFunction.descriptions.keys.forEach { add(it, Kind.BUILTIN_FUNCTION) }
         db.units.keys.forEach { add(it, Kind.UNIT) }
         // A prefix that is also a unit name (e.g. "k", "micro"?) is listed once, as a unit.
         db.prefixes.keys.filter { it !in db.units }.forEach { add(it, Kind.PREFIX) }
@@ -154,6 +166,7 @@ class Completer(private val db: Database) {
         Kind.FUNCTION -> db.functions[e.name]!!.let { f ->
             if (f.table != null) "<piecewise linear>" else "(${f.forward.params.joinToString(", ") { it.name }}) = ${f.forward.def}"
         }
+        Kind.BUILTIN_FUNCTION -> BuiltinFunction.descriptions[e.name]!!
         Kind.UNIT_LIST -> db.aliases[e.name]!!.definition
     }
 
@@ -214,13 +227,28 @@ class Completer(private val db: Database) {
 
         /**
          * [replaceWord] with a picked suggestion, and the cursor past a space after it, ready for the
-         * next name. A prefix gets no space, since its unit has to follow directly.
+         * next name. A prefix gets no space, since its unit has to follow directly. A built-in function
+         * gets parentheses instead, with the cursor inside, or uses the ones already there.
          */
         fun insertPicked(text: String, cursor: Int, picked: Suggestion): Pair<String, Int> {
             val (new, end) = replaceWord(text, cursor, picked.name)
             if (picked.kind == Kind.PREFIX) return new to end
+            if (picked.kind == Kind.BUILTIN_FUNCTION) {
+                val next = (end until new.length).firstOrNull { new[it] != ' ' }
+                if (next != null && new[next] == '(') return new to next + 1
+                return new.substring(0, end) + "()" + new.substring(end) to end + 1
+            }
             val spaced = if (new.getOrNull(end) == ' ') new else new.substring(0, end) + " " + new.substring(end)
             return spaced to end + 1
         }
+
+        /**
+         * True if the edit from [old] to [new] only typed a `)` in front of another, leaving one too
+         * many. The cursor should then move past the one already there, such as the one that
+         * [insertPicked] put in, for `sqrt(9)` typed in full.
+         */
+        fun closesTwice(old: String, cursor: Int, new: String): Boolean =
+            old.getOrNull(cursor) == ')' && new == old.substring(0, cursor) + ")" + old.substring(cursor) &&
+                new.count { it == ')' } > new.count { it == '(' }
     }
 }
