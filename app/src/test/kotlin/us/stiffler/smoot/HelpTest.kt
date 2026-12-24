@@ -65,7 +65,7 @@ class HelpTest {
         rule.onNode(hasContentDescription("Help")).performClick()
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("screenshots/31_help.png")
-        for ((i, title) in listOf("10000 s", "smoot", "History", "100 USdollars_in").withIndex()) {
+        for ((i, title) in listOf("60 miles/hour", "10000 s", "History", "100 USdollars_in").withIndex()) {
             rule.onNode(hasText(title, substring = title != "History")).performScrollTo()
             rule.waitForIdle()
             rule.onRoot().captureRoboImage("screenshots/${32 + i}_help.png")
