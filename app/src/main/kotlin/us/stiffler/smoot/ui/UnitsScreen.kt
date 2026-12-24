@@ -38,13 +38,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -82,9 +80,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -127,24 +125,16 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp: () -> Unit = {}) {
+fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp: () -> Unit = {}, onOpenVariables: () -> Unit = {}) {
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val copiedText = stringResource(R.string.copied)
-    val context = LocalContext.current
     // The field open on its own page for typing, or null on the main screen.
     var editing by rememberSaveable { mutableStateOf<Answer.Field?>(null) }
-    // Where the cursor was left: a tapped variable goes in there.
-    var lastEdited by rememberSaveable { mutableStateOf(Answer.Field.HAVE) }
-    var lastCursor by remember { mutableStateOf<TextFieldValue?>(null) }
-    // The "You have" expression the save-as-variable dialog is open for.
-    var saving by remember { mutableStateOf<String?>(null) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
-    var showVariables by remember { mutableStateOf(false) }
-    var confirmClearVariables by remember { mutableStateOf(false) }
 
     // Returning from a field's page to the main screen, with Enter or Back, records the query it
     // shows: a conversion, or a definition while "You want" is empty.
@@ -152,15 +142,6 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
     // Leaving the app records what the main screen shows, if it isn't recorded yet, but not a
     // query that is still being typed.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (editing == null) vm.freeze() }
-    val insertVariable = { name: String ->
-        val text = if (lastEdited == Answer.Field.HAVE) vm.have else vm.want
-        val selection = lastCursor?.takeIf { it.text == text }?.selection ?: TextRange(text.length)
-        val (newText, cursor) = insertName(text, selection, name)
-        if (lastEdited == Answer.Field.HAVE) vm.onHaveChange(newText) else vm.onWantChange(newText)
-        lastCursor = TextFieldValue(newText, TextRange(cursor))
-        if (name != "_") vm.useVariable(name)
-        vm.freeze()
-    }
     val openSettings = { vm.freeze(); onOpenSettings() }
     val copy = { text: String ->
         vm.freeze()
@@ -176,7 +157,6 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
             FieldPage(
                 vm,
                 field,
-                onCursor = { lastEdited = field; lastCursor = it },
                 onNext = { editing = Answer.Field.WANT },
                 onClose = closeEditor,
             )
@@ -213,26 +193,13 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
                 QueryFields(
                     vm,
                     onEdit = { editing = it },
-                    // Opens neither field. A variable tapped next starts the new query in "You have".
-                    onClearBoth = { vm.clearFields(); lastEdited = Answer.Field.HAVE },
+                    onClearBoth = vm::clearFields, // opens neither field
                     onOpenHistory = { showHistory = true },
-                    onOpenVariables = { showVariables = true },
+                    onOpenVariables = onOpenVariables,
                 )
             }
             item {
-                StatusOrResult(vm, onCopy = copy, onSave = { saving = vm.have.trim() })
-            }
-            if (vm.previousValue != null || vm.variables.isNotEmpty()) {
-                item {
-                    ReferenceChips(
-                        previous = vm.previousValue,
-                        previousQuery = vm.history.firstOrNull(),
-                        variables = vm.variables,
-                        onInsert = insertVariable,
-                        onCopy = copy,
-                        onDelete = vm::removeVariable,
-                    )
-                }
+                StatusOrResult(vm, onCopy = copy)
             }
         }
     }
@@ -246,37 +213,8 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
             onDismiss = { showHistory = false },
         )
     }
-    if (showVariables) {
-        VariablesSheet(
-            variables = vm.variables,
-            onInsert = { name ->
-                insertVariable(name)
-                showVariables = false
-            },
-            onDelete = vm::removeVariable,
-            onClearAll = { confirmClearVariables = true },
-            onDismiss = { showVariables = false },
-        )
-    }
-
-    saving?.let { expression ->
-        SaveVariableSheet(
-            expression = expression,
-            existing = { name -> vm.variables.firstOrNull { it.name == name } },
-            validate = vm::variableError,
-            onSave = { name ->
-                vm.saveVariable(name, expression)
-                saving = null
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.variable_saved, name)) }
-            },
-            onDismiss = { saving = null },
-        )
-    }
     if (confirmClearHistory) {
         ConfirmDialog(R.string.clear_history_confirm, onConfirm = { vm.clearHistory(); confirmClearHistory = false }, onDismiss = { confirmClearHistory = false })
-    }
-    if (confirmClearVariables) {
-        ConfirmDialog(R.string.clear_variables_confirm, onConfirm = { vm.clearVariables(); confirmClearVariables = false }, onDismiss = { confirmClearVariables = false })
     }
 }
 
@@ -294,7 +232,7 @@ private fun QueryFields(
             stringResource(R.string.you_have), vm.have, error?.takeIf { it.errorField == Answer.Field.HAVE },
             onClick = { onEdit(Answer.Field.HAVE) }, onClear = { vm.onHaveChange("") },
         )
-        // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
+        // History opens its sheet and Variables its screen; Swap, the most used, is bigger in the middle.
         // Clear both sits at the end, in line with the fields' own clear buttons. The equal
         // weights on either side keep Swap centered whether or not it is shown.
         Row(
@@ -316,7 +254,7 @@ private fun QueryFields(
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 // With one field filled, that field's own button already clears everything.
                 if (vm.have.isNotEmpty() && vm.want.isNotEmpty()) {
-                    ClearBothButton(onClearBoth)
+                    TooltipIconButton(Icons.Filled.ClearAll, stringResource(R.string.clear_both), onClick = onClearBoth)
                 }
             }
         }
@@ -379,17 +317,13 @@ private fun FieldButton(label: String, text: String, error: ResultView?, onClick
  * Typing "You have" or "You want", on a page of its own: the text, its error if any, and the
  * units that match in all the space above the keyboard.
  *
- * The list holds names starting with or containing the word at the cursor. For "You want" those
- * that fit "You have" come first, and all of them are listed while the field is empty. Picking
- * one replaces only that word, followed by a space, which ends the word and so clears the list.
- * The page stays open to go on typing, until the keyboard's Enter or Back.
+ * Picking a unit leaves the page open to go on typing, until the keyboard's Enter or Back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FieldPage(
     vm: UnitsViewModel,
     field: Answer.Field,
-    onCursor: (TextFieldValue) -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -400,7 +334,6 @@ private fun FieldPage(
     val change = { new: TextFieldValue ->
         val edited = new.text != value.text
         value = new
-        onCursor(new)
         if (edited) { if (isHave) vm.onHaveChange(new.text) else vm.onWantChange(new.text) }
     }
     // Changes the text other than by typing, such as with a picked unit. Until the text field has
@@ -420,19 +353,8 @@ private fun FieldPage(
     }
     val close = { leave(); onClose() }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus(); onCursor(value) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     BackHandler { close() }
-
-    val cursor = value.selection.start
-    val word = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
-    val whole = value.selection.collapsed && Completer.isWholeUnit(value.text, cursor)
-    val fitting = vm.compatible.takeIf { !isHave && whole }
-    val completer = vm.completer
-    val units = vm.matches
-    val listState = rememberLazyListState()
-    DisposableEffect(Unit) { onDispose { vm.clearMatches() } }
-    LaunchedEffect(completer, word, fitting) { vm.listMatches(word ?: if (fitting != null) "" else null, fitting) }
-    LaunchedEffect(units) { listState.scrollToItem(0) }
 
     Scaffold(
         topBar = {
@@ -469,81 +391,124 @@ private fun FieldPage(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
                     .semantics { contentDescription = title },
             )
-            LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
-                // Between words, or at the start of a variable's name.
-                if ((word == null || word.startsWith("_")) && (vm.previousValue != null || vm.variables.isNotEmpty())) {
-                    item(key = "variables") {
-                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            ReferenceChips(
-                                previous = vm.previousValue,
-                                previousQuery = vm.history.firstOrNull(),
-                                variables = vm.variables,
-                                onInsert = { name ->
-                                    val (newText, newCursor) =
-                                        if (word == null) insertName(value.text, value.selection, name)
-                                        else Completer.replaceWord(value.text, cursor, name)
-                                    replace(TextFieldValue(newText, TextRange(newCursor)))
-                                    if (name != "_") vm.useVariable(name)
-                                },
-                                onCopy = null,
-                                onDelete = vm::removeVariable,
-                            )
-                        }
-                    }
+            NameList(vm, value, fitting = !isHave, onReplace = replace, Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+}
+
+/**
+ * The units and variables to choose from while typing the expression [value].
+ *
+ * It holds the names starting with or containing the word at the cursor, variables first. With
+ * [fitting], for "You want", units that fit "You have" come before the others, and all of them are
+ * listed while the field is empty. Picking a name replaces only that word, followed by a space,
+ * which ends the word and so clears the list. Between words, `_` and the variables are in one line
+ * at the top. [exclude] is a variable to leave out: the one whose value is being typed.
+ */
+@Composable
+internal fun NameList(
+    vm: UnitsViewModel,
+    value: TextFieldValue,
+    fitting: Boolean,
+    onReplace: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    exclude: String? = null,
+) {
+    val cursor = value.selection.start
+    val word = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
+    val whole = value.selection.collapsed && Completer.isWholeUnit(value.text, cursor)
+    val compatible = vm.compatible.takeIf { fitting && whole }
+    val completer = vm.completer
+    val units = vm.matches
+    val variables = vm.variables.filter { it.name != exclude }
+    val matching = if (word == null) emptyList() else variables.filter { matchesVariable(it.name, word) }
+    val listState = rememberLazyListState()
+    DisposableEffect(Unit) { onDispose { vm.clearMatches() } }
+    LaunchedEffect(completer, word, compatible) { vm.listMatches(word ?: if (compatible != null) "" else null, compatible) }
+    LaunchedEffect(units) { listState.scrollToItem(0) }
+    val pick = { s: Completer.Suggestion ->
+        val (newText, newCursor) = Completer.insertPicked(value.text, cursor, s)
+        onReplace(TextFieldValue(newText, TextRange(newCursor)))
+    }
+
+    LazyColumn(modifier, state = listState) {
+        if (word == null && (vm.previousValue != null || variables.isNotEmpty())) {
+            item(key = "variables") {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    ReferenceChips(
+                        previous = vm.previousValue,
+                        previousQuery = vm.history.firstOrNull(),
+                        variables = variables,
+                        onInsert = { name ->
+                            val (newText, newCursor) = insertName(value.text, value.selection, name)
+                            onReplace(TextFieldValue(newText, TextRange(newCursor)))
+                            if (name != "_") vm.useVariable(name)
+                        },
+                    )
                 }
-                val fits = units.count { it.compatible }
-                if (fits > 0) {
-                    item(key = "compatible") {
-                        val count = vm.compatible?.entries?.size ?: 0
-                        val have = vm.have.trim()
-                        ListHeading(
-                            if (word == null) stringResource(R.string.compatible_with_count, have, count)
-                            else stringResource(R.string.compatible_with, have),
-                        )
-                    }
+            }
+        }
+        items(matching, key = { "variable " + it.name }) { v ->
+            NameRow(v.name, v.expression, stringResource(R.string.kind_variable)) {
+                pick(Completer.Suggestion(v.name, Completer.Kind.UNIT, v.expression))
+                vm.useVariable(v.name)
+            }
+        }
+        val fits = units.count { it.compatible }
+        if (fits > 0) {
+            item(key = "compatible") {
+                val count = vm.compatible?.entries?.size ?: 0
+                val have = vm.have.trim()
+                ListHeading(
+                    if (word == null) stringResource(R.string.compatible_with_count, have, count)
+                    else stringResource(R.string.compatible_with, have),
+                )
+            }
+        }
+        itemsIndexed(units, key = { _, s -> "unit " + s.name }) { i, s ->
+            Column {
+                if (i == fits && fits > 0) {
+                    HorizontalDivider(Modifier.padding(top = 4.dp))
+                    ListHeading(stringResource(R.string.other_units))
                 }
-                itemsIndexed(units, key = { _, s -> "unit " + s.name }) { i, s ->
-                    Column {
-                        if (i == fits && fits > 0) {
-                            HorizontalDivider(Modifier.padding(top = 4.dp))
-                            ListHeading(stringResource(R.string.other_units))
-                        }
-                        SuggestionRow(s) {
-                            val (newText, newCursor) = Completer.insertPicked(value.text, cursor, s)
-                            replace(TextFieldValue(newText, TextRange(newCursor)))
-                        }
-                    }
-                }
+                val name = if (s.kind == Completer.Kind.PREFIX) "${s.name}-" else s.name
+                // A variable that fits is among the compatible names, which come without its value.
+                val variable = variables.firstOrNull { it.name == s.name }
+                val kind = if (variable != null) R.string.kind_variable else kindLabel(s.kind)
+                NameRow(name, variable?.expression ?: s.definition, kind?.let { stringResource(it) }) { pick(s) }
             }
         }
     }
 }
 
+/** True if [word], being typed, is the start of the variable [name], with or without its underscore. */
+private fun matchesVariable(name: String, word: String) =
+    name.startsWith(word, ignoreCase = true) || name.drop(1).startsWith(word, ignoreCase = true)
+
+/** A unit or variable: its name, its definition below, and at the end what [kind] it is. */
 @Composable
-private fun SuggestionRow(s: Completer.Suggestion, onClick: () -> Unit) {
+internal fun NameRow(name: String, definition: String, kind: String?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                if (s.kind == Completer.Kind.PREFIX) "${s.name}-" else s.name,
+                name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                s.definition,
+                definition,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        kindLabel(s.kind)?.let {
-            Text(stringResource(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
+        kind?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
     }
 }
 
@@ -598,19 +563,16 @@ private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Clears both fields. Holding it shows its name, since the icon alone may not say so. */
+/** A button whose name shows when it is held, since the icon alone may not say what it does. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ClearBothButton(onClick: () -> Unit) {
-    val name = stringResource(R.string.clear_both)
+internal fun TooltipIconButton(icon: ImageVector, name: String, onClick: () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(name) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick) {
-            Icon(Icons.Filled.ClearAll, contentDescription = name, tint = MaterialTheme.colorScheme.onSurfaceVariant) // as in the fields
-        }
+        IconButton(onClick = onClick) { Icon(icon, contentDescription = name) }
     }
 }
 
@@ -644,7 +606,7 @@ private fun UnitSystemBanner(system: UnitSystem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit, onSave: () -> Unit) {
+private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit) {
     when (val s = vm.status) {
         DatabaseStatus.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -654,7 +616,7 @@ private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit, onSave:
         is DatabaseStatus.Ready -> {
             val r = vm.result?.takeUnless { it.isError }
             AnimatedVisibility(visible = r != null) {
-                if (r != null) ResultCard(r, onCopy, onSave)
+                if (r != null) ResultCard(r, onCopy)
             }
             if (r == null) {
                 Text(
@@ -668,7 +630,7 @@ private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit, onSave:
 }
 
 @Composable
-private fun ResultCard(r: ResultView, onCopy: (String) -> Unit, onSave: () -> Unit) {
+private fun ResultCard(r: ResultView, onCopy: (String) -> Unit) {
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -687,17 +649,13 @@ private fun ResultCard(r: ResultView, onCopy: (String) -> Unit, onSave: () -> Un
             IconButton(onClick = { onCopy(r.headline) }) {
                 Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy))
             }
-            // Saves "You have" (never the conversion) as a variable, like GNU units' _name = expr.
-            IconButton(onClick = onSave) {
-                Icon(Icons.Outlined.BookmarkAdd, contentDescription = stringResource(R.string.save_variable))
-            }
         }
     }
 }
 
 /** A row that is deleted by swiping it away in either direction. */
 @Composable
-private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+internal fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState()
     SwipeToDismissBox(
         state = state,
@@ -711,8 +669,8 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
 }
 
 /**
- * `_` and the variables as one line of chips under the result, `_` first. Tapping a chip
- * inserts its name; holding it shows its value, with Copy (and Delete for a variable).
+ * `_` and the variables as one line of chips, `_` first. Tapping a chip inserts its name;
+ * holding it shows its value.
  */
 @Composable
 private fun ReferenceChips(
@@ -720,8 +678,6 @@ private fun ReferenceChips(
     previousQuery: HistoryEntry?,
     variables: List<Variable>,
     onInsert: (String) -> Unit,
-    onCopy: ((String) -> Unit)?,
-    onDelete: (String) -> Unit,
 ) {
     // GNU units calls these runtime variables, `_` included ("the special variable '_'").
     Column {
@@ -736,15 +692,11 @@ private fun ReferenceChips(
                 item(key = "_") {
                     // `_` is the previous result, as in GNU units; the menu says which query it came from.
                     val from = previousQuery?.let { if (it.want.isEmpty()) it.have else "${it.have} → ${it.want}" }
-                    NameChip(
-                        "_", "_ = $previous", from,
-                        onInsert = { onInsert("_") }, onCopy = onCopy?.let { { it(previous) } }, onDelete = null,
-                        value = previous,
-                    )
+                    NameChip("_", "_ = $previous", from, onInsert = { onInsert("_") }, value = previous)
                 }
             }
             items(variables, key = { it.name }) { v ->
-                NameChip(v.name, "${v.name} = ${v.expression}", null, onInsert = { onInsert(v.name) }, onCopy = onCopy?.let { { it(v.expression) } }, onDelete = { onDelete(v.name) })
+                NameChip(v.name, "${v.name} = ${v.expression}", null, onInsert = { onInsert(v.name) })
             }
         }
     }
@@ -757,8 +709,6 @@ private fun NameChip(
     definition: String,
     detail: String?,
     onInsert: () -> Unit,
-    onCopy: (() -> Unit)?,
-    onDelete: (() -> Unit)?,
     value: String? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -789,9 +739,6 @@ private fun NameChip(
                 Text(definition, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
                 detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            HorizontalDivider()
-            onCopy?.let { DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = { menu = false; it() }) }
-            onDelete?.let { DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; it() }) }
         }
     }
 }
@@ -823,7 +770,7 @@ private fun HistorySheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetHeader(R.string.history, onClearAll.takeIf { entries.isNotEmpty() })
-        if (entries.isEmpty()) EmptySheetText(R.string.history_empty)
+        if (entries.isEmpty()) EmptyListText(R.string.history_empty)
         LazyColumn {
             itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                 SwipeToDelete(onDelete = { onDelete(e) }) {
@@ -839,31 +786,8 @@ private fun HistorySheet(
     }
 }
 
-/** Every variable, most recent first. Tap inserts its name; swipe deletes. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VariablesSheet(
-    variables: List<Variable>,
-    onInsert: (String) -> Unit,
-    onDelete: (String) -> Unit,
-    onClearAll: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        SheetHeader(R.string.variables, onClearAll.takeIf { variables.isNotEmpty() })
-        if (variables.isEmpty()) EmptySheetText(R.string.variables_empty)
-        LazyColumn {
-            items(variables, key = { it.name }) { v ->
-                SwipeToDelete(onDelete = { onDelete(v.name) }) {
-                    SheetRow(tag = null, text = "${v.name} = ${v.expression}", trailing = null, onClick = { onInsert(v.name) })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptySheetText(text: Int) {
+internal fun EmptyListText(text: Int) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.bodyMedium,
@@ -896,67 +820,8 @@ private fun SheetRow(tag: String?, text: String, trailing: String?, onClick: () 
     }
 }
 
-/**
- * Names "You have"'s expression as a variable. The name is checked as it is typed, with
- * GNU units' messages; an existing name is replaced only with the Replace button.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SaveVariableSheet(
-    expression: String,
-    existing: (String) -> Variable?,
-    validate: suspend (String, String) -> String?,
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val full = "_" + name.trim().removePrefix("_")
-    var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(full) { error = if (name.isBlank()) null else validate(full, expression) }
-    val replaces = existing(full)
-    val canSave = name.isNotBlank() && error == null
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.save_variable), style = MaterialTheme.typography.titleMedium)
-            Text(
-                "${if (name.isBlank()) "_name" else full} = $expression",
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.save_variable_name)) },
-                prefix = { Text("_", fontFamily = FontFamily.Monospace) },
-                singleLine = true,
-                isError = error != null,
-                supportingText = {
-                    Text(
-                        error ?: replaces?.let { stringResource(R.string.variable_replaces, it.name, it.expression) }
-                            ?: stringResource(R.string.variable_hint),
-                    )
-                },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { if (canSave) onSave(full) }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { onSave(full) }, enabled = canSave) {
-                    Text(stringResource(if (replaces != null) R.string.replace else R.string.save))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConfirmDialog(title: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDialog(title: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
