@@ -45,7 +45,8 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 - the definition of every unit, prefix and function name in the data files
 
 `CurrencyUpdaterTest` checks that the generated `currency.units` is byte-identical to what
-`units_cur` writes for the same server reply.
+`units_cur` writes for the same server replies (exchange rates, and Packetizer's bitcoin and
+metal prices).
 
 `GoldenTest` requires this port to print identical text for every case, and it currently does.
 To regenerate the data after changing the corpus or data files:
@@ -77,8 +78,10 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`), and **currency rates**:
   "Update rates" downloads current exchange rates from exchangerate-api.com's open endpoint and
   rewrites `currency.units` in app storage as GNU units' `units_cur` does (the bundled file
-  stays as the fallback). Bitcoin and metal prices and `cpi.units` stay as bundled. Settings
-  are saved.
+  stays as the fallback), with bitcoin and gold, silver and platinum prices from Packetizer
+  like `units_cur`. While the exchange rates are current (the server updates once a day), only
+  the prices are refreshed; a price that can't be fetched keeps its previous value.
+  `cpi.units` stays as bundled. Settings are saved.
 - Errors point at the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi

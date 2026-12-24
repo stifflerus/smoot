@@ -7,13 +7,21 @@ package us.stiffler.smoot.core
  *
  * The list of currencies, their names and the fixed definitions (euro legacy currencies,
  * pegged aliases) come from the bundled `currency.units`, which `units_cur` wrote from the
- * same table. As in `units_cur`, a currency the server has no rate for is dropped. Bitcoin and
- * precious metal prices come from a different service in `units_cur` and are kept from the
- * bundled file. This class does no networking: the app downloads the JSON and passes it in.
+ * same table. As in `units_cur`, a currency the server has no rate for is dropped.
+ *
+ * Bitcoin and precious metal prices come from Packetizer, as in `units_cur`
+ * ([SPOT_PRICES_URL], [BITCOIN_URL]). Each is optional: a price that could not be fetched keeps
+ * its line from the previous file. This class does no networking: the app downloads the JSON
+ * and passes it in.
  */
 object CurrencyUpdater {
     const val SOURCE_URL = "https://open.er-api.com/v6/latest/USD"
     const val SOURCE_NAME = "exchangerate-api.com (USD base)"
+    const val SPOT_PRICES_URL = "https://services.packetizer.com/spotprices?f=json"
+    const val BITCOIN_URL = "https://services.packetizer.com/btc?f=json"
+
+    /** The metals `units_cur` takes from the spot prices, in the order it writes them. */
+    val METALS = listOf("silver", "gold", "platinum")
 
     /** Exchange rates as served by the open endpoint: units of each currency per US dollar. */
     class Rates(
@@ -52,6 +60,38 @@ object CurrencyUpdater {
         )
     }
 
+    /**
+     * Reads Packetizer's spot prices (`{"date": …, "gold": "2013.78", …}`) as `units_cur` does:
+     * the price text by metal, for the metals in [METALS] with a valid number. Throws
+     * [FormatException] for a reply that is not a JSON object or has none of them.
+     */
+    fun parseSpotPrices(json: String): Map<String, String> {
+        val obj = jsonObject(json, "spot prices")
+        val prices = LinkedHashMap<String, String>()
+        for ((metal, price) in obj) {
+            if (metal in METALS && metal !in prices && Json.pyValidFloat(price)) prices[metal] = Json.pyStr(price)
+        }
+        if (prices.isEmpty()) throw FormatException("No metal prices in reply")
+        return prices
+    }
+
+    /** Reads Packetizer's bitcoin price (`{"usd": "51884.75", …}`): the US$ price text. */
+    fun parseBitcoin(json: String): String {
+        val usd = jsonObject(json, "bitcoin price")["usd"]
+        if (!Json.pyValidFloat(usd)) throw FormatException("No bitcoin price in reply")
+        return Json.pyStr(usd)
+    }
+
+    private fun jsonObject(json: String, what: String): Map<String, Any?> {
+        val value = try {
+            Json.parse(json)
+        } catch (e: Json.ParseException) {
+            throw FormatException("Unreadable $what reply")
+        }
+        @Suppress("UNCHECKED_CAST")
+        return value as? Map<String, Any?> ?: throw FormatException("Unexpected $what reply")
+    }
+
     /** One line of the code table and the rate section, in file order. */
     private class Currency(val code: String, val name: String, var definition: String)
 
@@ -61,9 +101,18 @@ object CurrencyUpdater {
 
     /**
      * Writes a new `currency.units` in `units_cur`'s format from [template] (the bundled file)
-     * and [rates], dated [date] (ISO yyyy-mm-dd).
+     * and [rates], dated [date] (ISO yyyy-mm-dd), with the Packetizer [metals] prices (by metal
+     * name, see [parseSpotPrices]) and [bitcoin] price. A price that is null or missing keeps
+     * its line from [previous], the file being replaced.
      */
-    fun generate(template: String, rates: Rates, date: String): String {
+    fun generate(
+        template: String,
+        rates: Rates,
+        date: String,
+        metals: Map<String, String>? = null,
+        bitcoin: String? = null,
+        previous: String = template,
+    ): String {
         val lines = template.lines()
         val ratesStart = lines.indexOfFirst { it.startsWith("# Currency exchange rates source") }
         val metalsStart = lines.indexOfFirst { it.startsWith("# Precious metals prices") }
@@ -84,8 +133,11 @@ object CurrencyUpdater {
             }
         }
         val kept = currencies.filter { it.definition.isNotEmpty() }
-        val bitcoin = definitions["bitcoin"]
-        val metals = lines.subList(metalsStart + 1, lines.size).filter { it.isNotBlank() }
+        val old = previousPrices(previous)
+        val bitcoinLine = bitcoin?.let { "$it US$ # From services.packetizer.com/btc" } ?: old["bitcoin"]
+        val metalLines = METALS.map { metal ->
+            metals?.get(metal)?.let { "${metal}price".padEnd(19) + "$it US$/troyounce" } ?: old["${metal}price"]?.let { "${metal}price".padEnd(19) + it }
+        }
 
         val maxLen = kept.maxOf { it.name.length } + 2
         return buildString {
@@ -94,11 +146,20 @@ object CurrencyUpdater {
             append("\n# Currency exchange rates source \n\n")
             append("!message Currency exchange rates from ").append(SOURCE_NAME).append(" on ").append(date).append("\n\n")
             for (c in kept) append(c.name.padEnd(maxLen)).append(c.definition).append('\n')
-            if (bitcoin != null) append("bitcoin".padEnd(maxLen)).append(bitcoin).append('\n')
+            if (bitcoinLine != null) append("bitcoin".padEnd(maxLen)).append(bitcoinLine).append('\n')
             append("\n\n# Precious metals prices from Packetizer (services.packetizer.com/spotprices)\n\n")
-            for (m in metals) append(m).append('\n')
-            append('\n')
+            // As units_cur, which joins the three lines, leaving an empty line for a missing metal.
+            append(metalLines.joinToString("\n") { it ?: "" })
+            append("\n\n")
         }
+    }
+
+    /** The bitcoin and metal price definitions of a `currency.units` file, by unit name. */
+    private fun previousPrices(file: String): Map<String, String> {
+        val names = setOf("bitcoin") + METALS.map { "${it}price" }
+        return file.lines()
+            .filter { line -> names.any { line.startsWith("$it ") } }
+            .associate { it.substringBefore(' ') to it.substringAfter(' ').trim(' ') }
     }
 
     /** The "Currency exchange rates from … on …" line of a loaded database, if any. */

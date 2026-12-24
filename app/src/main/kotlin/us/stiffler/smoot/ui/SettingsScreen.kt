@@ -230,6 +230,9 @@ private fun DigitsSetting(settings: AppSettings) {
     }
 }
 
+private fun formatTime(instant: java.time.Instant): String =
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(instant.atZone(ZoneId.systemDefault()))
+
 @Composable
 private fun CurrencySetting(status: DatabaseStatus, refresh: CurrencyRefresh, onRefresh: () -> Unit) {
     SettingSection(stringResource(R.string.currency_title)) {
@@ -250,15 +253,23 @@ private fun CurrencySetting(status: DatabaseStatus, refresh: CurrencyRefresh, on
         if (outcome != null) {
             Text(
                 when (outcome) {
-                    CurrencyRepository.Outcome.Updated -> stringResource(R.string.currency_updated)
+                    is CurrencyRepository.Outcome.Updated -> listOfNotNull(
+                        outcome.ratesCurrentUntil?.let { stringResource(R.string.currency_prices_only, formatTime(it)) }
+                            ?: stringResource(R.string.currency_updated),
+                        outcome.pricesProblem?.let { stringResource(R.string.currency_prices_failed, it) },
+                    ).joinToString(" ")
                     is CurrencyRepository.Outcome.AlreadyCurrent -> stringResource(
                         R.string.currency_current,
-                        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(outcome.nextUpdate.atZone(ZoneId.systemDefault())),
+                        formatTime(outcome.nextUpdate),
                     )
                     is CurrencyRepository.Outcome.Failed -> stringResource(R.string.currency_failed, outcome.message)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (outcome is CurrencyRepository.Outcome.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (outcome is CurrencyRepository.Outcome.Failed || (outcome as? CurrencyRepository.Outcome.Updated)?.pricesProblem != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
         // exchangerate-api.com's terms for the open endpoint ask for this attribution link.
@@ -267,6 +278,14 @@ private fun CurrencySetting(status: DatabaseStatus, refresh: CurrencyRefresh, on
             buildAnnotatedString {
                 withLink(LinkAnnotation.Url("https://www.exchangerate-api.com", TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
                     append(stringResource(R.string.currency_attribution))
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            buildAnnotatedString {
+                withLink(LinkAnnotation.Url("https://services.packetizer.com/spotprices/", TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
+                    append(stringResource(R.string.currency_prices_attribution))
                 }
             },
             style = MaterialTheme.typography.bodySmall,

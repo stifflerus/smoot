@@ -196,7 +196,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         currencyRefresh = CurrencyRefresh.Running
         viewModelScope.launch {
             val outcome = currency.refresh()
-            if (outcome == CurrencyRepository.Outcome.Updated) dataVersion++
+            if (outcome is CurrencyRepository.Outcome.Updated) dataVersion++
             currencyRefresh = CurrencyRefresh.Finished(outcome)
         }
     }
