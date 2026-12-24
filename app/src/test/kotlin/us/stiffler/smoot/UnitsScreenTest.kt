@@ -549,7 +549,19 @@ class UnitsScreenTest {
     }
 
     private val nameField get() = rule.onNode(hasSetTextAction() and hasText("Name"))
-    private val valueField get() = rule.onNode(hasSetTextAction() and hasText("Value"))
+    private val valueField get() = rule.onNode(hasSetTextAction() and hasContentDescription("Value"))
+
+    /** Opens the page of the value in the form, which shows [current]. */
+    private fun openValue(current: String = "") {
+        rule.onNode(hasContentDescription(if (current.isEmpty()) "Value" else "Value: $current") and hasClickAction()).performClick()
+        valueField.assertIsFocused()
+    }
+
+    /** From the page of the value to the form. */
+    private fun closeValue() {
+        valueField.performImeAction()
+        rule.waitUntilAtLeastOneExists(hasContentDescription("Cancel"), 10_000)
+    }
     private fun button(text: String) = rule.onNode(hasText(text) and hasClickAction())
     private fun variable(name: String, value: String) = hasText(name) and hasText(value) and hasClickAction()
 
@@ -581,20 +593,27 @@ class UnitsScreenTest {
         nameField.performTextReplacement("lambda")
         nameField.performImeAction()
         valueField.assertIsFocused()
+        closeValue()
         button("Save").assertIsNotEnabled()
+        openValue()
         valueField.performTextInput("632.8 nn")
         rule.waitUntilAtLeastOneExists(hasText("Unknown unit", substring = true), 10_000)
+        closeValue()
+        rule.waitUntilAtLeastOneExists(hasText("Unknown unit", substring = true), 10_000)
         button("Save").assertIsNotEnabled()
+        openValue("632.8 nn")
         // Units are listed as on the entry pages.
         valueField.performTextReplacement("632.8 nanom")
         rule.waitUntilAtLeastOneExists(hasText("nanometer") and hasClickAction(), 10_000)
         rule.onRoot().captureRoboImage("screenshots/19_new_variable.png")
         rule.onNode(hasText("nanometer") and hasClickAction() and !hasSetTextAction()).performClick()
         waitForEditor("632.8 nanometer ")
+        closeValue()
+        rule.onRoot().captureRoboImage("screenshots/19a_new_variable_form.png")
         save()
         rule.onNode(variable("_lambda", "632.8 nanometer")).assertExists()
 
-        // A value can use other variables, and Enter saves it.
+        // A value can use other variables.
         rule.onNode(hasContentDescription("New variable")).performClick()
         nameField.performTextInput("nu")
         nameField.performImeAction()
@@ -602,25 +621,28 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(variable("_lambda", "632.8 nanometer"), 10_000)
         rule.onNode(variable("_lambda", "632.8 nanometer")).performClick()
         waitForEditor("c / _lambda ")
-        rule.waitUntilAtLeastOneExists(hasText("Save") and isEnabled(), 10_000)
-        valueField.performImeAction()
+        closeValue()
+        save()
         rule.waitUntilAtLeastOneExists(variable("_nu", "c / _lambda"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/17_variables.png")
 
         // Tapping one edits its value, and the variables that use it follow.
         rule.onNode(variable("_lambda", "632.8 nanometer")).performClick()
-        valueField.assertIsFocused()
+        rule.waitUntilAtLeastOneExists(hasContentDescription("Cancel"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/18a_edit_variable.png")
         nameField.assertDoesNotExist() // shown, but it can't be typed in
+        openValue("632.8 nanometer")
         rule.onNode(chip("_lambda")).assertDoesNotExist() // it can't use itself
         for (loop in listOf("2 _lambda", "c / _nu")) {
             valueField.performTextReplacement(loop)
             rule.waitUntilAtLeastOneExists(hasText("Circular unit definition"), 10_000)
+            closeValue()
             button("Save").assertIsNotEnabled()
+            openValue(loop)
             valueField.performTextReplacement("454.6 nm")
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Circular unit definition").fetchSemanticsNodes().isEmpty() }
         }
-        valueField.performTextReplacement("454.6 nm")
-        rule.onRoot().captureRoboImage("screenshots/18a_edit_variable.png")
+        closeValue()
         save()
         rule.onNode(variable("_lambda", "454.6 nm")).assertExists()
 
@@ -1280,9 +1302,13 @@ class UnitsScreenTest {
         openVariables()
         rule.onNode(hasContentDescription("New variable")).performClick()
         rule.onNode(hasText("Name")).performTextInput("b")
-        rule.onNode(hasText("Value")).performTextInput("2 ft")
+        openValue()
+        valueField.performTextInput("2 ft")
+        closeValue()
         rule.onNode(hasText("Keep the current value")).assertDoesNotExist()
-        rule.onNode(hasText("Value")).performTextReplacement("2 _a")
+        openValue("2 ft")
+        valueField.performTextReplacement("2 _a")
+        closeValue()
         rule.waitUntilAtLeastOneExists(hasText("Keep the current value"), 10_000)
         rule.onNode(hasText("Keep the current value")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("Save") and isEnabled(), 10_000)
@@ -1292,7 +1318,9 @@ class UnitsScreenTest {
 
         // A variable can't use itself, but it can take a value worked out from its own.
         rule.onNode(variable("_b", "1.8288 m")).performClick()
-        rule.onNode(hasText("Value")).performTextReplacement("2 _b")
+        openValue("1.8288 m")
+        valueField.performTextReplacement("2 _b")
+        closeValue()
         rule.waitUntilAtLeastOneExists(hasText("Circular unit definition"), 10_000)
         rule.onNode(hasText("Save")).assertIsNotEnabled()
         rule.onNode(hasText("Keep the current value")).performClick()

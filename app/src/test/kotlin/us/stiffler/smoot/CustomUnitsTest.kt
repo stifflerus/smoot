@@ -1,5 +1,7 @@
 package us.stiffler.smoot
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
@@ -48,6 +50,22 @@ class CustomUnitsTest {
     private fun field(label: String) = rule.onNode(hasSetTextAction() and (hasText(label) or hasContentDescription(label)))
     private fun fill(label: String, text: String) = field(label).performScrollTo().performTextReplacement(text)
 
+    /** Opens the page of the expression [label] in the form. */
+    private fun open(label: String) {
+        rule.onNode(hasClickAction() and SemanticsMatcher("$label, with or without text") { node ->
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == label || it.startsWith("$label: ") } == true
+        }).performScrollTo().performClick()
+        waitFor(hasContentDescription(label) and hasSetTextAction())
+    }
+
+    /** Types an expression on its page, and returns to the form with Enter. */
+    private fun enter(label: String, text: String) {
+        open(label)
+        field(label).performTextReplacement(text)
+        field(label).performImeAction()
+        waitFor(hasText("Save"))
+    }
+
     private fun back() {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
@@ -89,17 +107,19 @@ class CustomUnitsTest {
         rule.onNode(hasText("Unit") and hasClickAction()).performClick()
         field("Name").performTextInput("pace")
         waitFor(hasText("Replaces the built-in pace (2.5 ft) everywhere. Delete yours to get it back."))
-        fill("Definition", "")
+        open("Definition")
         field("Definition").performTextInput("78 centime")
         waitFor(hasText("centimeter") and hasClickAction())
         screenshot("81_suggestions_in_form")
         button("centimeter").performClick()
-        rule.waitForIdle()
+        rule.waitUntilDoesNotExist(hasText("centimexicopeso"), 5_000)
         rule.onNode(hasSetTextAction() and hasText("78 centimeter ")).assertExists()
-        fill("Definition", "78 nosuch")
+        back()
+        rule.onNode(hasContentDescription("Definition: 78 centimeter")).assertExists()
+        enter("Definition", "78 nosuch")
         waitFor(hasText("Unknown unit 'nosuch'"))
         button("Save").assertIsNotEnabled()
-        fill("Definition", "78 cm")
+        enter("Definition", "78 cm")
         fill("Note (optional)", "My own walking pace")
         save("1 pace = 0.78 m", "71_new_unit")
         rule.onNode(hasText("= 0.78 m")).assertExists()
@@ -149,13 +169,15 @@ class CustomUnitsTest {
         openBrowser()
         new("Prefix")
         field("Name").performTextInput("hella")
-        fill("Definition", "1e27")
+        enter("Definition", "1e27")
         save("1 hellagram = 1e+24 kg", "72_new_prefix")
         back()
         new("Unit list")
         field("Name").performTextInput("roadtrip")
         for (unit in listOf("ft", "mile", "yd")) {
-            fill("Add a unit", unit)
+            button("Add a unit").performClick()
+            waitFor(hasSetTextAction() and hasContentDescription("Add a unit"))
+            field("Add a unit").performTextInput(unit)
             field("Add a unit").performImeAction()
             waitFor(hasContentDescription("Remove $unit"))
         }
@@ -169,18 +191,18 @@ class CustomUnitsTest {
         new("Function")
         field("Name").performTextInput("swimpace")
         fill("Input", "t")
-        fill("Input unit", "s")
-        fill("Result unit", "kg")
-        fill("Formula", "100 m / t")
+        enter("Input unit", "s")
+        enter("Result unit", "kg")
+        enter("Formula", "100 m / t")
         waitFor(hasText("The formula gives m / s"))
-        fill("Result unit", "m/s")
-        fill("Inverse (optional)", "100 m / swimpace")
+        enter("Result unit", "m/s")
+        enter("Inverse (optional)", "100 m / swimpace")
         save("swimpace(1 s) = 100 m/s", "74_new_function")
         icon("Edit").performClick()
         waitFor(hasText("Edit function"))
         fill("Name", "pace100")
         waitFor(hasText("Unknown unit 'swimpace'"))
-        fill("Inverse (optional)", "100 m / pace100")
+        enter("Inverse (optional)", "100 m / pace100")
         save("pace100(1 s) = 100 m/s")
         assertEquals(listOf("pace100"), rule.runOnUiThread<List<String>> { vm().customUnits.map { it.name } })
     }
@@ -191,15 +213,15 @@ class CustomUnitsTest {
         new("Function")
         field("Name").performTextInput("bmi")
         fill("Input", "mass")
-        fill("Input unit", "kg")
+        enter("Input unit", "kg")
         button("Add input").performScrollTo().performClick()
         fill("Input 2", "height")
-        fill("Unit of input 2", "nosuch")
-        fill("Result unit", "kg/m^2")
-        fill("Formula", "mass / height^2")
+        enter("Unit of input 2", "nosuch")
+        enter("Result unit", "kg/m^2")
+        enter("Formula", "mass / height^2")
         waitFor(hasText("Unknown unit 'nosuch'"))
-        fill("Unit of input 2", "m")
-        field("Inverse (optional)").assertDoesNotExist()
+        enter("Unit of input 2", "m")
+        rule.onNode(hasContentDescription("Inverse (optional)")).assertDoesNotExist()
         save("bmi(1 kg, 2 m) = 0.25 kg/m^2", "82_two_inputs")
         rule.onNode(hasText("bmi(mass, height)")).assertExists()
         // Changing it starts with both, and one can go.
@@ -207,7 +229,7 @@ class CustomUnitsTest {
         waitFor(hasText("Edit function"))
         icon("Remove input 1").performScrollTo().performClick()
         field("Input").assertExists()
-        field("Inverse (optional)").assertExists()
+        rule.onNode(hasContentDescription("Inverse (optional)")).assertExists()
     }
 
     @Test
@@ -215,7 +237,7 @@ class CustomUnitsTest {
         openBrowser()
         new("Table")
         field("Name").performTextInput("trainer")
-        fill("Result unit", "W")
+        enter("Result unit", "W")
         listOf("0" to "0", "10" to "45", "20" to "160", "30" to "420").forEachIndexed { i, (x, y) ->
             if (i >= 2) button("Add row").performScrollTo().performClick()
             rule.waitForIdle()
@@ -248,7 +270,7 @@ class CustomUnitsTest {
     fun theFormHasRoomForLargeText() {
         openBrowser()
         new("Function")
-        field("Input unit").performScrollTo()
+        rule.onNode(hasContentDescription("Input unit")).performScrollTo()
         screenshot("80_function_large_text")
     }
 }

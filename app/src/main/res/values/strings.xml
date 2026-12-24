@@ -198,6 +198,7 @@
     <string name="custom_replaces_base">Replaces the base unit %1$s everywhere. Delete yours to get it back.</string>
     <string name="custom_list_units">Units, put in order by size</string>
     <string name="custom_list_add">Add a unit</string>
+    <string name="custom_list_least">At least two units of the same kind</string>
     <string name="custom_list_hint">Such as mile, then yd and ft</string>
     <string name="custom_remove">Remove %1$s</string>
     <string name="custom_input">Input</string>

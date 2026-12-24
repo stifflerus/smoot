@@ -1,7 +1,6 @@
 package us.stiffler.smoot.ui
 
 import android.content.ClipData
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -11,10 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,8 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -70,7 +65,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,8 +74,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
@@ -101,8 +93,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -337,13 +327,7 @@ private fun FieldButton(label: String, text: String, isError: Boolean, onClick: 
     }
 }
 
-/**
- * Typing "You have" or "You want", on a page of its own: the text, its error if any, and the
- * units that match in all the space above the keyboard.
- *
- * Picking a unit leaves the page open to go on typing, until the keyboard's Enter or Back.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Typing "You have" or "You want" on its [ExpressionPage]. */
 @Composable
 private fun FieldPage(
     vm: UnitsViewModel,
@@ -353,72 +337,21 @@ private fun FieldPage(
     onDetails: (String) -> Unit,
 ) {
     val isHave = field == Answer.Field.HAVE
-    val title = stringResource(if (isHave) R.string.you_have else R.string.you_want)
-    val text = if (isHave) vm.have else vm.want
-    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { 
-        // A function that was put in without its input is ready for it.
-        mutableStateOf(TextFieldValue(text, TextRange(if (text.endsWith("()")) text.length - 1 else text.length)))
-    }
-    val change = { new: TextFieldValue ->
-        val edited = new.text != value.text
-        value = new
-        if (edited) { if (isHave) vm.onHaveChange(new.text) else vm.onWantChange(new.text) }
-    }
-    // Changes the text other than by typing, such as with a picked unit. Until the text field has
-    // taken it over, on the next recomposition, the keyboard may still report its unfinished word
-    // ("jou"), which would undo the pick ("joule").
-    var replacing by remember { mutableStateOf(false) }
-    val replace = { new: TextFieldValue -> replacing = true; change(new) }
-    if (replacing) SideEffect { replacing = false }
-    // As the page closes, the text field reports the keyboard's unfinished word once more, which
-    // must not change the text any more.
-    var closed by remember { mutableStateOf(false) }
-    val leave = {
-        // Without the space after a picked unit, coming back lists units for that word again.
-        val trimmed = value.text.trimEnd()
-        if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
-        closed = true
-    }
-    val close = { leave(); onClose() }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    BackHandler { close() }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { BackButton(onClick = { close() }) },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            val error = vm.result?.takeIf { it.isError && it.errorField == field }
-            // With "You want" filled in, a changed "You have" can be all there is to do.
-            val next = isHave && vm.want.isBlank()
-            OutlinedTextField(
-                value = value,
-                onValueChange = { if (!closed && !replacing) change(typed(value, it)) },
-                placeholder = { Text(stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint)) },
-                singleLine = true,
-                isError = error != null,
-                // Errors only: the answer is for the main screen.
-                supportingText = { SupportingText(error?.let { errorParts(it).message }) },
-                trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue("")) } },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    imeAction = if (next) ImeAction.Next else ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onNext = { leave(); onNext() }, onDone = { close() }),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
-                    .semantics { contentDescription = title }
-                    .errorMessage(error?.let { errorParts(it).message }),
-            )
-            NameList(vm, value, fitting = !isHave, onReplace = replace, Modifier.fillMaxWidth().weight(1f), onDetails = onDetails)
-        }
-    }
+    val error = vm.result?.takeIf { it.isError && it.errorField == field }
+    ExpressionPage(
+        vm,
+        title = stringResource(if (isHave) R.string.you_have else R.string.you_want),
+        text = if (isHave) vm.have else vm.want,
+        onChange = if (isHave) vm::onHaveChange else vm::onWantChange,
+        // Errors only: the answer is for the main screen.
+        error = error?.let { errorParts(it).message },
+        hint = stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint),
+        onClose = onClose,
+        // With "You want" filled in, a changed "You have" can be all there is to do.
+        onNext = onNext.takeIf { isHave && vm.want.isBlank() },
+        fitting = !isHave,
+        onDetails = onDetails,
+    )
 }
 
 /**
@@ -428,7 +361,8 @@ private fun FieldPage(
  * [fitting], for "You want", units that fit "You have" come before the others, and all of them are
  * listed while the field is empty. Picking a name replaces only that word, followed by a space,
  * which ends the word and so clears the list, or for a built-in function by parentheses. Between words, `_` and the variables are in one line
- * at the top. [exclude] is a variable to leave out: the one whose value is being typed. Holding a unit
+ * at the top. [exclude] is a variable to leave out: the one whose value is being typed. Without [withVariables]
+ * there are only units. Holding a unit
  * calls [onDetails], if given, with its name.
  */
 @Composable
@@ -439,6 +373,7 @@ internal fun NameList(
     onReplace: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
     exclude: String? = null,
+    withVariables: Boolean = true,
     onDetails: ((String) -> Unit)? = null,
 ) {
     val cursor = value.selection.start
@@ -447,7 +382,7 @@ internal fun NameList(
     val compatible = vm.compatible.takeIf { fitting && whole }
     val completer = vm.completer
     val units = vm.matches
-    val variables = vm.variables.filter { it.name != exclude }
+    val variables = if (withVariables) vm.variables.filter { it.name != exclude } else emptyList()
     val matching = if (word == null) emptyList() else variables.filter { matchesVariable(it.name, word) }
     val listState = rememberLazyListState()
     DisposableEffect(Unit) { onDispose { vm.clearMatches() } }
@@ -459,7 +394,7 @@ internal fun NameList(
     }
 
     LazyColumn(modifier, state = listState) {
-        if (word == null && (vm.previousValue != null || variables.isNotEmpty())) {
+        if (withVariables && word == null && (vm.previousValue != null || variables.isNotEmpty())) {
             item(key = "variables") {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     ReferenceChips(
@@ -640,7 +575,7 @@ internal fun ListHeading(text: String) {
 }
 
 @Composable
-private fun ClearButton(field: String, visible: Boolean, onClick: () -> Unit) {
+internal fun ClearButton(field: String, visible: Boolean, onClick: () -> Unit) {
     if (visible) TooltipIconButton(Icons.Filled.Clear, stringResource(R.string.clear_field, field), onClick = onClick)
 }
 
