@@ -3,7 +3,7 @@
 A unit converter for Android that replicates [GNU units](https://www.gnu.org/software/units/):
 the same unit database, expression syntax and results, behind a Material 3 "You have / You want"
 screen. Named for the smoot (5 ft 7 in), the unit of length created in a 1958 MIT fraternity
-prank, which is in the database too.
+prank, which GNU units includes too.
 
 App ID: `us.stiffler.smoot`.
 
