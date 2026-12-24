@@ -102,6 +102,7 @@ internal val HelpTopics = listOf(
         HelpItem.Example("100 days", "week;day", "14 week + 2 day"),
         HelpItem.Paragraph(R.string.help_lists_named),
         HelpItem.Example("10000 s", "hms", "2 hr + 46 min + 40 sec"),
+        HelpItem.Paragraph(R.string.help_lists_round),
         HelpItem.Paragraph(R.string.help_lists_have),
     ),
     HelpTopic(

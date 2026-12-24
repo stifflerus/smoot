@@ -23,6 +23,7 @@ data class ResultView(
 
     companion object {
         private const val DEFINITION = "Definition: "
+        private val ROUNDED = Regex(""" \((rounded (?:up|down) to nearest .*)\)$""")
 
         fun from(have: String, a: Answer): ResultView {
             val lines = a.text.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -44,7 +45,17 @@ data class ResultView(
                         fullText = a.text, errorField = null, errorPosition = -1,
                     )
                 }
-                Answer.Kind.FUNCTION, Answer.Kind.UNIT_LIST -> ResultView(
+                Answer.Kind.UNIT_LIST -> {
+                    // "5 ft + 7 in (rounded up to nearest in)": the note goes under the result, so
+                    // that copying the result gives an expression.
+                    val line = afterEquals(lines.getOrElse(0) { "" })
+                    val note = ROUNDED.find(line)
+                    ResultView(
+                        a.kind, if (note != null) line.substring(0, note.range.first) else line,
+                        listOfNotNull(note?.groupValues?.get(1)) + lines.drop(1), null, a.text, null, -1,
+                    )
+                }
+                Answer.Kind.FUNCTION -> ResultView(
                     a.kind, afterEquals(lines.getOrElse(0) { "" }), lines.drop(1), null, a.text, null, -1,
                 )
                 Answer.Kind.DEFINITION -> {

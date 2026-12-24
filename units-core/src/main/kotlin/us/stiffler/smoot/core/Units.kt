@@ -66,6 +66,7 @@ internal val EVERYDAY_UNITS: List<String> = """
  * @param verbose 0 = compact (`-c`, numbers only), 1 = default, 2 = `-v` ("3 ft = 91.44 cm").
  * @param oneLine `-1`: omit the second (reciprocal) line of a conversion.
  * @param strict `-s`: no reciprocal conversions (e.g. Hz to s is a conformability error).
+ * @param round `-r`: round the last unit of a unit list to a whole number.
  *
  * GNU units' `-t` (terse) is `verbose = 0, oneLine = true, strict = true`.
  */
@@ -76,6 +77,7 @@ class Units(
     var verbose: Int = 1,
     var oneLine: Boolean = false,
     var strict: Boolean = false,
+    var round: Boolean = false,
 ) {
     val context = EvalContext(flags)
 
@@ -585,7 +587,9 @@ class Units(
         var lastUnitStr = ""
         var first = true
         var valueShown = false
-        val parts = wantList.split(';').map { it.trim(' ') }
+        var roundDir = 0.0
+        // When rounding, a final ';' doesn't repeat the last unit: "in;" rounds to whole inches.
+        val parts = (if (round) wantList.removeSuffix(";") else wantList).split(';').map { it.trim(' ') }
         var idx = 0
         while (idx < parts.size) {
             var wantStr = parts[idx]
@@ -601,6 +605,16 @@ class Units(
                 if (!db.conformable(have, want, ignoreDimless = true)) {
                     showConformabilityErr(haveStr, have, wantStr, want, out)
                     return false
+                }
+                if (round) {
+                    val lastFactor = if (parts.size == 1) want.factor else try {
+                        db.evaluate(parts.last(), context).factor
+                    } catch (e: UnitsException) {
+                        return false // not reached: checkUnitList() evaluated every entry
+                    }
+                    val exact = remainder
+                    remainder = CNumbers.cRound(remainder / lastFactor) * lastFactor
+                    roundDir = remainder - exact
                 }
                 when (verbose) { 2 -> out.append('\t').append(haveStr.trim(' ')).append(" = "); 1 -> out.append('\t') }
             }
@@ -637,9 +651,19 @@ class Units(
             idx++
         }
         if (!valueShown) {
-            out.append("0 ")
-            if (lastUnitStr.isNotEmpty() && lastUnitStr[0] in DIGITS) out.append("* ")
-            out.append(lastUnitStr)
+            // Everything rounded to zero before the first unit. GNU units crashes here (2.23 to 2.27).
+            if (lastUnitStr.isEmpty()) lastUnitStr = parts.last()
+            if (verbose == 0) {
+                out.append('0')
+            } else {
+                out.append("0 ")
+                if (lastUnitStr[0] in DIGITS) out.append("* ")
+                out.append(lastUnitStr)
+            }
+        }
+        if (roundDir != 0.0) {
+            if (verbose == 0) out.append(';').append(if (roundDir > 0) '-' else '+')
+            else out.append(" (rounded ").append(if (roundDir > 0) "up" else "down").append(" to nearest ").append(lastUnitStr).append(") ")
         }
         out.append('\n')
         return true

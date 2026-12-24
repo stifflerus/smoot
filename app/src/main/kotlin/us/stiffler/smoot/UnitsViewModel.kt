@@ -502,9 +502,10 @@ private class Records(val system: UnitSystem, history: List<HistoryEntry>, var p
 }
 
 /** A snapshot of the settings that change engine output, applied on the engine thread. */
-private data class EngineOptions(val digits: Int, val style: ResultStyle, val showReciprocal: Boolean) {
+private data class EngineOptions(val digits: Int, val style: ResultStyle, val showReciprocal: Boolean, val roundLists: Boolean) {
     fun applyTo(u: Units) {
         u.precision = digits
+        u.round = roundLists
         when (style) {
             ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showReciprocal; u.strict = false }
             // units -t: --compact --strict --one-line
@@ -513,7 +514,7 @@ private data class EngineOptions(val digits: Int, val style: ResultStyle, val sh
     }
 
     companion object {
-        fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showReciprocal)
+        fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showReciprocal, s.roundLists)
     }
 }
 

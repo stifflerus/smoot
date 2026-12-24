@@ -41,6 +41,8 @@
     <string name="digits_title">Significant digits</string>
     <string name="digits_value_max">%1$d (max)</string>
     <string name="digits_summary">Digits shown in results and unit lists. 15 is the full precision of a double.</string>
+    <string name="round_lists">Round unit lists</string>
+    <string name="round_lists_summary">Rounds the last unit to a whole number: 170 cm → ft;in gives 5 ft + 7 in. Other conversions are not rounded.</string>
     <string name="style_title">Result style</string>
     <string name="style_full">Full</string>
     <string name="style_full_example">3 ft → cm gives 91.44 cm. Copy gives “91.44 cm”.</string>
@@ -116,6 +118,7 @@
     <string name="help_lists">Unit lists</string>
     <string name="help_lists_split">To split a result over several units, list them in “You want” from largest to smallest, with semicolons between them. Only the last one can have decimals.</string>
     <string name="help_lists_named">Common lists have a name: hms for hours, minutes and seconds, dms for degrees, arcminutes and arcseconds, and uswt for pounds and ounces. They are marked “unit list” among the units you find while typing.</string>
+    <string name="help_lists_round">To get a whole number of the last unit too, turn on “Round unit lists” in Settings. The first example then gives 5 ft + 7 in. It also rounds a single unit if you put a semicolon after it, such as in;</string>
     <string name="help_lists_have">Lists work only in “You want”. In “You have”, add the parts instead: 5 ft + 7 in.</string>
     <string name="help_mismatch">When units don’t match</string>
     <string name="help_mismatch_error">“Conformability error” means the two fields measure different things, such as kg vs m for a mass and a length. Often a unit is missing, or a / should be a *.</string>
