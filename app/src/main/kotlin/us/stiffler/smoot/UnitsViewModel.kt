@@ -91,7 +91,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             saved[KEY_FROZEN_WANT] = value?.second
         }
 
-    /** Run-time variables `_name = expression`, in the order they were defined. */
+    /** Run-time variables `_name = expression`, most recently defined or inserted first. */
     val variables = mutableStateListOf<Variable>()
 
     /** Bumped when a variable changes, to re-run the live result. */
@@ -302,12 +302,19 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             val u = units ?: return@launch
             val error = withContext(engineDispatcher) { u.defineVariable(name, expression.trim()) }
             if (error != null) return@launch
-            val v = Variable(name, expression.trim())
-            val i = variables.indexOfFirst { it.name == name }
-            if (i >= 0) variables[i] = v else variables.add(v)
+            variables.removeAll { it.name == name }
+            variables.add(0, Variable(name, expression.trim()))
             variablesVersion++
             saveVariables()
         }
+    }
+
+    /** Moves a variable to the front after its name was inserted, so recent ones come first. */
+    fun useVariable(name: String) {
+        val i = variables.indexOfFirst { it.name == name }
+        if (i <= 0) return
+        variables.add(0, variables.removeAt(i))
+        viewModelScope.launch { saveVariables() }
     }
 
     fun removeVariable(name: String) {

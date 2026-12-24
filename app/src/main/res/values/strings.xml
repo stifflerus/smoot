@@ -19,6 +19,8 @@
     <string name="cancel">Cancel</string>
     <string name="more_actions">More actions</string>
     <string name="variables">Variables</string>
+    <string name="variables_empty">No variables yet. Save one with the bookmark button on a result.</string>
+    <string name="history_empty">No history yet. A query is recorded when you move on from it.</string>
     <string name="clear_variables">Clear variables</string>
     <string name="clear_variables_confirm">Clear all variables?</string>
     <string name="save_variable">Save as variable</string>

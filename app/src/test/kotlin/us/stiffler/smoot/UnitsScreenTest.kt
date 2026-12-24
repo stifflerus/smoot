@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.lifecycle.ViewModelProvider
@@ -110,6 +111,52 @@ class UnitsScreenTest {
         rule.activityRule.scenario.onActivity { it.viewModelStore.clear() }
         rule.activityRule.scenario.recreate()
         rule.waitUntilAtLeastOneExists(hasText("You have"), 10_000)
+    }
+
+    @Test
+    fun mockup() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        fun query(h: String, w: String, expect: String) {
+            haveField().performTextReplacement(h)
+            wantField().performTextReplacement(w)
+            rule.waitUntilAtLeastOneExists(hasText(expect, substring = true), 10_000)
+            rule.runOnUiThread { vm().freeze() }
+            rule.waitForIdle()
+        }
+        fun variable(name: String, expr: String) {
+            rule.runOnUiThread { vm().saveVariable(name, expr) }
+            rule.waitUntilAtLeastOneExists(hasText(name), 10_000)
+        }
+        query("1|2 gallon / 2 in", "circlearea", "0.10890173 m")
+        query("tempF(75)", "tempC", "23.888889")
+        query("1 mile", "ft;in", "5280 ft")
+        variable("_power", "550 uW")
+        variable("_lambda", "632.8 nm")
+        variable("_nu", "c / _lambda")
+        variable("_photon_energy", "h * _nu")
+        rule.runOnUiThread { vm().useVariable("_lambda") }
+        query("3 ft", "cm", "91.44 cm")
+        haveField().performTextReplacement("c / _lambda")
+        wantField().performTextReplacement("THz ") // the space keeps the suggestions closed
+        rule.waitUntilAtLeastOneExists(hasText("473.75546 THz"), 10_000)
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/mock_1_main.png")
+
+        rule.onNode(hasText("_lambda") and hasClickAction()).performTouchInput { longClick() }
+        rule.waitUntilAtLeastOneExists(hasText("_lambda = 632.8 nm"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/mock_2_chip_menu.png")
+        rule.onNode(hasText("Copy") and hasClickAction()).performClick()
+        rule.waitForIdle()
+
+        rule.onNode(hasContentDescription("Variables")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("_nu = c / _lambda"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/mock_3_variables.png")
+        rule.onNode(hasText("_power = 550 uW")).performClick()
+        waitGone("_power = 550 uW")
+
+        rule.onNode(hasContentDescription("History")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("1 mile → ft;in"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/mock_4_history.png")
     }
 
     @Test

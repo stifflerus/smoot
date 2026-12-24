@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,7 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -122,6 +129,8 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     // The "You have" expression the save-as-variable dialog is open for.
     var saving by remember { mutableStateOf<String?>(null) }
     var confirmClearHistory by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showVariables by remember { mutableStateOf(false) }
     var confirmClearVariables by remember { mutableStateOf(false) }
 
     // Moving on from a query records it in the history (#20): leaving the app...
@@ -171,53 +180,51 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
                     insertion = insertion,
                     onInserted = { insertion = null },
                     onFocused = { lastFocused = it },
+                    onOpenHistory = { focusManager.clearFocus(); showHistory = true },
+                    onOpenVariables = { focusManager.clearFocus(); showVariables = true },
                 )
             }
             item {
                 StatusOrResult(vm, onCopy = copy, onSave = { focusManager.clearFocus(); saving = vm.have.trim() })
             }
-            if (vm.variables.isNotEmpty()) {
+            if (vm.history.isNotEmpty() || vm.variables.isNotEmpty()) {
                 item {
-                    SectionHeader(R.string.variables) {
-                        TextButton(onClick = { confirmClearVariables = true }) { Text(stringResource(R.string.clear_all)) }
-                    }
-                }
-                items(vm.variables, key = { "var:" + it.name }) { v ->
-                    SwipeToDelete(onDelete = { vm.removeVariable(v.name) }) {
-                        VariableRow(
-                            v,
-                            onClick = { insertion = Insertion(lastFocused, v.name) },
-                            onDelete = { vm.removeVariable(v.name) },
-                        )
-                    }
-                }
-            }
-            val live = vm.live
-            if (live != null || vm.history.isNotEmpty()) {
-                item {
-                    SectionHeader(R.string.history) {
-                        if (vm.history.isNotEmpty()) {
-                            TextButton(onClick = { confirmClearHistory = true }) { Text(stringResource(R.string.clear_all)) }
-                        }
-                    }
-                }
-                if (live != null) {
-                    item(key = "live") { HistoryRow(live, tag = stringResource(R.string.history_now), current = true) }
-                }
-                itemsIndexed(vm.history, key = { _, e -> e.id }) { i, entry ->
-                    SwipeToDelete(onDelete = { vm.removeHistory(entry) }) {
-                        HistoryRow(
-                            entry,
-                            tag = if (i == 0) "_" else null,
-                            onClick = { vm.restore(entry) },
-                            onCopy = { copy(entry.result) },
-                            onSave = { focusManager.clearFocus(); saving = entry.have },
-                            onDelete = { vm.removeHistory(entry) },
-                        )
-                    }
+                    ReferenceChips(
+                        previous = vm.history.firstOrNull(),
+                        variables = vm.variables,
+                        onInsert = { name ->
+                            insertion = Insertion(lastFocused, name)
+                            if (name != "_") vm.useVariable(name)
+                        },
+                        onCopy = copy,
+                        onDelete = vm::removeVariable,
+                    )
                 }
             }
         }
+    }
+
+    if (showHistory) {
+        HistorySheet(
+            entries = vm.history,
+            onRestore = { vm.restore(it); showHistory = false },
+            onDelete = vm::removeHistory,
+            onClearAll = { confirmClearHistory = true },
+            onDismiss = { showHistory = false },
+        )
+    }
+    if (showVariables) {
+        VariablesSheet(
+            variables = vm.variables,
+            onInsert = { name ->
+                insertion = Insertion(lastFocused, name)
+                vm.useVariable(name)
+                showVariables = false
+            },
+            onDelete = vm::removeVariable,
+            onClearAll = { confirmClearVariables = true },
+            onDismiss = { showVariables = false },
+        )
     }
 
     saving?.let { expression ->
@@ -270,6 +277,8 @@ private fun QueryFields(
     insertion: Insertion?,
     onInserted: () -> Unit,
     onFocused: (Answer.Field) -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenVariables: () -> Unit,
 ) {
     val haveFocus = remember { FocusRequester() }
     val wantFocus = remember { FocusRequester() }
@@ -304,16 +313,21 @@ private fun QueryFields(
             keyboardActions = KeyboardActions(onNext = { wantFocus.requestFocus() }),
             modifier = Modifier.fillMaxWidth().focusRequester(haveFocus),
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalIconButton(onClick = vm::swap) {
-                Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap))
+        // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+        ) {
+            FilledTonalIconButton(onClick = onOpenHistory) {
+                Icon(Icons.Filled.History, contentDescription = stringResource(R.string.history))
             }
-            AssistChip(
-                onClick = vm::loadConformable,
-                enabled = vm.have.isNotBlank() && vm.status is DatabaseStatus.Ready,
-                label = { Text(stringResource(R.string.conformable)) },
-                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
-            )
+            FilledIconButton(onClick = vm::swap, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap), Modifier.size(28.dp))
+            }
+            FilledTonalIconButton(onClick = onOpenVariables) {
+                Icon(Icons.Outlined.Bookmarks, contentDescription = stringResource(R.string.variables))
+            }
         }
         UnitField(
             text = vm.want,
@@ -329,6 +343,9 @@ private fun QueryFields(
             supportingText = { SupportingLine(wantError) },
             trailingIcon = {
                 Row {
+                    IconButton(onClick = vm::loadConformable, enabled = vm.have.isNotBlank() && vm.status is DatabaseStatus.Ready) {
+                        Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.conformable))
+                    }
                     SearchButton(R.string.search_want) { vm.openSearch(Answer.Field.WANT) }
                     ClearButton(vm.want.isNotEmpty()) { vm.onWantChange("") }
                 }
@@ -576,19 +593,6 @@ private fun ResultCard(r: ResultView, onCopy: (String) -> Unit, onSave: () -> Un
     }
 }
 
-@Composable
-private fun SectionHeader(title: Int, action: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        action()
-    }
-}
-
 /** A row that is deleted by swiping it away in either direction. */
 @Composable
 private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
@@ -604,83 +608,172 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
     ) { Surface { Column { content() } } }
 }
 
-/** Copy, save as variable and delete for a row, behind an overflow button. */
+/**
+ * `_` and the variables as one line of chips under the result, `_` first. Tapping a chip
+ * inserts its name; holding it shows its value, with Copy (and Delete for a variable).
+ */
 @Composable
-private fun RowMenu(actions: List<Pair<Int, () -> Unit>>) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_actions))
+private fun ReferenceChips(
+    previous: HistoryEntry?,
+    variables: List<Variable>,
+    onInsert: (String) -> Unit,
+    onCopy: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (previous != null) {
+            item(key = "_") {
+                NameChip(
+                    "_", "_ = ${previous.have}", previous.result,
+                    onInsert = { onInsert("_") }, onCopy = { onCopy(previous.have) }, onDelete = null,
+                    value = previous.have,
+                )
+            }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((label, action) in actions) {
-                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { open = false; action() })
+        items(variables, key = { it.name }) { v ->
+            NameChip(v.name, "${v.name} = ${v.expression}", null, onInsert = { onInsert(v.name) }, onCopy = { onCopy(v.expression) }, onDelete = { onDelete(v.name) })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NameChip(
+    name: String,
+    definition: String,
+    detail: String?,
+    onInsert: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: (() -> Unit)?,
+    value: String? = null,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = if (name == "_") MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.combinedClickable(onClick = onInsert, onLongClick = { menu = true }),
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(name, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                // `_` alone looks like a blank chip, so it shows the value it stands for.
+                value?.let {
+                    Text(
+                        it,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 120.dp),
+                    )
+                }
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(definition, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+                detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = { menu = false; onCopy() })
+            onDelete?.let { DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; it() }) }
+        }
+    }
+}
+
+/** A bottom sheet's title with its Clear all button. */
+@Composable
+private fun SheetHeader(title: Int, onClearAll: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (onClearAll != null) TextButton(onClick = onClearAll) { Text(stringResource(R.string.clear_all)) }
+    }
+}
+
+/** The whole history, newest first, one line per query. Tap restores a query; swipe deletes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistorySheet(
+    entries: List<HistoryEntry>,
+    onRestore: (HistoryEntry) -> Unit,
+    onDelete: (HistoryEntry) -> Unit,
+    onClearAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetHeader(R.string.history, onClearAll.takeIf { entries.isNotEmpty() })
+        if (entries.isEmpty()) EmptySheetText(R.string.history_empty)
+        LazyColumn {
+            itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
+                SwipeToDelete(onDelete = { onDelete(e) }) {
+                    SheetRow(
+                        tag = if (i == 0) "_" else "",
+                        text = if (e.want.isEmpty()) e.have else "${e.have} → ${e.want}",
+                        trailing = e.result,
+                        onClick = { onRestore(e) },
+                    )
+                }
             }
         }
     }
 }
 
-/**
- * A recorded query. [tag] marks the live row ("now") and the previous result ("_"); the
- * live row is the query being typed, so it has no actions.
- */
+/** Every variable, most recent first. Tap inserts its name; swipe deletes. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryRow(
-    entry: HistoryEntry,
-    tag: String? = null,
-    current: Boolean = false,
-    onClick: () -> Unit = {},
-    onCopy: () -> Unit = {},
-    onSave: () -> Unit = {},
-    onDelete: () -> Unit = {},
+private fun VariablesSheet(
+    variables: List<Variable>,
+    onInsert: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onClearAll: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    ListItem(
-        headlineContent = {
-            Text(
-                if (entry.want.isEmpty()) entry.have else "${entry.have}  →  ${entry.want}",
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = { Text(entry.result, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        leadingContent = {
-            Text(
-                tag ?: "",
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.width(28.dp),
-            )
-        },
-        trailingContent = if (current) null else {
-            {
-                RowMenu(
-                    listOf(
-                        R.string.copy to onCopy,
-                        R.string.save_variable to onSave,
-                        R.string.delete to onDelete,
-                    ),
-                )
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetHeader(R.string.variables, onClearAll.takeIf { variables.isNotEmpty() })
+        if (variables.isEmpty()) EmptySheetText(R.string.variables_empty)
+        LazyColumn {
+            items(variables, key = { it.name }) { v ->
+                SwipeToDelete(onDelete = { onDelete(v.name) }) {
+                    SheetRow(tag = null, text = "${v.name} = ${v.expression}", trailing = null, onClick = { onInsert(v.name) })
+                }
             }
-        },
-        modifier = if (current) Modifier else Modifier.clickable(onClickLabel = stringResource(R.string.history_restore), onClick = onClick),
-    )
-    HorizontalDivider()
+        }
+    }
 }
 
-/** A variable; tapping it inserts its name in the field being typed in. */
 @Composable
-private fun VariableRow(v: Variable, onClick: () -> Unit, onDelete: () -> Unit) {
-    ListItem(
-        headlineContent = {
-            Text("${v.name} = ${v.expression}", fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        },
-        trailingContent = { RowMenu(listOf(R.string.delete to onDelete)) },
-        modifier = Modifier.clickable(onClick = onClick),
+private fun EmptySheetText(text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(16.dp),
     )
-    HorizontalDivider()
+}
+
+/** One dense line: an optional tag column, the text, and a right-aligned result. */
+@Composable
+private fun SheetRow(tag: String?, text: String, trailing: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (tag != null) {
+            Text(
+                tag,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.width(12.dp),
+            )
+        }
+        Text(text, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        trailing?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
 }
 
 /**
