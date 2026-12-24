@@ -76,8 +76,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - **Chips** under the result: `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or `23.888889` after `tempF(75)` → `tempC`, as GNU units has it) and then the variables, most recently used
   first, in one scrolling line. Tap a chip to insert its name at the cursor; hold it to see its
   value, copy or delete it.
-- **Swap** is the large button between the fields. **AC**, at the end of the same row, clears
-  both fields; it appears when both have text.
+- **Swap** is the large button between the fields. **Clear both fields**, at the end of the same
+  row, appears when both have text.
 - **Compatible units** (the sliders icon in "You want") opens a bottom sheet listing units conformable with "You have"
   (GNU units' `?`), with a filter. Tapping one fills "You want".
 - **Name suggestions** while typing: a dropdown under the field lists unit, prefix, function and

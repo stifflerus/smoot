@@ -66,8 +66,6 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -536,7 +534,7 @@ private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** "AC", as on a calculator. Holding it shows what it does. */
+/** Clears both fields. Holding it shows its name, since the icon alone may not say so. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClearBothButton(onClick: () -> Unit) {
@@ -547,12 +545,7 @@ private fun ClearBothButton(onClick: () -> Unit) {
         state = rememberTooltipState(),
     ) {
         IconButton(onClick = onClick) {
-            Text(
-                stringResource(R.string.clear_both_short),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, // as the fields' icons
-                modifier = Modifier.clearAndSetSemantics { contentDescription = name },
-            )
+            Icon(Icons.Filled.ClearAll, contentDescription = name, tint = MaterialTheme.colorScheme.onSurfaceVariant) // as in the fields
         }
     }
 }
