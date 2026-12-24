@@ -59,10 +59,20 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 
 `app/` is Jetpack Compose with Material 3 components (dynamic color on Android 12+):
 
-- "You have" and "You want" fields. The result updates as you type. Enter records the query in
-  history and sets `_` to the result, as in GNU units.
-- Blank "You want" shows the definition. Function names (`tempC`), unit lists (`ft;in`) and
-  `_name = expr` variables work as in GNU units.
+- "You have" and "You want" fields. The result updates as you type; there is no Enter step.
+- Blank "You want" shows the definition. Function names (`tempC`) and unit lists (`ft;in`) work
+  as in GNU units.
+- **History** records queries by itself. The query being typed is the live top row ("now"),
+  and it is recorded when you move on from it: a field emptied or replaced, swap, the keyboard
+  hidden, the app left, the result copied or saved, or a row restored. Edits within a query
+  update the same row. The newest recorded query is `_`, GNU units' previous result. Tap a row
+  to use it again, or swipe it away. History is kept across restarts (up to 1000 queries) and
+  when the unit system changes.
+- **Variables**: the save button on the result saves "You have" as a run-time variable
+  (`_name`), replacing GNU units' typed `_name = expr`. As in GNU units, a variable is kept as
+  text and evaluated again on each use, so variables that refer to others follow them. Tap a
+  variable to insert its name at the cursor. Variables are kept across restarts and cleared when
+  the unit system changes.
 - **Compatible units** opens a bottom sheet listing units conformable with "You have"
   (GNU units' `?`), with a filter. Tapping one fills "You want".
 - **Name suggestions** while typing: a dropdown under the field lists unit, prefix, function and
