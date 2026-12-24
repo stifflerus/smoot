@@ -105,11 +105,15 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 status = DatabaseStatus.Loading
                 var names: Completer? = null
                 var cpiMonth: java.time.YearMonth? = null
+                var pricesDate: java.time.LocalDate? = null
                 val loaded = withContext(engineDispatcher) {
                     val l = Locale.getDefault()
                     val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
                     val cpiFile = cpi.downloadedFile()
                     cpiMonth = CpiUpdater.lastMonth(cpiFile ?: Database.bundledFile("cpi.units").orEmpty())
+                    // Prices downloaded with the rates, or else those units_cur wrote with the bundled rates.
+                    pricesDate = currency.pricesDate() ?: Regex("""rates from .* on (\d{4}-\d\d-\d\d)""")
+                        .find(Database.bundledFile("currency.units").orEmpty())?.let { java.time.LocalDate.parse(it.groupValues[1]) }
                     val overrides = buildMap {
                         currency.downloadedFile()?.let { put("currency.units", it) }
                         cpiFile?.let { put("cpi.units", it) }
@@ -125,6 +129,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     CurrencyUpdater.ratesMessage(loaded.db),
                     CpiUpdater.message(loaded.db),
                     cpiMonth,
+                    pricesDate,
                 )
                 // collectLatest cancels the pending evaluation whenever a field changes, so the
                 // delays act as a debounce. Errors wait longer: a half-typed expression is usually
@@ -201,8 +206,9 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     /**
-     * Downloads current exchange rates and, when BLS has published a new month, the consumer
-     * price index (as one units_cur run does), and reloads the database with them.
+     * Updates the online data, as one units_cur run does: exchange rates, bitcoin and metal
+     * prices, and (when BLS has published a new month) the consumer price index. Then reloads
+     * the database with them.
      */
     fun refreshCurrency() {
         if (currencyRefresh == CurrencyRefresh.Running) return
@@ -210,7 +216,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         viewModelScope.launch {
             val outcome = currency.refresh()
             val cpiOutcome = cpi.refresh()
-            if (outcome is CurrencyRepository.Outcome.Updated || cpiOutcome == CpiRepository.Outcome.Updated) dataVersion++
+            if (outcome.updated || cpiOutcome == CpiRepository.Outcome.Updated) dataVersion++
             currencyRefresh = CurrencyRefresh.Finished(outcome, cpiOutcome)
         }
     }
@@ -296,5 +302,7 @@ sealed interface DatabaseStatus {
         val cpiMessage: String? = null,
         /** The newest month in the consumer price index data. */
         val cpiMonth: java.time.YearMonth? = null,
+        /** When the bitcoin and metal prices were fetched. */
+        val pricesDate: java.time.LocalDate? = null,
     ) : DatabaseStatus
 }

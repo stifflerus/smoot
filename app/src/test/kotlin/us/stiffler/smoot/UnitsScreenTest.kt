@@ -231,7 +231,11 @@ class UnitsScreenTest {
     }
 
     @Test
-    fun currencyRatesUpdateFromSettings() {
+    fun onlineDataUpdatesFromSettings() {
+        val rates = """{"result":"success","time_last_update_unix":1766448001,"time_next_update_unix":4102444800,
+               "base_code":"USD","rates":{"USD":1,"AED":4,"EUR":0.85,"GBP":0.75}}"""
+        val spot = "https://services.packetizer.com/spotprices/?f=json"
+        val btc = "https://services.packetizer.com/btc/?f=json"
         try {
             CpiRepository.post = { _, _ -> throw java.io.IOException("offline") }
             rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
@@ -240,56 +244,65 @@ class UnitsScreenTest {
             rule.waitUntilAtLeastOneExists(hasText("36.725 uaedirham"), 10_000)
 
             rule.onNode(hasContentDescription("Settings")).performClick()
-            val bundled = "Currency exchange rates from exchangerate-api.com (USD base) on 2024-02-18."
-            rule.onNode(hasText(bundled)).performScrollTo()
+            rule.onNode(hasText("Online data")).performScrollTo()
+            // The bundled data, each item with its date.
+            rule.onNode(hasText("Currency exchange rates")).assertExists()
+            rule.onNode(hasText("From exchangerate-api.com (USD base), Feb 18, 2024")).assertExists()
+            rule.onNode(hasText("Commodity prices")).assertExists()
+            rule.onNode(hasText("Bitcoin, gold, silver and platinum, Feb 18, 2024")).assertExists()
+            rule.onNode(hasText("Inflation")).assertExists()
+            rule.onNode(hasText("US consumer price index, Feb 18, 2024, through January 2024")).assertExists()
 
-            // Offline: the bundled rates stay.
+            // Offline: everything fails on its own line, and the bundled data stays.
             CurrencyRepository.fetch = { throw java.io.IOException("offline") }
-            rule.onNode(hasText("Update rates")).performScrollTo().performClick()
-            rule.waitUntilAtLeastOneExists(hasText("Could not update", substring = true), 10_000)
-            rule.onNode(hasText(bundled)).assertExists()
+            rule.onNode(hasText("Update all")).performScrollTo().performClick()
+            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Could not update: offline. Using the data above.")).fetchSemanticsNodes().size == 3 }
 
-            val rates = """{"result":"success","time_last_update_unix":1766448001,"time_next_update_unix":4102444800,
-                   "base_code":"USD","rates":{"USD":1,"AED":4,"EUR":0.85,"GBP":0.75}}"""
+            // Rates fail, prices succeed: with no saved rates, prices can't be written yet.
+            CurrencyRepository.fetch = { url ->
+                when (url) {
+                    spot -> """{"gold":"2650.40","silver":"30.12","platinum":"1001.50"}"""
+                    btc -> """{"usd":"98765.43"}"""
+                    else -> throw java.io.IOException("HTTP 503")
+                }
+            }
+            rule.onNode(hasText("Update all")).performScrollTo().performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Could not update: HTTP 503. Using the data above."), 10_000)
+            rule.onNode(hasText("needs the exchange rates to be downloaded once", substring = true)).assertExists()
+
+            // Everything works.
             CurrencyRepository.fetch = { url ->
                 when (url) {
                     "https://open.er-api.com/v6/latest/USD" -> rates
-                    "https://services.packetizer.com/spotprices/?f=json" -> """{"date":"2025-12-22","gold":"2650.40","silver":"30.12","platinum":"1001.50"}"""
-                    "https://services.packetizer.com/btc/?f=json" -> """{"usd":"98765.43"}"""
+                    spot -> """{"date":"2025-12-22","gold":"2650.40","silver":"30.12","platinum":"1001.50"}"""
+                    btc -> """{"usd":"98765.43"}"""
                     else -> error("unexpected $url")
                 }
             }
-            rule.onNode(hasText("Update rates")).performClick()
-            rule.waitUntilAtLeastOneExists(hasText("Rates updated."), 10_000)
-            rule.waitUntilAtLeastOneExists(
-                hasText("Currency exchange rates from exchangerate-api.com (USD base) on 2025-12-23."), 10_000,
-            )
-            rule.onNode(hasText("Bitcoin and precious metal prices from Packetizer")).performScrollTo()
+            rule.onNode(hasText("Update all")).performScrollTo().performClick()
+            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Updated.")).fetchSemanticsNodes().size == 2 }
+            rule.waitUntilAtLeastOneExists(hasText("From exchangerate-api.com (USD base), Dec 23, 2025"), 10_000)
+            val today = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).format(java.time.LocalDate.now())
+            rule.onNode(hasText("Bitcoin, gold, silver and platinum, $today")).assertExists()
+            rule.onNode(hasText("Update all")).performScrollTo()
             rule.onRoot().captureRoboImage("screenshots/11_currency.png")
 
-            // The rates server's next update is in the future: the rates are not downloaded
-            // again, but prices are. A bitcoin failure keeps the previous bitcoin price.
+            // The rates server's next update is in the future: rates aren't downloaded again,
+            // prices are. Bitcoin failing keeps its previous price.
             CurrencyRepository.fetch = { url ->
                 when (url) {
-                    "https://services.packetizer.com/spotprices/?f=json" -> """{"gold":"2700","silver":"31","platinum":"1010"}"""
-                    "https://services.packetizer.com/btc/?f=json" -> throw java.io.IOException("offline")
+                    spot -> """{"gold":"2700","silver":"31","platinum":"1010"}"""
+                    btc -> throw java.io.IOException("HTTP 404")
                     else -> error("should not download $url")
                 }
             }
-            rule.onNode(hasText("Update rates")).performClick()
-            rule.waitUntilAtLeastOneExists(hasText("Bitcoin and metal prices updated.", substring = true), 10_000)
-            rule.onNode(hasText("Could not update bitcoin and metal prices", substring = true)).assertExists()
-
-            // With every price failing too, nothing changes.
-            CurrencyRepository.fetch = { url ->
-                if ("packetizer" in url) throw java.io.IOException("HTTP 404") else error("should not download $url")
-            }
-            rule.onNode(hasText("Update rates")).performClick()
-            rule.waitUntilAtLeastOneExists(hasText("Could not update: Packetizer: HTTP 404", substring = true), 10_000)
+            rule.onNode(hasText("Update all")).performScrollTo().performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Already the latest. The server updates once a day", substring = true), 10_000)
+            rule.onNode(hasText("Partly updated (HTTP 404); the rest kept their previous prices.")).assertExists()
 
             rule.activity.onBackPressedDispatcher.onBackPressed()
             rule.waitUntilAtLeastOneExists(hasText("40 uaedirham"), 10_000)
-            // The new prices are in the database: gold from the second update, bitcoin from the first.
+            // Gold from the last update, bitcoin from the one before.
             haveField().performTextReplacement("1 troyounce goldprice")
             wantField().performTextReplacement("US$")
             rule.waitUntilAtLeastOneExists(hasText("2700 US$", substring = true), 10_000)
@@ -320,19 +333,15 @@ class UnitsScreenTest {
             }
             rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
             rule.onNode(hasContentDescription("Settings")).performClick()
-            val bundled = "Consumer price index data from US BLS, 2024-02-18, through January 2024."
-            rule.onNode(hasText(bundled)).performScrollTo()
-
-            rule.onNode(hasText("Update rates")).performScrollTo().performClick()
-            rule.waitUntilAtLeastOneExists(hasText("Consumer price index updated."), 10_000)
-            rule.onNode(hasText("Could not update", substring = true)).assertExists() // the currency rates
-            rule.waitUntilAtLeastOneExists(hasText("through January $thisYear.", substring = true), 10_000)
+            rule.onNode(hasText("Update all")).performScrollTo().performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Updated."), 10_000)
+            rule.waitUntilAtLeastOneExists(hasText("through January $thisYear", substring = true), 10_000)
             assertEquals(CpiUpdater.windows(thisYear).size, requests.size)
 
             // Pressed again: BLS publishes monthly, so no new download.
             CpiRepository.post = { _, _ -> error("should not download again") }
-            rule.onNode(hasText("Update rates")).performClick()
-            rule.waitUntilAtLeastOneExists(hasText("The consumer price index is up to date", substring = true), 10_000)
+            rule.onNode(hasText("Update all")).performScrollTo().performClick()
+            rule.waitUntilAtLeastOneExists(hasText("The BLS publishes monthly", substring = true), 10_000)
 
             rule.activity.onBackPressedDispatcher.onBackPressed()
             haveField().performTextInput("USinflation_since(1913+1/12)")

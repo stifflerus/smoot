@@ -51,7 +51,7 @@ class CpiRepository(context: Context) {
         } catch (e: CpiUpdater.FormatException) {
             Outcome.Failed(e.message ?: "Unexpected reply")
         } catch (e: java.io.IOException) {
-            Outcome.Failed("BLS: ${e.message ?: e.javaClass.simpleName}")
+            Outcome.Failed(e.message ?: e.javaClass.simpleName)
         }
     }
 

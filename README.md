@@ -73,17 +73,17 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   contains the text, with its definition (GNU units' `search`). Tapping one fills the field the
   search was opened from.
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
-  Planck, Hartree: GNU units' `-u`; a chip on the main screen shows a non-SI system), result style (Full, i.e. `-v`, optionally without the reciprocal
+  Planck, Hartree: GNU units' `-u`; a banner above the fields names a non-SI system), result style (Full, i.e. `-v`, optionally without the reciprocal
   line as with `-1`; or Number only, i.e. `-t`, where copy gives just the number) and
-  significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`), and **currency rates**:
-  "Update rates" downloads current exchange rates from exchangerate-api.com's open endpoint and
-  rewrites `currency.units` in app storage as GNU units' `units_cur` does (the bundled file
-  stays as the fallback), with bitcoin and gold, silver and platinum prices from Packetizer
-  like `units_cur`. While the exchange rates are current (the server updates once a day), only
-  the prices are refreshed; a price that can't be fetched keeps its previous value. The same
-  button updates `cpi.units`, the US consumer price index behind `USdollars_in` and
-  `USinflation_since`, from the BLS public API, once a month after BLS publishes, as
-  `units_cur` does. Settings are saved.
+  significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`), and **online data**, three items updated together by "Update all", as GNU units'
+  `units_cur` does: **currency exchange rates** from exchangerate-api.com's open endpoint and
+  **commodity prices** (bitcoin, gold, silver, platinum) from Packetizer, written to
+  `currency.units`, and **inflation**, the US consumer price index behind `USdollars_in` and
+  `USinflation_since`, from the BLS public API, written to `cpi.units`. Each item shows the date
+  of its data and the result of the last update, and fails on its own: the exchange rates are
+  fetched at most daily (the server's schedule), the index monthly after BLS publishes, and a
+  price that can't be fetched keeps its previous value. The bundled files stay as the fallback.
+  Settings are saved.
 - Errors point at the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi
