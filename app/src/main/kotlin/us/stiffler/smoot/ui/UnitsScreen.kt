@@ -318,7 +318,7 @@ private fun QueryFields(
         }
         FieldButton(
             stringResource(R.string.you_want), vm.want, error?.takeIf { it.errorField == Answer.Field.WANT },
-            onClick = { onEdit(Answer.Field.WANT) }, onClear = { vm.onWantChange("") },
+            onClick = { onEdit(Answer.Field.WANT) }, onClear = vm::clearWant,
         )
     }
 }

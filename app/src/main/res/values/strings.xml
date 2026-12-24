@@ -130,7 +130,7 @@
     <string name="help_variables_chips">Variables also appear below the result. Tap one to insert it, or hold it to see its value, copy it or delete it.</string>
     <string name="help_variables_text">A variable can use other variables. When you change one, those that use it change too.</string>
     <string name="help_history">History</string>
-    <string name="help_history_recorded">Smoot saves a query when you finish typing it and return to the main screen, with Enter or the back arrow. If “You want” is empty, the definition is saved, and filling in “You want” next replaces it with the conversion.</string>
+    <string name="help_history_recorded">Smoot saves a query when you finish typing it and return to the main screen, with Enter or the back arrow. If “You want” is empty, the definition is saved, and filling in “You want” next replaces it with the conversion. Clearing “You want” on the main screen saves the definition too.</string>
     <string name="help_button_history">Between the fields, this lists your past queries. Tap one to use it again, or swipe it away to delete it.</string>
     <string name="help_history_previous">The latest recorded result is always available as _ (an underscore alone), so you can carry on from it: 2 _ is twice that result.</string>
     <string name="help_systems">Unit systems</string>

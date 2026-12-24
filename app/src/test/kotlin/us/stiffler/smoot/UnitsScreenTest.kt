@@ -317,6 +317,27 @@ class UnitsScreenTest {
         assertEquals(2, history().size)
     }
 
+    @Test
+    fun clearingYouWantOnTheMainScreenShowsAndRecordsTheDefinition() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        fun clearWant() = rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
+        val conversion = HistoryEntry("3 ft", "cm", "91.44 cm")
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntil(10_000) { history() == listOf(conversion) }
+        clearWant()
+        rule.waitUntil(10_000) { history() == listOf(HistoryEntry("3 ft", "", "0.9144 m"), conversion) }
+        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        waitGone("91.44 cm")
+
+        // `_` in "You have" still means what it did in the conversion.
+        haveField().performTextReplacement("2 _")
+        wantField().performTextInput("in")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "in", "72 in") }
+        clearWant()
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "", "1.8288 m") }
+    }
+
     /** Recording changes `_`, but not for the "You have" that was recorded with it. */
     @Test
     fun thePreviousResultStaysTheSameWhileYouWantIsFilledIn() {

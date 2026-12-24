@@ -240,6 +240,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         onWantChange(h)
     }
 
+    /** Empties "You want" on the main screen, which shows and records the definition of "You have". */
+    fun clearWant() {
+        onWantChange("")
+        freeze()
+    }
+
     /** Empties both fields, recording the query once. */
     fun clearFields() {
         freeze()
@@ -250,7 +256,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /**
      * Records the current query in the history and makes it the previous result `_`, if it is
      * valid and not recorded yet. Called on explicit steps only, never while typing: returning
-     * to the main screen from a field's page, and using or replacing the query shown there.
+     * to the main screen from a field's page, clearing "You want" there, and using or replacing the query shown there.
      */
     fun freeze() {
         val u = units ?: return // still loading: the query stays unrecorded until the next time
