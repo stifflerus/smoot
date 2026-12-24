@@ -389,7 +389,40 @@ class UnitsScreenTest {
         rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
     }
 
-    /** One side of the search sheet's "You have / You want" switch. */
+    /** The page fills the screen from the start, and typing on neither moves it nor empties the list. */
+    @Test
+    fun searchStaysSteadyWhileTyping() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        rule.onNode(hasContentDescription("Search units")).performClick()
+        val field = rule.onNode(hasText("Unit name contains"))
+        val before = field.fetchSemanticsNode().boundsInRoot
+        rule.onRoot().captureRoboImage("screenshots/22_search_empty.png")
+        field.performTextInput("gall")
+        rule.waitUntilAtLeastOneExists(hasText(" matches", substring = true), 10_000)
+        assertEquals(before, field.fetchSemanticsNode().boundsInRoot)
+
+        // Right after a keystroke, before the new search has run, the old results are still there.
+        val old = vm().searchResults
+        rule.runOnUiThread {
+            vm().onSearchQueryChange("gallo")
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+        rule.waitUntil(10_000) {
+            val now = vm().searchResults
+            assertTrue("results vanished while typing", now != null && now.entries.isNotEmpty())
+            now != old
+        }
+        assertEquals("gallo", vm().searchResults!!.query)
+        assertEquals(before, field.fetchSemanticsNode().boundsInRoot)
+
+        // Back leaves both fields as they were.
+        rule.activity.onBackPressedDispatcher.onBackPressed()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("3 ft"), 10_000)
+        rule.onNode(hasText("Unit name contains")).assertDoesNotExist()
+    }
+
+    /** One side of the search page's "You have / You want" switch. */
     private fun target(label: String) = hasText(label) and isSelectable()
 
     private fun suggestion(name: String, definition: String) = hasText(name) and hasText(definition) and hasClickAction()

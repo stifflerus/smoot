@@ -1,14 +1,17 @@
 package us.stiffler.smoot.ui
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,9 +22,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
@@ -61,6 +66,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -110,11 +116,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import us.stiffler.smoot.R
 import us.stiffler.smoot.ResultView
+import us.stiffler.smoot.SearchResults
 import us.stiffler.smoot.UnitSystem
 import us.stiffler.smoot.UnitsViewModel
 import us.stiffler.smoot.core.Answer
 import us.stiffler.smoot.core.Compatible
 import us.stiffler.smoot.core.Completer
+import us.stiffler.smoot.core.SearchEntry
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -135,7 +143,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     var confirmClearHistory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showVariables by remember { mutableStateOf(false) }
-    var showCompatible by remember { mutableStateOf(false) }
+    var showCompatible by rememberSaveable { mutableStateOf(false) }
     var confirmClearVariables by remember { mutableStateOf(false) }
 
     // Moving on from a query records it in the history (#20): leaving the app...
@@ -143,8 +151,13 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     // ...or hiding the keyboard.
     val imeVisible = WindowInsets.isImeVisible
     var imeWasVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(imeVisible) {
-        if (imeWasVisible && !imeVisible) vm.freeze()
+    // The keyboard of a unit list page also hides, but that says nothing about the query.
+    val pageOpen = vm.searchTarget != null || showCompatible
+    var imeOfPage by remember { mutableStateOf(false) }
+    if (pageOpen) imeOfPage = true
+    LaunchedEffect(imeVisible, pageOpen) {
+        if (imeWasVisible && !imeVisible && !imeOfPage) vm.freeze()
+        if (!imeVisible && !pageOpen) imeOfPage = false
         imeWasVisible = imeVisible
     }
     val openSettings = { vm.freeze(); onOpenSettings() }
@@ -155,6 +168,28 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             snackbar.showSnackbar(copiedText)
         }
         Unit
+    }
+
+    vm.searchTarget?.let { target ->
+        SearchPage(
+            target = target,
+            query = vm.searchQuery,
+            results = vm.searchResults,
+            onTargetChange = vm::retargetSearch,
+            onQueryChange = vm::onSearchQueryChange,
+            onPick = vm::pickSearchResult,
+            onBack = vm::dismissSearch,
+        )
+        return
+    }
+    if (showCompatible) {
+        CompatiblePage(
+            have = vm.have.trim(),
+            entries = vm.compatible?.entries.orEmpty(),
+            onPick = { name -> vm.onWantChange(name); showCompatible = false },
+            onBack = { showCompatible = false },
+        )
+        return
     }
 
     Scaffold(
@@ -187,7 +222,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
                     vm,
                     insertion = insertion,
                     onInserted = { insertion = null },
-                    onFocused = { lastFocused = it },
+                    onFocused = { lastFocused = it; imeOfPage = false },
                     onOpenHistory = { focusManager.clearFocus(); showHistory = true },
                     onOpenVariables = { focusManager.clearFocus(); showVariables = true },
                     onShowCompatible = { focusManager.clearFocus(); showCompatible = true },
@@ -255,27 +290,6 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     }
     if (confirmClearVariables) {
         ConfirmDialog(R.string.clear_variables_confirm, onConfirm = { vm.clearVariables(); confirmClearVariables = false }, onDismiss = { confirmClearVariables = false })
-    }
-
-    if (showCompatible) {
-        CompatibleSheet(
-            have = vm.have.trim(),
-            entries = vm.compatible?.entries.orEmpty(),
-            onPick = { name -> vm.onWantChange(name); showCompatible = false },
-            onDismiss = { showCompatible = false },
-        )
-    }
-
-    vm.searchTarget?.let { target ->
-        SearchSheet(
-            target = target,
-            query = vm.searchQuery,
-            results = vm.searchResults,
-            onTargetChange = vm::retargetSearch,
-            onQueryChange = vm::onSearchQueryChange,
-            onPick = vm::pickSearchResult,
-            onDismiss = vm::dismissSearch,
-        )
     }
 }
 
@@ -536,7 +550,7 @@ private fun errorMessage(r: ResultView): String = when (r.kind) {
     }
 }
 
-/** Over the compatible units in the "You want" menu; "See all" opens [CompatibleSheet]. */
+/** Over the compatible units in the "You want" menu; "See all" opens [CompatiblePage]. */
 @Composable
 private fun CompatibleHeader(have: String, count: Int, onSeeAll: () -> Unit) {
     val description = pluralStringResource(R.plurals.see_all_description, count, count)
@@ -925,112 +939,134 @@ internal fun insertName(text: String, selection: TextRange, name: String): Pair<
     return before + lead + name + trail + after to before.length + lead.length + name.length
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Every unit compatible with "You have", with a filter. */
 @Composable
-private fun CompatibleSheet(
+private fun CompatiblePage(
     have: String,
-    entries: List<us.stiffler.smoot.core.SearchEntry>,
+    entries: List<SearchEntry>,
     onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var filter by rememberSaveable { mutableStateOf("") }
     val shown = remember(entries, filter) {
         if (filter.isBlank()) entries else entries.filter { it.name.contains(filter, ignoreCase = true) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.conformable_title, have), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = filter,
-                onValueChange = { filter = it },
-                label = { Text(stringResource(R.string.search_units)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (shown.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.conformable_none))
-            }
-        }
-        LazyColumn {
-            items(shown, key = { it.name }) { e ->
-                ListItem(
-                    headlineContent = { Text(e.name, fontFamily = FontFamily.Monospace) },
-                    supportingContent = { Text(e.definition, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.clickable { onPick(e.name) },
-                )
-            }
-        }
+    UnitListPage(stringResource(R.string.conformable_title, have), shown, listFor = filter, onPick, onBack) {
+        FilterField(filter, { filter = it }, R.string.search_units)
+        ListSummary(
+            if (shown.isEmpty()) stringResource(R.string.conformable_none)
+            else pluralStringResource(R.plurals.search_count, shown.size, shown.size),
+        )
     }
 }
 
 /** GNU units' `search` command: units whose names contain the text, with their definitions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchSheet(
+private fun SearchPage(
     target: Answer.Field,
     query: String,
-    results: List<us.stiffler.smoot.core.SearchEntry>?,
+    results: SearchResults?,
     onTargetChange: (Answer.Field) -> Unit,
     onQueryChange: (String) -> Unit,
     onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.search_title), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            // Which field a result goes into.
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val fields = listOf(Answer.Field.HAVE to R.string.you_have, Answer.Field.WANT to R.string.you_want)
-                fields.forEachIndexed { i, (field, label) ->
-                    SegmentedButton(
-                        selected = target == field,
-                        onClick = { onTargetChange(field) },
-                        shape = SegmentedButtonDefaults.itemShape(i, fields.size),
-                    ) { Text(stringResource(label)) }
-                }
+    UnitListPage(stringResource(R.string.search_title), results?.entries.orEmpty(), listFor = results?.query, onPick, onBack) {
+        // Which field a result goes into.
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val fields = listOf(Answer.Field.HAVE to R.string.you_have, Answer.Field.WANT to R.string.you_want)
+            fields.forEachIndexed { i, (field, label) ->
+                SegmentedButton(
+                    selected = target == field,
+                    onClick = { onTargetChange(field) },
+                    shape = SegmentedButtonDefaults.itemShape(i, fields.size),
+                ) { Text(stringResource(label)) }
             }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                label = { Text(stringResource(R.string.search_label)) },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = { ClearButton(query.isNotEmpty()) { onQueryChange("") } },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-            val count = results?.size
-            Text(
-                when {
-                    query.isEmpty() -> stringResource(R.string.search_hint)
-                    count == null -> ""
-                    count == 0 -> stringResource(R.string.search_none, query)
-                    else -> pluralStringResource(R.plurals.search_count, count, count)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
         }
-        LazyColumn(Modifier.imePadding()) {
-            items(results.orEmpty(), key = { it.name }) { e ->
-                ListItem(
-                    headlineContent = { Text(e.name, fontFamily = FontFamily.Monospace) },
-                    supportingContent = { Text(e.definition, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.clickable { onPick(e.name) },
-                )
+        Spacer(Modifier.height(8.dp))
+        FilterField(query, onQueryChange, R.string.search_label, Modifier.focusRequester(focus))
+        ListSummary(
+            when {
+                query.isEmpty() -> stringResource(R.string.search_hint)
+                results == null -> ""
+                results.entries.isEmpty() -> stringResource(R.string.search_none, results.query)
+                else -> pluralStringResource(R.plurals.search_count, results.entries.size, results.entries.size)
+            },
+        )
+    }
+}
+
+/**
+ * A full-screen list of units to pick from, under its [controls]. It is a page rather than a
+ * bottom sheet because a sheet's height follows its content, so it would jump while typing.
+ *
+ * @param listFor what the list was made for; when it changes the list goes back to the top.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnitListPage(
+    title: String,
+    entries: List<SearchEntry>,
+    listFor: String?,
+    onPick: (String) -> Unit,
+    onBack: () -> Unit,
+    controls: @Composable ColumnScope.() -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    val listState = rememberLazyListState()
+    LaunchedEffect(listFor) { listState.scrollToItem(0) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            Column(Modifier.padding(horizontal = 16.dp), content = controls)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
+                items(entries, key = { it.name }) { e ->
+                    ListItem(
+                        headlineContent = { Text(e.name, fontFamily = FontFamily.Monospace) },
+                        supportingContent = { Text(e.definition, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.clickable { onPick(e.name) },
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun FilterField(text: String, onTextChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = text,
+        onValueChange = onTextChange,
+        label = { Text(stringResource(label)) },
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = { ClearButton(text.isNotEmpty()) { onTextChange("") } },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** The line between the text field and the list. */
+@Composable
+private fun ListSummary(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(vertical = 8.dp),
+    )
 }

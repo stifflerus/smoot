@@ -125,8 +125,11 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     var searchQuery by mutableStateOf("")
         private set
 
-    /** Units whose names contain [searchQuery] (GNU units' `search`), or null while searching. */
-    var searchResults by mutableStateOf<List<SearchEntry>?>(emptyList())
+    /**
+     * The latest finished search (GNU units' `search`), or null before the first one. While a
+     * new one runs the previous results stay, so the list doesn't blink with every keystroke.
+     */
+    var searchResults by mutableStateOf<SearchResults?>(null)
         private set
 
     init {
@@ -140,13 +143,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             snapshotFlow { searchQuery }
                 .collectLatest { q ->
                     if (q.isEmpty()) {
-                        searchResults = emptyList()
+                        searchResults = null
                         return@collectLatest
                     }
-                    searchResults = null
                     delay(SEARCH_DELAY_MS)
                     val u = units ?: return@collectLatest
-                    searchResults = withContext(engineDispatcher) { u.search(q) }
+                    searchResults = SearchResults(q, withContext(engineDispatcher) { u.search(q) })
                 }
         }
         viewModelScope.launch {
@@ -487,6 +489,9 @@ private data class EngineOptions(val digits: Int, val style: ResultStyle, val sh
         fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showReciprocal)
     }
 }
+
+/** Units whose names contain [query]. */
+data class SearchResults(val query: String, val entries: List<SearchEntry>)
 
 sealed interface CurrencyRefresh {
     data object Idle : CurrencyRefresh
