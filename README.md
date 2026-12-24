@@ -3,18 +3,18 @@
 A unit converter for Android that replicates [GNU units](https://www.gnu.org/software/units/):
 the same unit database, expression syntax and results, behind a Material 3 "You have / You want"
 screen. Named for the smoot (5 ft 7 in), the unit of length created in a 1958 MIT fraternity
-prank, which GNU units includes too.
+prank, which is in the database too.
 
 App ID: `us.stiffler.smoot`.
 
 ## How it is built
 
-**units-core** is a pure Kotlin library (no Android dependency), a port of the GNU units 2.23
-engine instead of an FFI/NDK wrapper around the C code:
+**units-core** is a pure Kotlin library (no Android dependency), a port of the original engine
+(version 2.23) instead of an FFI/NDK wrapper around the C code:
 
-- **The database is GNU's own.** `definitions.units`, `elements.units`, `currency.units` and
+- **The database is the original one.** `definitions.units`, `elements.units`, `currency.units` and
   `cpi.units` ship unmodified in `units-core/src/main/resources/us/stiffler/smoot/data/`. Updating to a
-  newer GNU units release means dropping in new files.
+  newer release means dropping in new files.
 - **Parser:** `Evaluator.kt` is a recursive-descent port of `parse.y` (lexer rules, precedence
   of space/`*`/`/`/`|`/`^`, `per`, unit exponents like `cm3`, `_`, built-in functions).
 - **Semantics:** `Quantity.kt` and `Database.kt` port `struct unittype`, lookup with plurals
@@ -22,8 +22,8 @@ engine instead of an FFI/NDK wrapper around the C code:
   (nonlinear units, domains and ranges, piecewise linear tables). The data structures and
   operation order match the C code, so factors round identically.
 - **Output:** `Units.kt` ports `showanswer`, `showdefinition`, `showfunc`, `showunitlist`,
-  conformability errors and `%.8g` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
-  `-1` (one line), `-s` (strict) and `-d` (digits).
+  conformability errors and `%.8g` formatting at verbosity 0, 1 and 2, plus
+  one-line, strict and significant digits options.
 - **Data file directives:** `!locale`, `!var`/`!varnot`, `!set`, `!include`, `!utf8`,
   `!unitlist`, `!message`, `!prompt`. The device locale picks US or British definitions
   (`en_GB` gives the imperial gallon).
@@ -34,7 +34,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 
 ## Fidelity testing
 
-`units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.23 binary for
+`units-core/src/test/resources/golden.txt` holds the output of the original 2.23 binary for
 11,836 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
@@ -52,7 +52,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 To regenerate the data after changing the corpus or data files:
 
 ```bash
-python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us/stiffler/smoot/data units-core/src/test/resources/golden.txt
+python3 tools/make_golden.py /path/to/units units-core/src/main/resources/us/stiffler/smoot/data units-core/src/test/resources/golden.txt
 ```
 
 ## The app
@@ -62,35 +62,33 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - "You have" and "You want" fields. Tapping one opens it as a full page, so the list of units has all
   the space above the keyboard. The result updates as you type; there is no Enter step.
 - Blank "You want" shows the definition. Function names (`tempC`) and unit lists (`ft;in`) work
-  as in GNU units.
+  too.
 - **History** records queries by itself, with no Enter: a query is recorded when you move on
   from it (a field emptied or replaced, swap, "You want" filled in, Done, the app left, the result
   copied or saved, a query restored). Edits within a query don't create entries. The newest
-  recorded query is `_`, GNU units' previous result. The History button (between the fields)
+  recorded query's result is `_`. The History button (between the fields)
   opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
   restarts (up to 1000 queries) and when the unit system changes.
 - **Variables**: the bookmark button on the result saves "You have" as a run-time variable
-  (`_name`), replacing GNU units' typed `_name = expr`. As in GNU units, a variable is kept as
+  (`_name`). A variable is kept as
   text and evaluated again on each use, so variables that refer to others follow them. The
   Variables button opens the full list. Kept across restarts; cleared when the unit system
   changes.
-- **Chips** under the result: `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or `23.888889` after `tempF(75)` → `tempC`, as GNU units has it) and then the variables, most recently used
+- **Chips** under the result: `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or `23.888889` after `tempF(75)` → `tempC`) and then the variables, most recently used
   first, in one scrolling line. Tap a chip to insert its name at the cursor; hold it to see its
   value, copy or delete it.
 - **Swap** is the large button between the fields. **Clear both fields**, at the end of the same
   row, appears when both have text.
-- **Finding units** while typing: the list holds the names starting with the word at the cursor (GNU
-  units completes names with Tab), commoner units first, then those containing it (GNU units'
-  `search`), then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word and
+- **Finding units** while typing: the list holds the names starting with the word at the cursor,
+  commoner units first, then those containing it, then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word and
   adds a space (not after a prefix), ready for the next name. The page stays open until Enter or Back.
-- **Compatible units** (GNU units' `?`): an empty "You want" lists every unit conformable with "You
+- **Compatible units**: an empty "You want" lists every unit conformable with "You
   have", everyday ones first, and while typing those come before the others (except inside an
   expression such as `m/s`, whose parts need not fit).
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
-  Planck, Hartree: GNU units' `-u`; a banner above the fields names a non-SI system), result style (Full, i.e. `-v`, optionally without the reciprocal
-  line as with `-1`; or Number only, i.e. `-t`, where copy gives just the number) and
-  significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`), and **online data**, three items updated together by "Update all", as GNU units'
-  `units_cur` does: **currency exchange rates** from exchangerate-api.com's open endpoint and
+  Planck, Hartree; a banner above the fields names a non-SI system), result style (Full, optionally
+  without the reciprocal line; or Number only, where copy gives just the number), significant
+  digits (1 to 15), and **online data**, three items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint and
   **commodity prices** (bitcoin, gold, silver, platinum) from Packetizer, written to
   `currency.units`, and **inflation**, the US consumer price index behind `USdollars_in` and
   `USinflation_since`, from the BLS public API, written to `cpi.units`. Each item shows the date
