@@ -149,7 +149,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
     // Returning from a field's page to the main screen, with Enter or Back, records the query it
     // shows: a conversion, or a definition while "You want" is empty.
     val closeEditor = { vm.freeze(); editing = null }
-    // Leaving the app records what the main screen shows, such as a swapped query, but not a
+    // Leaving the app records what the main screen shows, if it isn't recorded yet, but not a
     // query that is still being typed.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (editing == null) vm.freeze() }
     val insertVariable = { name: String ->
@@ -159,6 +159,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
         if (lastEdited == Answer.Field.HAVE) vm.onHaveChange(newText) else vm.onWantChange(newText)
         lastCursor = TextFieldValue(newText, TextRange(cursor))
         if (name != "_") vm.useVariable(name)
+        vm.freeze()
     }
     val openSettings = { vm.freeze(); onOpenSettings() }
     val copy = { text: String ->

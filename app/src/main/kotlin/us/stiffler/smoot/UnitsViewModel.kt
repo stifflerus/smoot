@@ -150,6 +150,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     // In this one the fields are a new query, with its own result.
                     frozenFor = null
                     pinned = null
+                    freezeWhenLoaded = null
                     records = recordsOf(system)
                 }
                 val r = records
@@ -183,6 +184,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
                 r.previousValue = withContext(engineDispatcher) { describePrevious(loaded) }
                 units = loaded
+                if (freezeWhenLoaded == have.trim() to want.trim()) freeze()
+                freezeWhenLoaded = null
                 completer = names
                 status = DatabaseStatus.Ready(
                     loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount, system,
@@ -233,11 +236,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (pinned != null && have.trim() != pinned?.have) pinned = null
     }
 
+    /** Exchanges the fields, and records the query that makes. */
     fun swap() {
         freeze()
         val h = have
         onHaveChange(want)
         onWantChange(h)
+        freeze()
     }
 
     /** Empties "You want" on the main screen, which shows and records the definition of "You have". */
@@ -253,16 +258,24 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         onWantChange("")
     }
 
+    /** The query [freeze] was called for while the database was loading; recorded once it is ready. */
+    private var freezeWhenLoaded: Pair<String, String>? = null
+
     /**
      * Records the current query in the history and makes it the previous result `_`, if it is
      * valid and not recorded yet. Called on explicit steps only, never while typing: returning
-     * to the main screen from a field's page, clearing "You want" there, trying a help example, and using or replacing the query shown there.
+     * to the main screen from a field's page, changing the query there (Swap, a tapped variable,
+     * "You want" cleared), trying a help example, and using or replacing the query shown there.
      */
     fun freeze() {
-        val u = units ?: return // still loading: the query stays unrecorded until the next time
         val h = have
         val w = want
         val key = h.trim() to w.trim()
+        val u = units
+        if (u == null) {
+            freezeWhenLoaded = key
+            return
+        }
         if (h.isBlank() || key == frozenFor) return
         frozenFor = key
         val preview = previewKey(h, w)

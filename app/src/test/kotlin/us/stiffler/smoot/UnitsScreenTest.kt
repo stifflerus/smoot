@@ -338,6 +338,38 @@ class UnitsScreenTest {
         rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "", "1.8288 m") }
     }
 
+    @Test
+    fun swappingAndTappingAVariableOnTheMainScreenRecordTheNewQuery() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        val conversion = HistoryEntry("3 ft", "cm", "91.44 cm")
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntil(10_000) { history() == listOf(conversion) }
+        rule.onNode(hasContentDescription("Swap")).performClick()
+        rule.waitUntil(10_000) { history().size == 2 }
+        val swapped = HistoryEntry("cm", "3 ft", "0.010936133 * 3 ft")
+        assertEquals(listOf(swapped, conversion), history())
+
+        // `_` is now 0.01 m. Tapped into "You have", it makes a new query.
+        rule.waitUntilAtLeastOneExists(previousChip("0.01 m"), 10_000)
+        wantField().performTextReplacement("")
+        haveField().performTextReplacement("2")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2", "", "2") }
+        rule.onNode(chip("_")).performClick()
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "", "4") }
+    }
+
+    /** The units take a moment to load, and a query can be finished before that. */
+    @Test
+    fun aQueryFinishedWhileLoadingIsRecordedOnceLoaded() {
+        rule.runOnUiThread {
+            vm().onHaveChange("3 ft")
+            vm().onWantChange("cm")
+            vm().freeze()
+        }
+        rule.waitUntil(10_000) { history() == listOf(HistoryEntry("3 ft", "cm", "91.44 cm")) }
+    }
+
     /** Recording changes `_`, but not for the "You have" that was recorded with it. */
     @Test
     fun thePreviousResultStaysTheSameWhileYouWantIsFilledIn() {
