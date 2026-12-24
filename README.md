@@ -44,8 +44,8 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
 - the definition of every unit, prefix and function name in the data files
 
-`CurrencyUpdaterTest` checks that the generated `currency.units` is byte-identical to what
-`units_cur` writes for the same server reply.
+`CurrencyUpdaterTest` and `CpiUpdaterTest` check that the generated `currency.units` and
+`cpi.units` are byte-identical to what `units_cur` writes for the same server replies.
 
 `GoldenTest` requires this port to print identical text for every case, and it currently does.
 To regenerate the data after changing the corpus or data files:
@@ -77,8 +77,10 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`), and **currency rates**:
   "Update rates" downloads current exchange rates from exchangerate-api.com's open endpoint and
   rewrites `currency.units` in app storage as GNU units' `units_cur` does (the bundled file
-  stays as the fallback). Bitcoin and metal prices and `cpi.units` stay as bundled. Settings
-  are saved.
+  stays as the fallback). The same button updates `cpi.units`, the US consumer price index
+  behind `USdollars_in` and `USinflation_since`, from the BLS public API, once a month after
+  BLS publishes, as `units_cur` does. Bitcoin and metal prices stay as bundled. Settings are
+  saved.
 - Errors point at the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi
