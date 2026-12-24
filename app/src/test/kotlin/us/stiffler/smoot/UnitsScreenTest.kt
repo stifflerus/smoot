@@ -190,6 +190,11 @@ class UnitsScreenTest {
         rule.onNode(hasContentDescription("History")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("1 mile → ft;in"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/18_history_sheet.png")
+        // The result is below its query, so each has the row's whole width.
+        val query = rule.onNode(hasText("1|2 gallon / 2 in → circlearea"), useUnmergedTree = true).fetchSemanticsNode()
+        val result = rule.onNode(hasText("0.10890173 m", substring = true), useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(result.boundsInRoot.top >= query.boundsInRoot.bottom)
+        assertEquals(query.boundsInRoot.left, result.boundsInRoot.left)
     }
 
     /** The `_` chip under the result, showing the value it stands for. */
@@ -199,8 +204,7 @@ class UnitsScreenTest {
 
     private fun confirmClearAll() {
         rule.waitUntilAtLeastOneExists(hasText("Clear all", substring = true) and hasText("?", substring = true), 10_000)
-        val buttons = rule.onAllNodes(hasText("Clear all") and hasClickAction())
-        buttons[buttons.fetchSemanticsNodes().size - 1].performClick() // the dialog's, over the sheet's
+        rule.onNode(hasText("Clear all") and hasClickAction()).performClick()
     }
 
     @Test
@@ -280,7 +284,7 @@ class UnitsScreenTest {
         rule.onNode(hasContentDescription("History")).performClick()
         rule.onNode(hasText("2 _ → in")).performTouchInput { swipeLeft() }
         waitGone("2 _ → in")
-        rule.onNode(hasText("Clear all")).performClick()
+        rule.onNode(hasContentDescription("Clear all")).performClick()
         confirmClearAll()
         rule.waitUntilAtLeastOneExists(hasText("No history yet", substring = true), 10_000)
         rule.onNode(chip("_")).assertDoesNotExist() // clearing the history clears _ too
@@ -491,7 +495,7 @@ class UnitsScreenTest {
         // Swipe in the sheet deletes too; Clear all empties it after confirming.
         rule.onNode(hasContentDescription("Variables")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("_lambda = 454.6 nm"), 10_000)
-        rule.onNode(hasText("Clear all")).performClick()
+        rule.onNode(hasContentDescription("Clear all")).performClick()
         confirmClearAll()
         rule.waitUntilAtLeastOneExists(hasText("No variables yet", substring = true), 10_000)
     }
