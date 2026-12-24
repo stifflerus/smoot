@@ -375,8 +375,8 @@ private fun FieldButton(label: String, text: String, error: ResultView?, onClick
  *
  * The list holds names starting with or containing the word at the cursor. For "You want" those
  * that fit "You have" come first, and all of them are listed while the field is empty. Picking
- * one replaces only that word and leaves the page open, to go on typing or pick another, until
- * the keyboard's Enter or Back.
+ * one replaces only that word, followed by a space, which ends the word and so clears the list.
+ * The page stays open to go on typing, until the keyboard's Enter or Back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -406,7 +406,13 @@ private fun FieldPage(
     // As the page closes, the text field reports the keyboard's unfinished word once more, which
     // must not change the text any more.
     var closed by remember { mutableStateOf(false) }
-    val close = { done: Boolean -> closed = true; onClose(done) }
+    val leave = {
+        // Without the space after a picked unit, coming back lists units for that word again.
+        val trimmed = value.text.trimEnd()
+        if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
+        closed = true
+    }
+    val close = { done: Boolean -> leave(); onClose(done) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus(); onCursor(value) }
     BackHandler { close(false) }
@@ -456,7 +462,7 @@ private fun FieldPage(
                     autoCorrectEnabled = false,
                     imeAction = if (next) ImeAction.Next else ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onNext = { closed = true; onNext() }, onDone = { close(true) }),
+                keyboardActions = KeyboardActions(onNext = { leave(); onNext() }, onDone = { close(true) }),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
                     .semantics { contentDescription = title },
@@ -501,7 +507,7 @@ private fun FieldPage(
                             ListHeading(stringResource(R.string.other_units))
                         }
                         SuggestionRow(s) {
-                            val (newText, newCursor) = Completer.replaceWord(value.text, cursor, s.name)
+                            val (newText, newCursor) = Completer.insertPicked(value.text, cursor, s)
                             replace(TextFieldValue(newText, TextRange(newCursor)))
                         }
                     }

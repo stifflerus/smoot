@@ -152,4 +152,16 @@ class CompleterTest {
         val perCall = (System.nanoTime() - start) / 2000 / 1000
         assertTrue(perCall < 5_000, "completion took $perCall µs")
     }
+
+    @Test
+    fun aPickedNameIsFollowedByASpace() {
+        fun pick(text: String, cursor: Int, name: String, kind: Completer.Kind = Completer.Kind.UNIT) =
+            Completer.insertPicked(text, cursor, Completer.Suggestion(name, kind, ""))
+        assertEquals("foot " to 5, pick("foo", 3, "foot"))
+        assertEquals("km " to 3, pick("", 0, "km"))
+        assertEquals("joule *s" to 6, pick("jou*s", 3, "joule"))
+        assertEquals("foot lbf" to 5, pick("foo lbf", 3, "foot")) // the space already there
+        assertEquals("tempF " to 6, pick("tempF", 5, "tempF", Completer.Kind.FUNCTION))
+        assertEquals("kilo" to 4, pick("kil", 3, "kilo", Completer.Kind.PREFIX)) // "kilo sec" would be a product
+    }
 }

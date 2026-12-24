@@ -456,20 +456,28 @@ class UnitsScreenTest {
         assertEquals(place, wantField().editor.fetchSemanticsNode().boundsInRoot) // nothing moves
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(suggestion("yard", "3 ft"))
 
-        // Picking a unit puts it in the field, with its result, and the page stays open to pick another.
+        // Picking a unit puts it in the field, with its result, and the page stays open. The space
+        // after it ends the word, so the list clears.
         rule.onNode(suggestion("yard", "3 ft")).performClick()
-        waitForEditor("yard")
+        waitForEditor("yard ")
         rule.waitUntilAtLeastOneExists(hasText("= 1 yard"), 10_000)
+        waitGone("3 irishfeet")
+        rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
+        rule.onRoot().captureRoboImage("screenshots/23_picked.png")
+
+        // Back drops the space, so on returning the list is there to pick another.
+        back()
+        rule.onNode(shows("yard")).assertExists()
+        wantField().open()
         rule.waitUntilAtLeastOneExists(suggestion("irishyard", "3 irishfeet"), 10_000)
         rule.onNode(suggestion("irishyard", "3 irishfeet")).performClick()
-        waitForEditor("irishyard")
+        waitForEditor("irishyard ")
         wantField().editor.assertIsFocused()
-        rule.runOnUiThread { assertTrue(vm().history.isEmpty()) } // still choosing
 
         // Enter closes it.
         wantField().editor.performImeAction()
         rule.waitUntilAtLeastOneExists(shows("irishyard"), 10_000)
-        rule.runOnUiThread { assertEquals(listOf("irishyard"), vm().history.map { it.want }) }
+        rule.runOnUiThread { assertEquals("irishyard", vm().history.first().want) }
 
         // Within an expression a name need not fit "You have" by itself.
         wantField().open()
@@ -477,7 +485,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(suggestion("year", "tropicalyear"), 10_000)
         rule.onNode(hasText("Compatible with 3 ft")).assertDoesNotExist()
         rule.onNode(suggestion("year", "tropicalyear")).performClick()
-        waitForEditor("m/year")
+        waitForEditor("m/year ")
 
         // System Back returns too, keeping the text.
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -746,7 +754,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(suggestion("fortnight", "14 day"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/12_suggestions.png")
         rule.onNode(suggestion("fortnight", "14 day")).performClick()
-        waitForEditor("3 fortnight")
+        waitForEditor("3 fortnight ")
         back()
         rule.onNode(shows("3 fortnight")).assertExists()
 
@@ -759,7 +767,7 @@ class UnitsScreenTest {
         want.performTextInput("sec")
         rule.waitUntilAtLeastOneExists(hasText("kilosecond") and hasClickAction(), 10_000)
         rule.onNode(hasText("kilosecond") and hasClickAction()).performClick()
-        waitForEditor("kilosecond")
+        waitForEditor("kilosecond ")
         back()
         rule.waitUntilAtLeastOneExists(hasText("3628.8 kilosecond"), 10_000)
     }
@@ -772,12 +780,12 @@ class UnitsScreenTest {
         haveField().editor.performTextInput("ft*2lb")
         rule.waitUntilAtLeastOneExists(suggestion("lbf", "lb force"), 10_000)
         rule.onNode(suggestion("lbf", "lb force")).performClick()
-        waitForEditor("ft*2lbf")
+        waitForEditor("ft*2lbf ")
         // Typing goes on right after the name.
         haveField().editor.performTextInput("*f")
         rule.waitUntilAtLeastOneExists(suggestion("ft", "foot"), 10_000)
         rule.onNode(suggestion("ft", "foot")).performClick()
-        waitForEditor("ft*2lbf*ft")
+        waitForEditor("ft*2lbf *ft ")
     }
 
     /**
@@ -795,17 +803,17 @@ class UnitsScreenTest {
             rule.onNode(suggestion("joule", "N m")).performClick()
             rule.runOnUiThread { keyboard.finishComposingText() }
             rule.waitForIdle()
-            waitForEditor("joule")
+            waitForEditor("joule ")
             // Typing on adds to the picked name, and Back keeps it all.
             val restarted = keyboard()
             rule.runOnUiThread { restarted.commitText("*", 1); restarted.setComposingText("se", 1) }
-            waitForEditor("joule*se")
+            waitForEditor("joule *se")
             rule.waitUntilAtLeastOneExists(hasText("sec") and hasClickAction() and !hasSetTextAction(), 10_000)
             rule.onNode(hasText("sec") and hasClickAction() and !hasSetTextAction()).performClick()
             back()
             rule.runOnUiThread { restarted.finishComposingText() }
             rule.waitForIdle()
-            rule.onNode(hasContentDescription("${field.label}: joule*sec")).assertExists()
+            rule.onNode(hasContentDescription("${field.label}: joule *sec")).assertExists()
         }
     }
 
