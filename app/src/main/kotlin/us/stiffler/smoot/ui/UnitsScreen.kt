@@ -214,6 +214,8 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
                 QueryFields(
                     vm,
                     onEdit = { editing = it },
+                    // Opens neither field. A variable tapped next starts the new query in "You have".
+                    onClearBoth = { vm.clearFields(); lastEdited = Answer.Field.HAVE },
                     onOpenHistory = { showHistory = true },
                     onOpenVariables = { showVariables = true },
                 )
@@ -283,6 +285,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
 private fun QueryFields(
     vm: UnitsViewModel,
     onEdit: (Answer.Field) -> Unit,
+    onClearBoth: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
 ) {
@@ -314,7 +317,7 @@ private fun QueryFields(
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 // With one field filled, that field's own button already clears everything.
                 if (vm.have.isNotEmpty() && vm.want.isNotEmpty()) {
-                    ClearBothButton { vm.clearFields(); onEdit(Answer.Field.HAVE) }
+                    ClearBothButton(onClearBoth)
                 }
             }
         }
