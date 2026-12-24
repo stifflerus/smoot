@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -119,12 +118,11 @@ internal val HelpTopics = listOf(
     HelpTopic(
         R.string.help_variables,
         HelpItem.Paragraph(R.string.help_variables_intro),
-        HelpItem.Button(Icons.Outlined.BookmarkAdd, R.string.help_button_save),
         HelpItem.Button(Icons.Outlined.Bookmarks, R.string.help_button_variables),
         HelpItem.Paragraph(R.string.help_variables_use),
         HelpItem.Code("_desk = 4 ft * 30 in"),
         HelpItem.Code("2 _desk → m^2"),
-        HelpItem.Paragraph(R.string.help_variables_chips),
+        HelpItem.Paragraph(R.string.help_variables_insert),
         HelpItem.Paragraph(R.string.help_variables_text),
     ),
     HelpTopic(

@@ -9,7 +9,11 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -87,7 +91,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
         rule.onNode(hasText("(1 / 0.010936133) cm")).assertExists()
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        waitForPrevious("0.9144 m")
         rule.onRoot().captureRoboImage("screenshots/02_conversion.png")
 
         haveField().performTextReplacement("tempF(75)")
@@ -145,7 +149,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasContentDescription("You have", substring = true), 10_000)
     }
 
-    /** Fills in sample history and variables, and captures the chips, a chip's menu and both sheets. */
+    /** Fills in sample history and variables, and captures the main screen, the chips and the history. */
     @Test
     fun historyAndVariablesScreenshots() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
@@ -158,7 +162,7 @@ class UnitsScreenTest {
         }
         fun variable(name: String, expr: String) {
             rule.runOnUiThread { vm().saveVariable(name, expr) }
-            rule.waitUntilAtLeastOneExists(hasText(name), 10_000)
+            rule.waitUntil(10_000) { vm().variables.any { it.name == name } }
         }
         query("1|2 gallon / 2 in", "circlearea", "0.10890173 m")
         query("tempF(75)", "tempC", "23.888889")
@@ -173,26 +177,28 @@ class UnitsScreenTest {
         wantField().performTextReplacement("THz ") // the space keeps the suggestions closed
         rule.waitUntilAtLeastOneExists(hasText("473.75546 THz"), 10_000)
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("screenshots/15_chips.png")
+        rule.onRoot().captureRoboImage("screenshots/15_main_with_variables.png")
 
-        rule.onNode(hasText("_lambda") and hasClickAction()).performTouchInput { longClick() }
+        // The chips are on the fields' pages. Holding one shows its value.
+        haveField().open()
+        haveField().editor.performTextReplacement("")
+        rule.waitUntilAtLeastOneExists(chip("_lambda"), 10_000)
+        rule.onNode(chip("_lambda")).performTouchInput { longClick() }
         rule.waitUntilAtLeastOneExists(hasText("_lambda = 632.8 nm"), 10_000)
-        rule.onRoot().captureRoboImage("screenshots/16_chip_menu.png")
-        rule.onNode(hasText("Copy") and hasClickAction()).performClick()
+        rule.onRoot().captureRoboImage("screenshots/16_chips.png")
+        rule.onNode(chip("_lambda")).performTouchInput { click(androidx.compose.ui.geometry.Offset(5f, 5f)) }
         rule.waitForIdle()
-
-        rule.onNode(hasContentDescription("Variables")).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("_nu = c / _lambda"), 10_000)
-        rule.onRoot().captureRoboImage("screenshots/17_variables_sheet.png")
-        rule.onNode(hasText("_power = 550 uW")).performClick()
-        waitGone("_power = 550 uW")
+        back()
 
         rule.onNode(hasContentDescription("History")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("1 mile → ft;in"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/18_history_sheet.png")
     }
 
-    /** The `_` chip under the result, showing the value it stands for. */
+    /** Waits until `_` stands for [value]. The main screen doesn't show it. */
+    private fun waitForPrevious(value: String) = rule.waitUntil(10_000) { vm().previousValue == value }
+
+    /** The `_` chip on a field's page, showing the value it stands for. */
     private fun previousChip(value: String) = hasText("_") and hasText(value) and hasClickAction()
 
     private fun chip(name: String) = hasText(name) and hasClickAction() and !hasSetTextAction()
@@ -232,11 +238,8 @@ class UnitsScreenTest {
 
         // Leaving the page finishes the query: it is recorded and becomes _.
         back()
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
-        // The chip row has a heading; the History and Variables buttons are icons, so it is the only text.
-        val heading = rule.onNode(hasText("Variables")).fetchSemanticsNode().boundsInRoot
-        assertTrue(heading.bottom <= rule.onNode(chip("_")).fetchSemanticsNode().boundsInRoot.top)
-
+        waitForPrevious("0.9144 m")
+        rule.onNode(hasText("Variables")).assertDoesNotExist() // the main screen has only their button
         // _ is that query's "You have" value, as in GNU units.
         rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
         haveField().performTextReplacement("2 _")
@@ -244,7 +247,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("72 in"), 10_000)
         // Leaving the page recorded the query; Done on it unchanged records nothing more.
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("1.8288 m"), 10_000)
+        waitForPrevious("1.8288 m")
         wantField().performImeAction()
         rule.waitForIdle()
 
@@ -253,16 +256,20 @@ class UnitsScreenTest {
         wantField().performTextReplacement("tempC")
         rule.waitUntilAtLeastOneExists(hasText("tempC(23.888889)"), 10_000)
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("23.888889"), 10_000)
-        rule.onNode(chip("_")).performTouchInput { longClick() }
+        waitForPrevious("23.888889")
+        // Holding its chip on a field's page shows the query it came from.
+        haveField().open()
+        haveField().editor.performTextReplacement("")
+        rule.onNode(previousChip("23.888889")).performTouchInput { longClick() }
         rule.waitUntilAtLeastOneExists(hasText("_ = 23.888889"), 10_000)
         rule.onNode(hasText("tempF(75) → tempC")).assertExists()
-        rule.onNode(hasText("Copy") and hasClickAction()).performClick()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntilAtLeastOneExists(hasContentDescription("Swap"), 10_000)
         haveField().performTextReplacement("2 in")
         wantField().performTextReplacement("cm")
         rule.waitUntilAtLeastOneExists(hasText("5.08 cm"), 10_000)
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("0.0508 m"), 10_000)
+        waitForPrevious("0.0508 m")
 
         rule.onNode(hasContentDescription("History")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("2 _ → in"), 10_000)
@@ -283,7 +290,7 @@ class UnitsScreenTest {
         rule.onNode(hasText("Clear all")).performClick()
         confirmClearAll()
         rule.waitUntilAtLeastOneExists(hasText("No history yet", substring = true), 10_000)
-        rule.onNode(chip("_")).assertDoesNotExist() // clearing the history clears _ too
+        assertEquals(null, vm().previousValue) // clearing the history clears _ too
     }
 
     /** Waits for the result while a field's page is open, where it isn't shown. */
@@ -338,24 +345,48 @@ class UnitsScreenTest {
         rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "", "1.8288 m") }
     }
 
+    @Test
+    fun swappingRecordsTheNewQuery() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        val conversion = HistoryEntry("3 ft", "cm", "91.44 cm")
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntil(10_000) { history() == listOf(conversion) }
+        rule.onNode(hasContentDescription("Swap")).performClick()
+        rule.waitUntil(10_000) { history().size == 2 }
+        val swapped = HistoryEntry("cm", "3 ft", "0.010936133 * 3 ft")
+        assertEquals(listOf(swapped, conversion), history())
+    }
+
+    /** The units take a moment to load, and a query can be finished before that. */
+    @Test
+    fun aQueryFinishedWhileLoadingIsRecordedOnceLoaded() {
+        rule.runOnUiThread {
+            vm().onHaveChange("3 ft")
+            vm().onWantChange("cm")
+            vm().freeze()
+        }
+        rule.waitUntil(10_000) { history() == listOf(HistoryEntry("3 ft", "cm", "91.44 cm")) }
+    }
+
     /** Recording changes `_`, but not for the "You have" that was recorded with it. */
     @Test
     fun thePreviousResultStaysTheSameWhileYouWantIsFilledIn() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("3 ft")
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        waitForPrevious("0.9144 m")
         haveField().performTextReplacement("2 _")
-        rule.waitUntilAtLeastOneExists(previousChip("1.8288 m"), 10_000)
+        waitForPrevious("1.8288 m")
         wantField().performTextInput("in")
         rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "in", "72 in") }
         wantField().performTextReplacement("ft")
         rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _", "ft", "6 ft") }
         assertEquals(listOf("ft", "in", ""), history().map { it.want })
-        rule.waitUntilAtLeastOneExists(previousChip("1.8288 m"), 10_000)
+        waitForPrevious("1.8288 m")
         // Typed anew, it starts from the latest result.
         haveField().performTextReplacement("")
         haveField().performTextReplacement("2 _")
-        rule.waitUntilAtLeastOneExists(previousChip("3.6576 m"), 10_000)
+        waitForPrevious("3.6576 m")
     }
 
     @Test
@@ -386,7 +417,7 @@ class UnitsScreenTest {
         assertEquals("3 ft", vm().have)
 
         clearBoth.performClick()
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        waitForPrevious("0.9144 m")
         assertEquals("", vm().have)
         assertEquals("", vm().want)
         // Stays on the main screen, with neither field open for typing.
@@ -396,12 +427,6 @@ class UnitsScreenTest {
         clearBoth.assertDoesNotExist()
         waitGone("91.44 cm")
         assertEquals(listOf("3 ft" to "cm"), vm().history.map { it.have to it.want })
-
-        // "You want" was edited last, but a new query starts in "You have".
-        rule.onNode(previousChip("0.9144 m")).performClick()
-        rule.waitForIdle()
-        assertEquals("_", vm().have)
-        assertEquals("", vm().want)
     }
 
     @Test
@@ -411,87 +436,126 @@ class UnitsScreenTest {
         wantField().performTextInput("cm")
         rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        waitForPrevious("0.9144 m")
 
         restart()
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        waitForPrevious("0.9144 m")
         haveField().performTextReplacement("_")
         wantField().performTextReplacement("in")
         rule.waitUntilAtLeastOneExists(hasText("36 in"), 10_000)
     }
 
+    private fun openVariables() {
+        rule.onNode(hasContentDescription("Variables")).performClick()
+        rule.waitUntilAtLeastOneExists(hasContentDescription("New variable"), 10_000)
+    }
+
+    private val nameField get() = rule.onNode(hasSetTextAction() and hasText("Name"))
+    private val valueField get() = rule.onNode(hasSetTextAction() and hasText("Value"))
+    private fun button(text: String) = rule.onNode(hasText(text) and hasClickAction())
+    private fun variable(name: String, value: String) = hasText(name) and hasText(value) and hasClickAction()
+
+    /** Saving waits until both fields have been checked. */
+    private fun save(button: String = "Save") {
+        rule.waitUntilAtLeastOneExists(hasText(button) and hasClickAction() and isEnabled(), 10_000)
+        button(button).performClick()
+        rule.waitUntilAtLeastOneExists(hasContentDescription("New variable"), 10_000)
+    }
+
     @Test
-    fun variablesAreSavedFromTheResultAndInsertedByTapping() {
+    fun variablesAreAddedEditedAndDeletedOnTheirOwnScreen() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        // Typing GNU units' assignment explains the save button instead.
+        // Typing GNU units' assignment explains where to go instead.
         haveField().performTextInput("_x = 3 ft")
         rule.waitUntilAtLeastOneExists(hasText("To define a variable", substring = true), 10_000)
+        haveField().performTextReplacement("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntil(10_000) { history().firstOrNull()?.want == "cm" }
+        val before = history()
 
-        haveField().performTextReplacement("632.8 nm")
-        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
-        rule.onNode(hasContentDescription("Save as variable")).performClick()
-        rule.onNode(hasText("Name")).performTextInput("lam2")
+        openVariables()
+        rule.waitUntilAtLeastOneExists(hasText("No variables yet", substring = true), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/17a_no_variables.png")
+        rule.onNode(hasContentDescription("New variable")).performClick()
+        nameField.assertIsFocused()
+        nameField.performTextInput("lam2")
         rule.waitUntilAtLeastOneExists(hasText("Invalid variable name: _lam2"), 10_000)
-        rule.onNode(hasText("Save") and hasClickAction()).assertIsNotEnabled()
-        rule.onNode(hasSetTextAction() and hasText("lam2")).performTextReplacement("lambda")
-        rule.waitUntilAtLeastOneExists(hasText("_lambda = 632.8 nm"), 10_000)
-        rule.onRoot().captureRoboImage("screenshots/19_save_variable.png")
-        rule.onNode(hasText("Save") and hasClickAction()).assertIsEnabled().performClick()
-        rule.waitUntilAtLeastOneExists(chip("_lambda"), 10_000)
+        nameField.performTextReplacement("lambda")
+        nameField.performImeAction()
+        valueField.assertIsFocused()
+        button("Save").assertIsNotEnabled()
+        valueField.performTextInput("632.8 nn")
+        rule.waitUntilAtLeastOneExists(hasText("Unknown unit", substring = true), 10_000)
+        button("Save").assertIsNotEnabled()
+        // Units are listed as on the entry pages.
+        valueField.performTextReplacement("632.8 nanom")
+        rule.waitUntilAtLeastOneExists(hasText("nanometer") and hasClickAction(), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/19_new_variable.png")
+        rule.onNode(hasText("nanometer") and hasClickAction() and !hasSetTextAction()).performClick()
+        waitForEditor("632.8 nanometer ")
+        save()
+        rule.onNode(variable("_lambda", "632.8 nanometer")).assertExists()
 
-        // Tapping a chip inserts the name at the cursor of the field being typed in.
-        haveField().performTextReplacement("c /")
-        rule.onNode(chip("_lambda")).performClick()
-        rule.waitUntilAtLeastOneExists(shows("c / _lambda"), 10_000)
-        wantField().performTextReplacement("THz")
-        rule.waitUntilAtLeastOneExists(hasText("473.75546 THz"), 10_000)
+        // A value can use other variables, and Enter saves it.
+        rule.onNode(hasContentDescription("New variable")).performClick()
+        nameField.performTextInput("nu")
+        nameField.performImeAction()
+        valueField.performTextInput("c / lam")
+        rule.waitUntilAtLeastOneExists(variable("_lambda", "632.8 nanometer"), 10_000)
+        rule.onNode(variable("_lambda", "632.8 nanometer")).performClick()
+        waitForEditor("c / _lambda ")
+        rule.waitUntilAtLeastOneExists(hasText("Save") and isEnabled(), 10_000)
+        valueField.performImeAction()
+        rule.waitUntilAtLeastOneExists(variable("_nu", "c / _lambda"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/17_variables.png")
 
-        // A conversion saves "You have", ignoring "You want": _nu is c / _lambda, kept as text.
-        rule.onNode(hasContentDescription("Save as variable")).performClick()
-        rule.onNode(hasText("Name")).performTextInput("nu")
-        rule.onNode(hasText("Save") and hasClickAction()).performClick()
-        rule.waitUntilAtLeastOneExists(chip("_nu"), 10_000)
+        // Tapping one edits its value, and the variables that use it follow.
+        rule.onNode(variable("_lambda", "632.8 nanometer")).performClick()
+        valueField.assertIsFocused()
+        nameField.assertDoesNotExist() // shown, but it can't be typed in
+        rule.onNode(chip("_lambda")).assertDoesNotExist() // it can't use itself
+        valueField.performTextReplacement("454.6 nm")
+        rule.onRoot().captureRoboImage("screenshots/18a_edit_variable.png")
+        save()
+        rule.onNode(variable("_lambda", "454.6 nm")).assertExists()
 
-        // Redefining _lambda asks to replace it, and _nu follows.
-        haveField().performTextReplacement("454.6 nm")
-        wantField().performTextReplacement("")
-        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
-        rule.onNode(hasContentDescription("Save as variable")).performClick()
-        rule.onNode(hasText("Name")).performTextInput("lambda")
-        rule.waitUntilAtLeastOneExists(hasText("Replaces _lambda = 632.8 nm"), 10_000)
-        rule.onNode(hasText("Replace") and hasClickAction()).performClick()
+        // Adding one with a name already in use says so.
+        rule.onNode(hasContentDescription("New variable")).performClick()
+        nameField.performTextInput("nu")
+        rule.waitUntilAtLeastOneExists(hasText("Replaces _nu = c / _lambda"), 10_000)
+        button("Replace").assertIsNotEnabled()
+        // Closing changes nothing.
+        rule.onNode(hasContentDescription("Cancel")).performClick()
+        rule.waitUntilAtLeastOneExists(variable("_nu", "c / _lambda"), 10_000)
+
+        // None of this touched the query or the history.
+        back()
+        assertEquals(before, history())
+        rule.onNode(shows("3 ft")).assertExists()
+        rule.onNode(shows("cm")).assertExists()
+
         haveField().performTextReplacement("_nu")
         wantField().performTextReplacement("THz")
         rule.waitUntilAtLeastOneExists(hasText("659.46427 THz"), 10_000)
 
-        // The sheet lists every variable, most recent first, and inserts one when tapped.
-        rule.onNode(hasContentDescription("Variables")).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("_lambda = 454.6 nm"), 10_000)
-        val lambda = rule.onNode(hasText("_lambda = 454.6 nm")).fetchSemanticsNode().boundsInRoot
-        val nu = rule.onNode(hasText("_nu = c / _lambda")).fetchSemanticsNode().boundsInRoot
-        assertTrue(lambda.top < nu.top)
-        rule.onNode(hasText("_lambda = 454.6 nm")).performClick()
-        waitGone("_lambda = 454.6 nm")
-        rule.onNode(shows("THz _lambda")).assertExists()
-
-        // Variables are kept across restarts.
+        // Variables are kept across restarts. Deleting one makes it unknown.
         restart()
-        rule.waitUntilAtLeastOneExists(chip("_nu"), 10_000)
-
-        // Holding a chip shows its value, and Delete makes it unknown again.
-        haveField().performTextReplacement("_nu")
-        wantField().performTextReplacement("THz")
         rule.waitUntilAtLeastOneExists(hasText("659.46427 THz"), 10_000)
-        rule.onNode(chip("_nu")).performTouchInput { longClick() }
-        rule.waitUntilAtLeastOneExists(hasText("_nu = c / _lambda"), 10_000)
-        rule.onNode(hasText("Delete") and hasClickAction()).performClick()
+        openVariables()
+        rule.onNode(variable("_nu", "c / _lambda")).performTouchInput { swipeLeft() }
+        rule.waitUntil(10_000) { rule.onAllNodes(variable("_nu", "c / _lambda")).fetchSemanticsNodes().isEmpty() }
+        back()
         rule.waitUntilAtLeastOneExists(hasText("Unknown unit '_nu'", substring = true), 10_000)
-        rule.onNode(chip("_nu")).assertDoesNotExist()
 
-        // Swipe in the sheet deletes too; Clear all empties it after confirming.
-        rule.onNode(hasContentDescription("Variables")).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("_lambda = 454.6 nm"), 10_000)
-        rule.onNode(hasText("Clear all")).performClick()
+        // So does the button in the editor. Clear all empties the list after confirming.
+        rule.runOnUiThread { vm().saveVariable("_a", "1 m"); vm().saveVariable("_b", "2 m") }
+        openVariables()
+        rule.waitUntilAtLeastOneExists(variable("_a", "1 m"), 10_000)
+        rule.onNode(variable("_a", "1 m")).performClick()
+        rule.onNode(hasContentDescription("Delete")).performClick()
+        rule.waitUntilAtLeastOneExists(variable("_b", "2 m"), 10_000)
+        assertEquals(listOf("_b", "_lambda"), vm().variables.map { it.name })
+        rule.onNode(hasContentDescription("Clear all")).performClick()
         confirmClearAll()
         rule.waitUntilAtLeastOneExists(hasText("No variables yet", substring = true), 10_000)
     }
@@ -508,13 +572,13 @@ class UnitsScreenTest {
         }
         fun save(name: String, expression: String) {
             rule.runOnUiThread { vm().saveVariable(name, expression) }
-            rule.waitUntilAtLeastOneExists(chip(name), 10_000)
+            rule.waitUntil(10_000) { vm().variables.firstOrNull() == Variable(name, expression) }
         }
         waitReady(UnitSystem.DEFAULT)
         haveField().performTextInput("3 ft")
         rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
         save("_len", "3 ft")
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000) // saving recorded the query
+        waitForPrevious("0.9144 m")
         val siHistory = listOf(HistoryEntry("3 ft", "", "0.9144 m"))
         val siVariables = listOf(Variable("_len", "3 ft"))
         assertRecords(siHistory, siVariables)
@@ -522,13 +586,13 @@ class UnitsScreenTest {
         // Another system starts empty, and `_len` isn't defined there.
         switchTo(UnitSystem.GAUSSIAN)
         assertRecords(emptyList(), emptyList())
-        rule.onNode(chip("_len")).assertDoesNotExist()
-        rule.onNode(previousChip("0.9144 m")).assertDoesNotExist()
+        assertEquals(null, vm().previousValue)
 
-        // The query still in the fields is recorded here too, with this system's result.
+        // The query still in the fields can be recorded here too, with this system's result.
         rule.waitUntilAtLeastOneExists(hasText("91.44 sqrt_cm^2"), 10_000)
         save("_len", "5 cm")
-        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000)
+        rule.runOnUiThread { vm().freeze() }
+        waitForPrevious("91.44 sqrt_cm^2")
         val gaussHistory = listOf(HistoryEntry("3 ft", "", "91.44 sqrt_cm^2"))
         val gaussVariables = listOf(Variable("_len", "5 cm"))
         assertRecords(gaussHistory, gaussVariables)
@@ -541,7 +605,7 @@ class UnitsScreenTest {
         // Back in SI everything is as it was, and the engine uses SI's `_` and `_len`.
         switchTo(UnitSystem.DEFAULT)
         assertRecords(siHistory, siVariables)
-        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        waitForPrevious("0.9144 m")
         haveField().performTextReplacement("_len + _")
         wantField().performTextReplacement("ft")
         rule.waitUntilAtLeastOneExists(hasText("6 ft"), 10_000)
@@ -555,7 +619,7 @@ class UnitsScreenTest {
         restart()
         waitReady(UnitSystem.GAUSSIAN)
         assertRecords(gaussHistory, gaussVariables)
-        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000)
+        waitForPrevious("91.44 sqrt_cm^2")
         switchTo(UnitSystem.DEFAULT)
         assertRecords(emptyList(), emptyList())
     }
@@ -658,13 +722,37 @@ class UnitsScreenTest {
     fun insertsVariablesWhileTyping() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         rule.runOnUiThread { vm().saveVariable("_lambda", "632.8 nm") }
-        rule.waitUntilAtLeastOneExists(chip("_lambda"), 10_000)
         haveField().open()
         haveField().editor.performTextInput("c / ")
+        rule.waitUntilAtLeastOneExists(chip("_lambda"), 10_000)
         rule.onNode(chip("_lambda")).performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("c / _lambda"), 10_000)
         waitForResult("4.737554")
         rule.onRoot().captureRoboImage("screenshots/22_have_page.png")
+
+        // While typing, a variable is listed with the units, with or without its underscore.
+        for (typed in listOf("lam", "_l")) {
+            haveField().editor.performTextReplacement("c / $typed")
+            rule.waitUntilAtLeastOneExists(variable("_lambda", "632.8 nm"), 10_000)
+            rule.onRoot().captureRoboImage("screenshots/22_variable_typed_$typed.png")
+            rule.onNode(variable("_lambda", "632.8 nm")).performClick()
+            waitForEditor("c / _lambda ")
+        }
+        // Only the start of the name counts, so that units aren't pushed down.
+        haveField().editor.performTextReplacement("bda")
+        rule.waitUntilAtLeastOneExists(hasText("lambda") and hasClickAction() and !hasSetTextAction(), 10_000)
+        rule.onNode(variable("_lambda", "632.8 nm")).assertDoesNotExist()
+
+        haveField().editor.performTextReplacement("3 ft")
+        back()
+        wantField().open()
+        rule.waitUntilAtLeastOneExists(hasText("Compatible with 3 ft", substring = true), 10_000)
+        rule.onNode(chip("_lambda") and !hasText("variable")).assertExists()
+        // Being a length, it is also among the compatible units, with its value.
+        rule.onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Compatible with", substring = true)))
+            .performScrollToNode(variable("_lambda", "632.8 nm") and hasText("variable"))
+        rule.onNode(hasScrollToNodeAction() and hasAnyDescendant(variable("_lambda", "632.8 nm"))).performScrollToIndex(0)
+        rule.onRoot().captureRoboImage("screenshots/22_want_page.png")
     }
 
     @Test

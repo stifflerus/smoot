@@ -67,21 +67,23 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   too.
 - **History** records the query when you return to the main screen from a field's page, with Enter
   or Back. With "You want" empty that is a definition; filling in "You want" next replaces it with
-  the conversion. Clearing "You want" on the main screen records the definition too, and tapping an example in the help records it. A result that came about without typing, such as by Swap, is recorded when you use
-  it or move on (copy, save, swap, clear both, restore a query, open Settings, leave the app).
+  the conversion. Changing the query on the main screen records it too: Swap, clearing "You want",
+  or tapping an example in the help.
   Nothing is recorded while you type, nor a query with an error. The newest
   recorded query's result is `_`. The History button (between the fields)
   opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
   restarts (up to 1000 queries per unit system).
-- **Variables**: the bookmark button on the result saves "You have" as a run-time variable
-  (`_name`). A variable is kept as
-  text and evaluated again on each use, so variables that refer to others follow them. The
-  Variables button opens the full list. Kept across restarts.
+- **Variables** (bookmark button between the fields) have a screen of their own, apart from queries and
+  results. Add a run-time variable (`_name`) with a name and a value, tap one to edit its value, swipe
+  to delete, Clear all. The value is kept as text and evaluated again on each use, so variables that
+  refer to others follow them. Kept across restarts.
 - **Each unit system** has its own history, `_` and variables, since the same expression can mean
   something else in another system. Changing the system switches to that system's; none are lost.
-- **Chips** under the result: `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or `23.888889` after `tempF(75)` → `tempC`) and then the variables, most recently used
-  first, in one scrolling line. Tap a chip to insert its name at the cursor; hold it to see its
-  value, copy or delete it.
+- **Inserting variables**: while typing, variables whose name starts with the word at the cursor, with or
+  without the underscore, are listed above the units. Between words, one scrolling line of chips has
+  `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or
+  `23.888889` after `tempF(75)` → `tempC`) and then the variables, most recently used first. Tap a chip
+  to insert its name at the cursor; hold it to see its value.
 - **Swap** is the large button between the fields. **Clear both fields**, at the end of the same
   row, appears when both have text.
 - **Finding units** while typing: the list holds the names starting with the word at the cursor,

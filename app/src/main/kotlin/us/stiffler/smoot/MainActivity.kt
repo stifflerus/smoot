@@ -14,6 +14,7 @@ import us.stiffler.smoot.ui.HelpScreen
 import us.stiffler.smoot.ui.SettingsScreen
 import us.stiffler.smoot.ui.UnitsScreen
 import us.stiffler.smoot.ui.SmootTheme
+import us.stiffler.smoot.ui.VariablesScreen
 
 class MainActivity : ComponentActivity() {
     private val vm: UnitsViewModel by viewModels()
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
             SmootTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 var showHelp by rememberSaveable { mutableStateOf(false) }
+                var showVariables by rememberSaveable { mutableStateOf(false) }
                 if (showSettings) {
                     BackHandler { showSettings = false }
                     SettingsScreen(
@@ -40,8 +42,15 @@ class MainActivity : ComponentActivity() {
                         onBack = { showHelp = false },
                         onTry = { have, want -> vm.tryExample(have, want); showHelp = false },
                     )
+                } else if (showVariables) {
+                    VariablesScreen(vm, onBack = { showVariables = false })
                 } else {
-                    UnitsScreen(vm, onOpenSettings = { showSettings = true }, onOpenHelp = { showHelp = true })
+                    UnitsScreen(
+                        vm,
+                        onOpenSettings = { showSettings = true },
+                        onOpenHelp = { showHelp = true },
+                        onOpenVariables = { showVariables = true },
+                    )
                 }
             }
         }
