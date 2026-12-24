@@ -67,7 +67,8 @@ internal val EVERYDAY_UNITS: List<String> = """
  * @param oneLine `-1`: omit the second (reciprocal) line of a conversion.
  * @param strict `-s`: no reciprocal conversions (e.g. Hz to s is a conformability error).
  * @param round `-r`: round the last unit of a unit list to a whole number.
- * @param format how numbers are written: general (default), scientific (`-e`) or fixed decimals (`-o %.3f`).
+ * @param format how numbers are written: general (default), scientific (`-e`), fixed decimals (`-o %.3f`)
+ *   or engineering, which GNU units doesn't have.
  * @param precision `-d`: significant digits, or the number of decimals for [NumberFormat.FIXED].
  *
  * GNU units' `-t` (terse) is `verbose = 0, oneLine = true, strict = true`.

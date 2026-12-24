@@ -7,13 +7,16 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 
-/** How results are written: the conversions of C's printf that GNU units is used with. */
+/** How results are written. All but [ENGINEERING] are conversions of C's printf, as GNU units uses them. */
 enum class NumberFormat {
     /** `%g`, GNU units' default: plain or scientific, whichever is shorter, without trailing zeros. */
     GENERAL,
 
     /** `%e`, `units -e`: always scientific, e.g. 1.200e+01. */
     SCIENTIFIC,
+
+    /** Like [SCIENTIFIC] with an exponent that is a multiple of three, e.g. 123.5e+03. Not in GNU units. */
+    ENGINEERING,
 
     /** `%f`, `units -o %.3f`: a fixed number of decimals, e.g. 12.000. */
     FIXED,
@@ -29,6 +32,7 @@ object CNumbers {
     fun format(value: Double, format: NumberFormat, digits: Int): String = when (format) {
         NumberFormat.GENERAL -> formatG(value, digits)
         NumberFormat.SCIENTIFIC -> formatE(value, digits - 1)
+        NumberFormat.ENGINEERING -> formatEngineering(value, digits)
         NumberFormat.FIXED -> formatF(value, digits)
     }
 
@@ -43,14 +47,24 @@ object CNumbers {
     private fun sign(value: Double) = if (value < 0 || 1.0 / value < 0) "-" else ""
 
     /** Formats like C's printf("%.<decimals>e"), rounding as [formatG] does. */
-    fun formatE(value: Double, decimals: Int): String {
+    fun formatE(value: Double, decimals: Int): String = exponential(value, max(decimals, 0) + 1, 1)
+
+    /**
+     * Engineering notation with [digits] significant digits: one to three of them before the point.
+     * Fewer digits than that are filled up with zeros, so 123456 with one digit is 100e+03.
+     */
+    fun formatEngineering(value: Double, digits: Int): String = exponential(value, max(digits, 1), 3)
+
+    /** [value] rounded to [digits] significant digits, with an exponent that is a multiple of [step]. */
+    private fun exponential(value: Double, digits: Int, step: Int): String {
         nonFinite(value)?.let { return it }
-        val d = max(decimals, 0)
-        val bd = BigDecimal(abs(value)).round(MathContext(d + 1, RoundingMode.HALF_EVEN))
+        val bd = BigDecimal(abs(value)).round(MathContext(digits, RoundingMode.HALF_EVEN))
         val zero = bd.signum() == 0
-        val exp = if (zero) 0 else bd.precision() - bd.scale() - 1
-        val digits = if (zero) "0".repeat(d + 1) else bd.unscaledValue().toString().padEnd(d + 1, '0')
-        val mantissa = if (d == 0) digits else digits[0] + "." + digits.substring(1)
+        val magnitude = if (zero) 0 else bd.precision() - bd.scale() - 1
+        val exp = Math.floorDiv(magnitude, step) * step
+        val whole = magnitude - exp + 1
+        val all = (if (zero) "" else bd.unscaledValue().toString()).padEnd(max(digits, whole), '0')
+        val mantissa = if (all.length == whole) all else all.substring(0, whole) + "." + all.substring(whole)
         return sign(value) + mantissa + (if (exp < 0) "e-" else "e+") + abs(exp).toString().padStart(2, '0')
     }
 
