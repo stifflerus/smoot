@@ -10,7 +10,8 @@ want: the definition). The output file is read by GoldenTest.kt.
 
 Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>[:<system>]]]\t<have>\t<want>";
 digits is left out for the default of 8. flags is "1" for -1 (one line), "t" for -t (terse,
-recorded as verbose 0), "r" for -r (round unit lists), "tr" for both or empty. system is the -u unit system, left out for the default.
+recorded as verbose 0), "r" for -r (round unit lists), "S" for
+-S (show factor), several of them, or empty. system is the -u unit system, left out for the default.
 """
 import concurrent.futures
 import os
@@ -54,6 +55,8 @@ def run(verbose, have, want, digits=None, flags="", system=None):
         args.append("-t")  # --compact --strict --one-line --quiet
     if "r" in flags:
         args.append("-r")
+    if "S" in flags:
+        args.append("-S")
     args.append("--")  # so inputs like "-3 m" are not read as options
     args.append(have)
     if want:
@@ -105,6 +108,8 @@ for have, want in corpus:
     for v in (1, 2):
         queries.append((v, have, want, None, "r"))
     queries.append((0, have, want, None, "tr"))
+    for v, flags in ((1, "S"), (2, "S"), (0, "tS"), (2, "rS")):
+        queries.append((v, have, want, None, flags))
 for system in SYSTEMS:
     for have, want in SYSTEM_QUERIES:
         for v in (1, 2):

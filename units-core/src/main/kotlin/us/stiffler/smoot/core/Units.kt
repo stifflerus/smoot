@@ -67,6 +67,7 @@ internal val EVERYDAY_UNITS: List<String> = """
  * @param oneLine `-1`: omit the second (reciprocal) line of a conversion.
  * @param strict `-s`: no reciprocal conversions (e.g. Hz to s is a conformability error).
  * @param round `-r`: round the last unit of a unit list to a whole number.
+ * @param showFactor `-S`: write several of a fraction as "3 * 1|2 cup" instead of "3|2 cup".
  *
  * GNU units' `-t` (terse) is `verbose = 0, oneLine = true, strict = true`.
  */
@@ -78,6 +79,7 @@ class Units(
     var oneLine: Boolean = false,
     var strict: Boolean = false,
     var round: Boolean = false,
+    var showFactor: Boolean = false,
 ) {
     val context = EvalContext(flags)
 
@@ -541,7 +543,7 @@ class Units(
         if (printNum && !(isOne && startsDecimal)) out.append(fmt(value))
         when {
             unitStr.any { it == '+' || it == '-' } -> out.append(" (").append(unitStr).append(')')
-            printNum && unitStr.startsWith("1|") && isFract(unitStr) && !isOne && !hasNonDigits -> out.append(unitStr.substring(1))
+            printNum && !showFactor && unitStr.startsWith("1|") && isFract(unitStr) && !isOne && !hasNonDigits -> out.append(unitStr.substring(1))
             isOne && startsDecimal -> out.append(unitStr)
             startsDecimal -> out.append(" * ").append(unitStr)
             else -> out.append(' ').append(unitStr)
