@@ -9,17 +9,17 @@ import kotlin.math.max
 
 /** How results are written. All but [ENGINEERING] are conversions of C's printf, as GNU units uses them. */
 enum class NumberFormat {
-    /** `%g`, GNU units' default: plain or scientific, whichever is shorter, without trailing zeros. */
+    /** `%g`, GNU units' default: plain, or scientific when very large or small, without trailing zeros. */
     GENERAL,
+
+    /** `%f`, `units -o %.3f`: a fixed number of decimals, e.g. 12.000. */
+    FIXED,
 
     /** `%e`, `units -e`: always scientific, e.g. 1.200e+01. */
     SCIENTIFIC,
 
     /** Like [SCIENTIFIC] with an exponent that is a multiple of three, e.g. 123.5e+03. Not in GNU units. */
     ENGINEERING,
-
-    /** `%f`, `units -o %.3f`: a fixed number of decimals, e.g. 12.000. */
-    FIXED,
 }
 
 /** Number parsing and printing that behave like the C library calls GNU units relies on. */

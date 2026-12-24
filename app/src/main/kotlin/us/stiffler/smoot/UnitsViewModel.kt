@@ -16,6 +16,7 @@ import us.stiffler.smoot.core.Completer
 import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
 import us.stiffler.smoot.core.Database
+import us.stiffler.smoot.core.NumberFormat
 import us.stiffler.smoot.core.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -179,7 +181,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     for (variable in vars) loaded.restoreVariable(variable.name, variable.expression)
                     loaded.previous = prev
                 }
-                r.previousValue = withContext(engineDispatcher) { describePrevious(loaded) }
+                showPrevious(loaded, r)
                 units = loaded
                 if (freezeWhenLoaded == have.trim() to want.trim()) freeze()
                 freezeWhenLoaded = null
@@ -194,6 +196,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 )
                 coroutineScope {
                     launch { followCompatible(loaded) }
+                    // `_` is shown in the number format and precision of the results.
+                    launch { snapshotFlow { EngineOptions.from(settings) }.drop(1).collectLatest { showPrevious(loaded, r) } }
                     // collectLatest cancels the pending evaluation whenever a field changes, so the
                     // delays act as a debounce. Errors wait longer: a half-typed expression is usually
                     // invalid, and the last good result stays up until the user pauses.
@@ -355,6 +359,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             units?.let { u -> withContext(engineDispatcher) { u.previous = null } }
             saveHistory(r)
         }
+    }
+
+    /** Works out [previousValue] with the current settings. */
+    private suspend fun showPrevious(u: Units, r: Records) {
+        val options = EngineOptions.from(settings)
+        r.previousValue = withContext(engineDispatcher) { options.applyTo(u); describePrevious(u) }
     }
 
     /** `_`'s value as `units` (default verbosity) prints its definition. Runs on the engine thread. */
@@ -523,9 +533,16 @@ private class Records(val system: UnitSystem, history: List<HistoryEntry>, var p
 }
 
 /** A snapshot of the settings that change engine output, applied on the engine thread. */
-private data class EngineOptions(val digits: Int, val style: ResultStyle, val showInverse: Boolean, val roundLists: Boolean) {
+private data class EngineOptions(
+    val format: NumberFormat,
+    val precision: Int,
+    val style: ResultStyle,
+    val showInverse: Boolean,
+    val roundLists: Boolean,
+) {
     fun applyTo(u: Units) {
-        u.precision = digits
+        u.format = format
+        u.precision = precision
         u.round = roundLists
         when (style) {
             ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showInverse; u.strict = false }
@@ -535,7 +552,7 @@ private data class EngineOptions(val digits: Int, val style: ResultStyle, val sh
     }
 
     companion object {
-        fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showInverse, s.roundLists)
+        fun from(s: AppSettings) = EngineOptions(s.numberFormat, s.precision, s.resultStyle, s.showInverse, s.roundLists)
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import us.stiffler.smoot.core.NumberFormat
 
 /** How results are printed. */
 enum class ResultStyle {
@@ -51,6 +52,29 @@ class AppSettings(context: Context) {
         prefs.edit { putInt(KEY_DIGITS, digits) }
     }
 
+    /** How numbers are written, like `units -e` and `-o`. */
+    var numberFormat by mutableStateOf(
+        NumberFormat.entries.firstOrNull { it.name == prefs.getString(KEY_FORMAT, null) } ?: NumberFormat.GENERAL,
+    )
+        private set
+
+    fun updateNumberFormat(value: NumberFormat) {
+        numberFormat = value
+        prefs.edit { putString(KEY_FORMAT, value.name) }
+    }
+
+    /** Decimal places with [NumberFormat.FIXED], which [digits] doesn't apply to: 0 to [MAX_DIGITS]. */
+    var decimals by mutableIntStateOf(prefs.getInt(KEY_DECIMALS, DEFAULT_DECIMALS).coerceIn(0, MAX_DIGITS))
+        private set
+
+    fun updateDecimals(value: Int) {
+        decimals = value.coerceIn(0, MAX_DIGITS)
+        prefs.edit { putInt(KEY_DECIMALS, decimals) }
+    }
+
+    /** The precision of the current [numberFormat]: its decimal places or its significant digits. */
+    val precision: Int get() = if (numberFormat == NumberFormat.FIXED) decimals else digits
+
     /** Round the last unit of a unit list to a whole number, like `units -r`. */
     var roundLists by mutableStateOf(prefs.getBoolean(KEY_ROUND_LISTS, false))
         private set
@@ -92,11 +116,14 @@ class AppSettings(context: Context) {
 
     companion object {
         const val DEFAULT_DIGITS = 8
+        const val DEFAULT_DECIMALS = 3
 
         /** GNU units' `--digits max`: the full precision of a double (DBL_DIG). */
         const val MAX_DIGITS = 15
 
         private const val KEY_DIGITS = "digits"
+        private const val KEY_FORMAT = "number_format"
+        private const val KEY_DECIMALS = "decimals"
         private const val KEY_ROUND_LISTS = "round_lists"
         private const val KEY_STYLE = "result_style"
         private const val KEY_INVERSE = "show_reciprocal"

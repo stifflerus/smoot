@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -76,6 +77,7 @@ import us.stiffler.smoot.R
 import us.stiffler.smoot.ResultStyle
 import us.stiffler.smoot.UnitSystem
 import us.stiffler.smoot.core.CNumbers
+import us.stiffler.smoot.core.NumberFormat
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,7 +103,7 @@ fun SettingsScreen(
         ) {
             UnitSystemSetting(settings)
             ResultStyleSetting(settings)
-            DigitsSetting(settings)
+            NumbersSetting(settings)
             OnlineDataSetting(status, currencyRefresh, onRefreshCurrency)
         }
     }
@@ -195,33 +197,50 @@ private fun ResultStyleSetting(settings: AppSettings) {
     }
 }
 
+/** The name of a number format, and what it does. */
+private fun describe(format: NumberFormat): Pair<Int, Int> = when (format) {
+    NumberFormat.GENERAL -> R.string.format_float to R.string.format_float_desc
+    NumberFormat.FIXED -> R.string.format_fixed to R.string.format_fixed_desc
+    NumberFormat.SCIENTIFIC -> R.string.format_scientific to R.string.format_scientific_desc
+    NumberFormat.ENGINEERING -> R.string.format_engineering to R.string.format_engineering_desc
+}
+
+/** How results are written: the format, then its precision, with samples of the two together. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DigitsSetting(settings: AppSettings) {
-    val digits = settings.digits
-    SettingSection(stringResource(R.string.digits_title)) {
+private fun NumbersSetting(settings: AppSettings) {
+    val format = settings.numberFormat
+    val fixed = format == NumberFormat.FIXED
+    val precision = settings.precision
+    SettingSection(stringResource(R.string.numbers_title)) {
+        FormatField(settings)
+        Text(
+            stringResource(R.string.precision_title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        val default = if (fixed) AppSettings.DEFAULT_DECIMALS else AppSettings.DEFAULT_DIGITS
+        val update: (Int) -> Unit = if (fixed) settings::updateDecimals else settings::updateDigits
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (digits == AppSettings.MAX_DIGITS) stringResource(R.string.digits_value_max, digits)
-                else digits.toString(),
-                style = MaterialTheme.typography.headlineSmall,
+                if (!fixed && precision == AppSettings.MAX_DIGITS) stringResource(R.string.digits_value_max, precision)
+                else pluralStringResource(if (fixed) R.plurals.decimals_value else R.plurals.digits_value, precision, precision),
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
             // Always present (disabled at the default) so the row never changes height.
-            TextButton(
-                onClick = { settings.updateDigits(AppSettings.DEFAULT_DIGITS) },
-                enabled = digits != AppSettings.DEFAULT_DIGITS,
-            ) {
-                Text(stringResource(R.string.reset_default, AppSettings.DEFAULT_DIGITS))
+            TextButton(onClick = { update(default) }, enabled = precision != default) {
+                Text(stringResource(R.string.reset_default, default))
             }
         }
-        val label = stringResource(R.string.digits_title)
+        val label = stringResource(if (fixed) R.string.decimals_title else R.string.digits_title)
+        val least = if (fixed) 0 else 1
         val interactions = remember { MutableInteractionSource() }
         Slider(
-            value = digits.toFloat(),
-            onValueChange = { settings.updateDigits(it.roundToInt()) },
-            valueRange = 1f..AppSettings.MAX_DIGITS.toFloat(),
-            steps = AppSettings.MAX_DIGITS - 2,
+            value = precision.toFloat(),
+            onValueChange = { update(it.roundToInt()) },
+            valueRange = least.toFloat()..AppSettings.MAX_DIGITS.toFloat(),
+            steps = AppSettings.MAX_DIGITS - least - 1,
             interactionSource = interactions,
             // The slider is as high as its thumb, 44 dp, but should be at least 48 dp to touch.
             thumb = {
@@ -229,19 +248,18 @@ private fun DigitsSetting(settings: AppSettings) {
             },
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = label
-                stateDescription = digits.toString() // instead of "8.0"
+                stateDescription = precision.toString() // instead of "8.0"
             },
         )
-        Text(
-            "π = " + CNumbers.formatG(Math.PI, digits) + "    1/3 = " + CNumbers.formatG(1.0 / 3, digits),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            stringResource(R.string.digits_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column {
+            for (sample in SAMPLES) {
+                Text(
+                    sample + " → " + CNumbers.format(sample.toDouble(), format, precision),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         ListItem(
             headlineContent = { Text(stringResource(R.string.round_lists)) },
             supportingContent = { Text(stringResource(R.string.round_lists_summary)) },
@@ -253,6 +271,56 @@ private fun DigitsSetting(settings: AppSettings) {
                 onValueChange = settings::updateRoundLists,
             ),
         )
+    }
+}
+
+/** A large, a round and a small number, which the formats write differently. */
+private val SAMPLES = listOf("123456.789", "5", "0.000012345678")
+
+/** A dropdown of number formats, each with the first of the [SAMPLES] written in it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FormatField(settings: AppSettings) {
+    var expanded by remember { mutableStateOf(false) }
+    val current = settings.numberFormat
+    val (name, description) = describe(current)
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = stringResource(name),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(stringResource(R.string.format_title)) },
+            supportingText = { Text(stringResource(description)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (format in NumberFormat.entries) {
+                val precision = if (format == NumberFormat.FIXED) settings.decimals else settings.digits
+                DropdownMenuItem(
+                    text = {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(stringResource(describe(format).first))
+                            Text(
+                                CNumbers.format(SAMPLES.first().toDouble(), format, precision),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailingIcon = if (format == current) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else null,
+                    onClick = {
+                        settings.updateNumberFormat(format)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    modifier = Modifier.semantics { selected = format == current },
+                )
+            }
+        }
     }
 }
 
