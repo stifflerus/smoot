@@ -11,7 +11,8 @@ want: the definition). The output file is read by GoldenTest.kt.
 Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>[:<system>]]]\t<have>\t<want>";
 digits is left out for the default of 8. flags is "1" for -1 (one line), "t" for -t (terse,
 recorded as verbose 0), "r" for -r (round unit lists), "e" for
--e (scientific), "f" for -o %.<digits>f (fixed decimals), several of them, or empty. system is the -u unit system, left out for the default.
+-e (scientific), "f" for -o %.<digits>f (fixed decimals),
+"G" for UNITS_ENGLISH=GB, several of them, or empty. system is the -u unit system, left out for the default.
 """
 import concurrent.futures
 import os
@@ -47,6 +48,13 @@ SYSTEM_QUERIES = [(n, "") for n in (
 ]
 
 
+# Names that differ between the US and Britain, replayed with UNITS_ENGLISH=GB.
+ENGLISH_QUERIES = [(n, "") for n in (
+    "gallon", "quart", "pint", "gill", "cup", "floz", "fluidounce", "tablespoon", "teaspoon",
+    "bushel", "ton", "hundredweight", "cwt", "horsepower", "brgallon", "usgallon",
+)] + [("1 gallon", "liter"), ("30 mile/gallon", "km/liter"), ("1 ton", "kg"), ("1 usgallon", "gallon"), ("3.7 pint", "cup;floz")]
+
+
 def run(verbose, have, want, digits=None, flags="", system=None):
     args = [binary, "-f", defs]
     if system:
@@ -69,7 +77,8 @@ def run(verbose, have, want, digits=None, flags="", system=None):
     args.append(have)
     if want:
         args.append(want)
-    r = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    case_env = dict(env, UNITS_ENGLISH="GB") if "G" in flags else env
+    r = subprocess.run(args, env=case_env, capture_output=True, text=True, timeout=30)
     if r.returncode < 0:
         # units -r crashes when a whole unit list rounds to zero, so there is nothing to record.
         if "r" not in flags:
@@ -125,6 +134,9 @@ for system in SYSTEMS:
     for have, want in SYSTEM_QUERIES:
         for v in (1, 2):
             queries.append((v, have, want, None, "", system))
+for have, want in ENGLISH_QUERIES:
+    for v in (1, 2):
+        queries.append((v, have, want, None, "G"))
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
     results = list(ex.map(lambda q: run(*q), queries))

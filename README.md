@@ -46,6 +46,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 - and in scientific notation (`-e`) and with fixed decimals (`-o %.3f`), at several precisions, with and
   without `-t` and `-r`
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
+- units that differ between the US and Britain, with `UNITS_ENGLISH=GB`
 - the definition of every unit, prefix and function name in the data files
 
 `CurrencyUpdaterTest` and `CpiUpdaterTest` check that the generated `currency.units`,
