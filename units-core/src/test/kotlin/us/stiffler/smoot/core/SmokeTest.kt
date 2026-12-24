@@ -17,6 +17,16 @@ class SmokeTest {
         assertEquals("\t* 91.44\n\t/ 0.010936133", units.convert("3 ft", "cm").text)
     }
 
+    /** GNU units crashes on these (-r, everything rounds to zero), so the golden test can't cover them. */
+    @Test fun unitListRoundedToZero() {
+        val u = Units(Database.loadBundled(locale = "C"), verbose = 2, round = true)
+        assertEquals("\t0.4 in = 0 in (rounded down to nearest in) ", u.convert("0.4 in", "ft;in").text)
+        assertEquals("\t0.01 in = 0 * 1|8 in (rounded down to nearest 1|8 in) ", u.convert("0.01 in", "ft;1|8 in").text)
+        assertEquals("\t0.4 in = 0 in (rounded down to nearest in) ", u.convert("0.4 in", "in;").text)
+        u.verbose = 0
+        assertEquals("0;+", u.convert("0.4 in", "ft;in").text)
+    }
+
     @Test fun formatG() {
         assertEquals("0.010936133", CNumbers.formatG(1 / 91.44))
         assertEquals("1e+20", CNumbers.formatG(1e20))

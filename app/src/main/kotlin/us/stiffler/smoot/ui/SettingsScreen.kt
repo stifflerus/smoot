@@ -228,6 +228,17 @@ private fun DigitsSetting(settings: AppSettings) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.round_lists)) },
+            supportingContent = { Text(stringResource(R.string.round_lists_summary)) },
+            trailingContent = { Switch(checked = settings.roundLists, onCheckedChange = null) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.toggleable(
+                value = settings.roundLists,
+                role = Role.Switch,
+                onValueChange = settings::updateRoundLists,
+            ),
+        )
     }
 }
 

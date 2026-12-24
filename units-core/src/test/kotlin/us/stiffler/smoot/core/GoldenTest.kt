@@ -18,7 +18,7 @@ class GoldenTest {
         fun flush() {
             val h = header ?: return
             // "<verbose>[:<digits>[:<flags>[:<system>]]]": digits as units -d (default 8); flags "1"
-            // for -1, "t" for -t (terse = compact, strict and one-line); system as units -u.
+            // for -1, "t" for -t (terse = compact, strict and one-line), "r" for -r; system as units -u.
             val tag = h[0].split(':')
             cases += Case(tag[0].toInt(), tag.getOrNull(1)?.toInt() ?: 8, tag.getOrNull(2) ?: "", tag.getOrNull(3) ?: "", h[1], h.getOrElse(2) { "" }, body.toString().trimEnd('\n'))
         }
@@ -47,8 +47,9 @@ class GoldenTest {
             val units = engine(c.system)
             units.verbose = c.verbose
             units.precision = c.digits
-            units.oneLine = c.flags == "1" || c.flags == "t"
-            units.strict = c.flags == "t"
+            units.oneLine = c.flags == "1" || 't' in c.flags
+            units.strict = 't' in c.flags
+            units.round = 'r' in c.flags
             units.context.lastUnit = null
             val actual = try {
                 units.convert(c.have, c.want).text

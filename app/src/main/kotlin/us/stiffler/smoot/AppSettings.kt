@@ -51,6 +51,15 @@ class AppSettings(context: Context) {
         prefs.edit { putInt(KEY_DIGITS, digits) }
     }
 
+    /** Round the last unit of a unit list to a whole number, like `units -r`. */
+    var roundLists by mutableStateOf(prefs.getBoolean(KEY_ROUND_LISTS, false))
+        private set
+
+    fun updateRoundLists(value: Boolean) {
+        roundLists = value
+        prefs.edit { putBoolean(KEY_ROUND_LISTS, value) }
+    }
+
     var resultStyle by mutableStateOf(
         ResultStyle.entries.firstOrNull { it.name == prefs.getString(KEY_STYLE, null) } ?: ResultStyle.FULL,
     )
@@ -88,6 +97,7 @@ class AppSettings(context: Context) {
         const val MAX_DIGITS = 15
 
         private const val KEY_DIGITS = "digits"
+        private const val KEY_ROUND_LISTS = "round_lists"
         private const val KEY_STYLE = "result_style"
         private const val KEY_RECIPROCAL = "show_reciprocal"
         private const val KEY_SYSTEM = "unit_system"

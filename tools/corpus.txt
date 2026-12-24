@@ -336,3 +336,15 @@ _ + 1
 x	
 2x	
 2 x 3	
+# rounding (-r) of unit lists
+170 cm	ft;in
+12.28126 ft	in;
+12.28126 ft	ft;in;1|8 in
+12.28126 ft	ft;in;1|8 in;
+5.999 ft	ft;in
+6 ft	ft;in
+-170 cm	ft;in
+10000.6 s	hms
+80 kg	uswt
+0 m	ft;in
+170 cm	kg;g

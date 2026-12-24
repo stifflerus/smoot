@@ -53,6 +53,10 @@ class HelpTest {
         assertEquals("45 deg + 30 arcmin + 45 arcsec", result("45.5125 deg", "dms").headline)
         assertEquals("176 lb + 5.916956 oz", result("80 kg", "uswt").headline)
         assertTrue(result("5 ft;7 in", "cm").isError)
+        units.round = true
+        assertEquals("5 ft + 7 in", result("170 cm", "ft;in").headline)
+        assertEquals("67 in", result("170 cm", "in;").headline)
+        units.round = false
         assertEquals("reciprocal conversion", result("1/2 inch", "mm").label)
         assertEquals("reciprocal conversion", result("30 miles/gallon", "liters/100 km").label)
         assertEquals(null, units.defineVariable("_desk", "4 ft * 30 in"))

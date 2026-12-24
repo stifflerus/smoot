@@ -795,6 +795,32 @@ class UnitsScreenTest {
     }
 
     @Test
+    fun roundListsSettingRoundsOnlyUnitLists() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("170 cm")
+        wantField().performTextInput("ft;in")
+        rule.waitUntilAtLeastOneExists(hasText("5 ft + 6.9291339 in"), 10_000)
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Round unit lists")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/24_round_lists.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // Same as units -r -v '170 cm' 'ft;in', with the note on its own line and left out of the copy.
+        rule.waitUntilAtLeastOneExists(hasText("rounded up to nearest in"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/25_rounded_list.png")
+        rule.onNode(hasContentDescription("Copy")).performClick()
+        val clip = rule.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!
+        assertEquals("5 ft + 7 in", clip.getItemAt(0).text.toString())
+        assertTrue(AppSettings(rule.activity).roundLists)
+
+        // A plain conversion keeps its decimals.
+        wantField().performTextReplacement("in")
+        rule.waitUntilAtLeastOneExists(hasText("66.929134 in"), 10_000)
+    }
+
+    @Test
     fun resultStyleSettingChangesResultsAndCopy() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("3 ft")

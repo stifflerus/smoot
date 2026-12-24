@@ -10,7 +10,7 @@ want: the definition). The output file is read by GoldenTest.kt.
 
 Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>[:<system>]]]\t<have>\t<want>";
 digits is left out for the default of 8. flags is "1" for -1 (one line), "t" for -t (terse,
-recorded as verbose 0) or empty. system is the -u unit system, left out for the default.
+recorded as verbose 0), "r" for -r (round unit lists), "tr" for both or empty. system is the -u unit system, left out for the default.
 """
 import concurrent.futures
 import os
@@ -50,13 +50,20 @@ def run(verbose, have, want, digits=None, flags="", system=None):
         args += ["-d", str(digits)]
     if flags == "1":
         args.append("-1")
-    elif flags == "t":
+    if "t" in flags:
         args.append("-t")  # --compact --strict --one-line --quiet
+    if "r" in flags:
+        args.append("-r")
     args.append("--")  # so inputs like "-3 m" are not read as options
     args.append(have)
     if want:
         args.append(want)
     r = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    if r.returncode < 0:
+        # units -r crashes when a whole unit list rounds to zero, so there is nothing to record.
+        if "r" not in flags:
+            raise RuntimeError(f"units crashed on {args}")
+        return None
     return r.stdout.rstrip("\n")
 
 
@@ -95,6 +102,9 @@ for have, want in corpus:
     for v in (1, 2):
         queries.append((v, have, want, None, "1"))
     queries.append((0, have, want, None, "t"))
+    for v in (1, 2):
+        queries.append((v, have, want, None, "r"))
+    queries.append((0, have, want, None, "tr"))
 for system in SYSTEMS:
     for have, want in SYSTEM_QUERIES:
         for v in (1, 2):
@@ -103,8 +113,9 @@ for system in SYSTEMS:
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
     results = list(ex.map(lambda q: run(*q), queries))
 
+recorded = [(q, res) for q, res in zip(queries, results) if res is not None]
 with open(outfile, "w", encoding="utf-8") as out:
-    for q, res in zip(queries, results):
+    for q, res in recorded:
         v, have, want = q[:3]
         digits = q[3] if len(q) > 3 else None
         flags = q[4] if len(q) > 4 else ""
@@ -117,4 +128,4 @@ with open(outfile, "w", encoding="utf-8") as out:
         if system:
             tag += f":{system}"
         out.write(f"@@ {tag}\t{have}\t{want}\n{res}\n")
-print(f"wrote {len(queries)} cases to {outfile}")
+print(f"wrote {len(recorded)} cases to {outfile}, left out {len(queries) - len(recorded)} that crash units")
