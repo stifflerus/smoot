@@ -66,7 +66,7 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   too.
 - **History** records the query when you return to the main screen from a field's page, with Enter
   or Back. With "You want" empty that is a definition; filling in "You want" next replaces it with
-  the conversion. Clearing "You want" on the main screen records the definition too. A result that came about without typing, such as by Swap, is recorded when you use
+  the conversion. Clearing "You want" on the main screen records the definition too, and tapping an example in the help records it. A result that came about without typing, such as by Swap, is recorded when you use
   it or move on (copy, save, swap, clear both, restore a query, open Settings, leave the app).
   Nothing is recorded while you type, nor a query with an error. The newest
   recorded query's result is `_`. The History button (between the fields)

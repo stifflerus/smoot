@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.ViewModelProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,5 +79,13 @@ class HelpTest {
         rule.onNode(hasText("tempF(75) → tempC")).performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasContentDescription("You have: tempF(75)"), 10_000)
         rule.waitUntilAtLeastOneExists(hasText("tempC(23.888889)"), 10_000)
+
+        // Each example goes to the history as soon as it is tapped.
+        fun history() = rule.runOnUiThread<List<HistoryEntry>> { ViewModelProvider(rule.activity)[UnitsViewModel::class.java].history.toList() }
+        val temperature = HistoryEntry("tempF(75)", "tempC", "tempC(23.888889)")
+        rule.waitUntil(10_000) { history() == listOf(temperature) }
+        rule.onNode(hasContentDescription("Help")).performClick()
+        rule.onNode(hasText("smoot") and hasText("1.7018 m", substring = true)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { history() == listOf(HistoryEntry("smoot", "", "1.7018 m"), temperature) }
     }
 }

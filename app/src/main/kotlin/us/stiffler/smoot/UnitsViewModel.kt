@@ -256,7 +256,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /**
      * Records the current query in the history and makes it the previous result `_`, if it is
      * valid and not recorded yet. Called on explicit steps only, never while typing: returning
-     * to the main screen from a field's page, clearing "You want" there, and using or replacing the query shown there.
+     * to the main screen from a field's page, clearing "You want" there, trying a help example, and using or replacing the query shown there.
      */
     fun freeze() {
         val u = units ?: return // still loading: the query stays unrecorded until the next time
@@ -314,8 +314,14 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** Puts a recorded query back into the fields, like recalling a line in GNU units. */
     fun restore(entry: HistoryEntry) = show(entry.have, entry.want)
 
+    /** Puts an example from the help page into the fields and records it, as if it had been typed. */
+    fun tryExample(have: String, want: String) {
+        show(have, want)
+        freeze()
+    }
+
     /** Replaces both fields, recording the query that was there. */
-    fun show(have: String, want: String) {
+    private fun show(have: String, want: String) {
         freeze()
         onHaveChange(have)
         onWantChange(want)
