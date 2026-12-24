@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.outlined.Bookmarks
@@ -59,6 +60,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -313,19 +320,29 @@ private fun QueryFields(
             modifier = Modifier.fillMaxWidth().focusRequester(haveFocus),
         )
         // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
+        // Clear both sits at the end, in line with the fields' own clear buttons. The equal
+        // weights on either side keep Swap centered whether or not it is shown.
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
         ) {
+            Spacer(Modifier.weight(1f))
             FilledTonalIconButton(onClick = onOpenHistory) {
                 Icon(Icons.Filled.History, contentDescription = stringResource(R.string.history))
             }
+            Spacer(Modifier.width(32.dp))
             FilledIconButton(onClick = vm::swap, modifier = Modifier.size(56.dp)) {
                 Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap), Modifier.size(28.dp))
             }
+            Spacer(Modifier.width(32.dp))
             FilledTonalIconButton(onClick = onOpenVariables) {
                 Icon(Icons.Outlined.Bookmarks, contentDescription = stringResource(R.string.variables))
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                // With one field filled, that field's own button already clears everything.
+                if (vm.have.isNotEmpty() && vm.want.isNotEmpty()) {
+                    ClearBothButton { vm.clearFields(); haveFocus.requestFocus() }
+                }
             }
         }
         UnitField(
@@ -514,6 +531,22 @@ private fun errorMessage(r: ResultView): String = when (r.kind) {
 private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     if (visible) {
         IconButton(onClick = onClick) { Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear)) }
+    }
+}
+
+/** Clears both fields. Holding it shows its name, since the icon alone may not say so. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClearBothButton(onClick: () -> Unit) {
+    val name = stringResource(R.string.clear_both)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(name) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(Icons.Filled.ClearAll, contentDescription = name, tint = MaterialTheme.colorScheme.onSurfaceVariant) // as in the fields
+        }
     }
 }
 
@@ -709,7 +742,13 @@ private fun NameChip(
 private fun SheetHeader(title: Int, onClearAll: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (onClearAll != null) TextButton(onClick = onClearAll) { Text(stringResource(R.string.clear_all)) }
+        if (onClearAll != null) {
+            TextButton(onClick = onClearAll, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+                Icon(Icons.Filled.ClearAll, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.clear_all))
+            }
+        }
     }
 }
 

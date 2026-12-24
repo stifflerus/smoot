@@ -240,6 +240,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         onWantChange(h)
     }
 
+    /** Empties both fields, recording the query once. */
+    fun clearFields() {
+        freeze()
+        onHaveChange("")
+        onWantChange("")
+    }
+
     /**
      * Records the current query in the history and makes it the previous result `_`: called
      * when the user moves on from it (a field emptied or replaced, swap, keyboard hidden,
