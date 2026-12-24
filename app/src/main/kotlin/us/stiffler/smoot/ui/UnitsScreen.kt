@@ -50,6 +50,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -80,13 +81,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -96,6 +104,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.HistoryEntry
 import us.stiffler.smoot.Variable
@@ -120,6 +129,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -168,12 +178,8 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    IconButton(onClick = onOpenHelp) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = stringResource(R.string.help))
-                    }
-                    IconButton(onClick = openSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
-                    }
+                    TooltipIconButton(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help), onClick = onOpenHelp)
+                    TooltipIconButton(Icons.Filled.Settings, stringResource(R.string.settings), onClick = openSettings)
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -240,16 +246,21 @@ private fun QueryFields(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.weight(1f))
-            FilledTonalIconButton(onClick = onOpenHistory) {
-                Icon(Icons.Filled.History, contentDescription = stringResource(R.string.history))
+            val history = stringResource(R.string.history)
+            WithTooltip(history) {
+                FilledTonalIconButton(onClick = onOpenHistory) { Icon(Icons.Filled.History, contentDescription = history) }
             }
             Spacer(Modifier.width(32.dp))
-            FilledIconButton(onClick = vm::swap, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap), Modifier.size(28.dp))
+            val swap = stringResource(R.string.swap)
+            WithTooltip(swap) {
+                FilledIconButton(onClick = vm::swap, modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Filled.SwapVert, contentDescription = swap, Modifier.size(28.dp))
+                }
             }
             Spacer(Modifier.width(32.dp))
-            FilledTonalIconButton(onClick = onOpenVariables) {
-                Icon(Icons.Outlined.Bookmarks, contentDescription = stringResource(R.string.variables))
+            val variables = stringResource(R.string.variables)
+            WithTooltip(variables) {
+                FilledTonalIconButton(onClick = onOpenVariables) { Icon(Icons.Outlined.Bookmarks, contentDescription = variables) }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 // With one field filled, that field's own button already clears everything.
@@ -300,7 +311,7 @@ private fun FieldButton(label: String, text: String, isError: Boolean, onClick: 
                 .clickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = description },
         )
-        Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(text.isNotEmpty(), onClear) }
+        Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(label, text.isNotEmpty(), onClear) }
     }
 }
 
@@ -351,11 +362,7 @@ private fun FieldPage(
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = { close() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
+                navigationIcon = { BackButton(onClick = { close() }) },
             )
         },
     ) { padding ->
@@ -371,7 +378,7 @@ private fun FieldPage(
                 isError = error != null,
                 // Errors only: the answer is for the main screen.
                 supportingText = { SupportingText(error?.let { errorParts(it).message }) },
-                trailingIcon = { ClearButton(value.text.isNotEmpty()) { replace(TextFieldValue("")) } },
+                trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue("")) } },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
@@ -380,7 +387,8 @@ private fun FieldPage(
                 keyboardActions = KeyboardActions(onNext = { leave(); onNext() }, onDone = { close() }),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
-                    .semantics { contentDescription = title },
+                    .semantics { contentDescription = title }
+                    .errorMessage(error?.let { errorParts(it).message }),
             )
             NameList(vm, value, fitting = !isHave, onReplace = replace, Modifier.fillMaxWidth().weight(1f))
         }
@@ -486,9 +494,9 @@ private fun matchesVariable(name: String, word: String) =
 
 /** A unit or variable: its name, its definition below, and at the end what [kind] it is. */
 @Composable
-internal fun NameRow(name: String, definition: String, kind: String?, onClick: () -> Unit) {
+internal fun NameRow(name: String, definition: String, kind: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -496,14 +504,14 @@ internal fun NameRow(name: String, definition: String, kind: String?, onClick: (
                 name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontFamily = FontFamily.Monospace,
-                maxLines = 1,
+                maxLines = compactLines(),
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 definition,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = compactLines(),
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -526,6 +534,19 @@ private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
 @Composable
 internal fun SupportingText(text: String?, maxLines: Int = Int.MAX_VALUE) =
     Text(text.orEmpty(), minLines = 2, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+/** Has screen readers say what is wrong in a text field, instead of only that something is. */
+internal fun Modifier.errorMessage(message: String?): Modifier =
+    if (message == null) this else semantics { error(message) }
+
+/**
+ * The most lines for a text that is cut off to keep its list compact. Large text, which fits
+ * fewer characters on a line, gets a second one.
+ */
+@Composable
+private fun compactLines(): Int = if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) 2 else 1
+
+private const val LARGE_FONT_SCALE = 1.3f
 
 /** An error in the parts that a result has: its [type], [text] and [notes]. */
 private class ErrorParts(@param:StringRes val type: Int, val text: String, val notes: List<String>, val message: String)
@@ -562,10 +583,13 @@ private fun ListHeading(text: String) {
 }
 
 @Composable
-private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
-    if (visible) {
-        IconButton(onClick = onClick) { Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear)) }
-    }
+private fun ClearButton(field: String, visible: Boolean, onClick: () -> Unit) {
+    if (visible) TooltipIconButton(Icons.Filled.Clear, stringResource(R.string.clear_field, field), onClick = onClick)
+}
+
+@Composable
+internal fun BackButton(onClick: () -> Unit) {
+    TooltipIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = LocalContentColor.current, onClick = onClick)
 }
 
 /** Shows [name] when [button] is held, since an icon alone may not say what it does. */
@@ -581,10 +605,15 @@ internal fun WithTooltip(name: String, button: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun TooltipIconButton(icon: ImageVector, name: String, onClick: () -> Unit) {
+internal fun TooltipIconButton(
+    icon: ImageVector,
+    name: String,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant, // as in the fields
+    onClick: () -> Unit,
+) {
     WithTooltip(name) {
         IconButton(onClick = onClick) {
-            Icon(icon, contentDescription = name, tint = MaterialTheme.colorScheme.onSurfaceVariant) // as in the fields
+            Icon(icon, contentDescription = name, tint = tint)
         }
     }
 }
@@ -600,7 +629,7 @@ private fun UnitSystemBanner(system: UnitSystem, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -628,8 +657,11 @@ private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit) {
         }
         is DatabaseStatus.Ready -> {
             val r = vm.result
-            AnimatedVisibility(visible = r != null) {
-                if (r != null) ResultCard(r, onCopy)
+            Box(Modifier.announced(r?.let { spokenResult(it) })) {
+                // The box has to be there before the result, so AnimatedVisibility goes inside it.
+                AnimatedVisibility(visible = r != null) {
+                    if (r != null) ResultCard(r, onCopy)
+                }
             }
             if (r == null) {
                 Text(
@@ -654,6 +686,40 @@ private fun resultType(kind: Answer.Kind): Int? = when (kind) {
     Answer.Kind.VARIABLE, Answer.Kind.CONFORMABILITY_ERROR, Answer.Kind.ERROR -> null
 }
 
+/** Everything [ResultCard] shows, as one text for screen readers. */
+@Composable
+private fun spokenResult(r: ResultView): String {
+    val error = if (r.isError) errorParts(r) else null
+    val type = (error?.type ?: resultType(r.kind))?.let { stringResource(it) }
+    val lines = error?.notes ?: (listOfNotNull(r.inverse) + r.notes)
+    return (listOfNotNull(type, error?.text ?: r.headline) + lines).joinToString("\n")
+}
+
+/**
+ * Has screen readers read out [text] when it changes, without interrupting other speech, and
+ * makes the content one stop that reads as [text]. Buttons inside stay stops of their own.
+ *
+ * Compose reports changes only of elements that are already on screen. So when this appears
+ * together with its text, as on returning from typing, the text is set a moment later.
+ */
+@Composable
+private fun Modifier.announced(text: String?): Modifier {
+    var spoken by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(text) {
+        if (spoken == null && text != null) delay(ANNOUNCE_DELAY_MS)
+        spoken = text
+    }
+    return semantics(mergeDescendants = true) {
+        spoken?.let {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = it
+        }
+    }
+}
+
+// Compose looks for changes to report every 100 ms.
+private const val ANNOUNCE_DELAY_MS = 300L
+
 /** The result, or in the same place and layout, the error. */
 @Composable
 private fun ResultCard(r: ResultView, onCopy: (String) -> Unit) {
@@ -675,27 +741,33 @@ private fun ResultCard(r: ResultView, onCopy: (String) -> Unit) {
                 }
             }
             if (error == null) {
-                IconButton(onClick = { onCopy(r.headline) }) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy))
+                TooltipIconButton(Icons.Filled.ContentCopy, stringResource(R.string.copy), tint = LocalContentColor.current) {
+                    onCopy(r.headline)
                 }
             }
         }
     }
 }
 
-/** A row that is deleted by swiping it away in either direction. */
+/**
+ * A row that is deleted by swiping it away in either direction. For those who can't swipe,
+ * [content] gets a modifier that adds Delete to the actions screen readers offer. It must go on
+ * the clickable row itself, because that is what they focus.
+ */
 @Composable
-internal fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+internal fun SwipeToDelete(onDelete: () -> Unit, content: @Composable (Modifier) -> Unit) {
     val state = rememberSwipeToDismissBoxState()
+    val delete = stringResource(R.string.delete)
+    val action = Modifier.semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(); true }) }
     SwipeToDismissBox(
         state = state,
         backgroundContent = {
             Box(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
-                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                Text(delete, color = MaterialTheme.colorScheme.error)
             }
         },
         onDismiss = { onDelete() },
-    ) { Surface { Column { content() } } }
+    ) { Surface { Column { content(action) } } }
 }
 
 /**
@@ -759,9 +831,10 @@ private fun NameChip(
                         it,
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
+                        maxLines = compactLines(),
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 120.dp),
+                        // Follows the font size, so that large text shows as much of the value.
+                        modifier = Modifier.widthIn(max = with(LocalDensity.current) { 120.sp.toDp() }),
                     )
                 }
             }
@@ -779,7 +852,7 @@ private fun NameChip(
 @Composable
 private fun SheetHeader(title: Int, onClearAll: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
         if (onClearAll != null) {
             TooltipIconButton(Icons.Filled.ClearAll, stringResource(R.string.clear_all), onClick = onClearAll)
         }
@@ -801,11 +874,12 @@ private fun HistorySheet(
         if (entries.isEmpty()) EmptyListText(R.string.history_empty)
         LazyColumn {
             itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
-                SwipeToDelete(onDelete = { onDelete(e) }) {
+                SwipeToDelete(onDelete = { onDelete(e) }) { action ->
                     SheetRow(
                         tag = if (i == 0) "_" else "",
                         text = if (e.want.isEmpty()) e.have else "${e.have} → ${e.want}",
                         below = e.result,
+                        modifier = action,
                         onClick = { onRestore(e) },
                     )
                 }
@@ -826,9 +900,9 @@ internal fun EmptyListText(text: Int) {
 
 /** An optional tag column and the text, with an optional second line below it. */
 @Composable
-private fun SheetRow(tag: String?, text: String, below: String?, onClick: () -> Unit) {
+private fun SheetRow(tag: String?, text: String, below: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -842,13 +916,13 @@ private fun SheetRow(tag: String?, text: String, below: String?, onClick: () -> 
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(text, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, fontFamily = FontFamily.Monospace, maxLines = compactLines(), overflow = TextOverflow.Ellipsis)
             if (below != null) {
                 Text(
                     below,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = compactLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
             }
