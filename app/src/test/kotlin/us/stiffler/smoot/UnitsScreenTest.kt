@@ -2,7 +2,9 @@ package us.stiffler.smoot
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isSelectable
@@ -701,5 +703,31 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("ft") and hasText("foot"), 10_000)
         rule.onNode(hasText("ft") and hasText("foot")).performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("2lbf*ft"), 10_000)
+    }
+
+    /** Swapping isn't typing: the focused field's new text must not open its menu (#27). */
+    @Test
+    fun swapDoesNotOpenSuggestions() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        val ftSuggestion = hasText("ft") and hasText("foot")
+        haveField().performTextInput("3 ft")
+        // Leave the cursor in "You want" with its menu closed by a pick.
+        wantField().performTextInput("lb")
+        rule.waitUntilAtLeastOneExists(hasText("lbf") and hasText("lb force"), 10_000)
+        rule.onNode(hasText("lbf") and hasText("lb force")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("lbf"), 10_000)
+        rule.waitForIdle()
+        rule.onNode(ftSuggestion).assertDoesNotExist()
+
+        rule.onNode(hasContentDescription("Swap")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("You want") and hasText("3 ft"), 10_000)
+        haveField().assert(hasText("lbf"))
+        wantField().assertIsFocused()
+        rule.waitForIdle()
+        rule.onNode(ftSuggestion).assertDoesNotExist()
+
+        // Typing after the swap still suggests names.
+        wantField().performTextInput("*f")
+        rule.waitUntilAtLeastOneExists(ftSuggestion, 10_000)
     }
 }
