@@ -97,6 +97,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   fetched at most daily (the server's schedule), the index monthly after BLS publishes, and a
   price that can't be fetched keeps its previous value. The bundled files stay as the fallback.
   Settings are saved.
+- **Help** (question mark icon): one page from the basic workflow through temperatures, compound units,
+  unit lists, variables and history to unit systems and online data. Tap an example to try it.
 - Errors point at the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi
