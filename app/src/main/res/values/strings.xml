@@ -6,6 +6,7 @@
     <string name="you_want_hint">Leave blank to see the definition</string>
     <string name="swap">Swap</string>
     <string name="clear">Clear</string>
+    <string name="clear_both">Clear both fields</string>
     <string name="history">History</string>
     <string name="clear_history_confirm">Clear all history?</string>
     <string name="clear_all">Clear all</string>
