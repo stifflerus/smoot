@@ -303,12 +303,18 @@ class Units(
     fun reducedForm(expr: String): String? =
         processUnitValue(clean(expr), StringBuilder(), Answer.Field.HAVE)?.let { unitString(it) }
 
+    /** What the parameters of the function [name] accept, a line for each, such as "defined for x >= -459.67". */
+    fun parameterNotes(name: String): List<String> {
+        val f = db.function(name) ?: return emptyList()
+        return f.forward.params.flatMap { p -> StringBuilder().also { showParameter(p, it) }.lines().map(String::trim).filter(String::isNotEmpty) }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** C's deftext: compact output (`-c`, `-t`) leaves out the "Definition: " label. */
     private val defText get() = if (verbose > 0) DEFTEXT else ""
 
-    private fun fmt(v: Double) = CNumbers.format(v, format, precision)
+    internal fun fmt(v: Double) = CNumbers.format(v, format, precision)
 
     private fun StringBuilder.finish() = toString().trimEnd('\n')
 

@@ -17,6 +17,7 @@ import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
 import us.stiffler.smoot.core.Database
 import us.stiffler.smoot.core.NumberFormat
+import us.stiffler.smoot.core.UnitCatalog
 import us.stiffler.smoot.core.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -142,6 +143,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         private set
     private var matching: Job? = null
 
+    /** Everything in the loaded database with its notes, for browsing, or null until [loadCatalog] has read it. */
+    var catalog by mutableStateOf<UnitCatalog?>(null)
+        private set
+
     init {
         viewModelScope.launch {
             // Changing the unit system, or US to British units, reloads the database; collectLatest cancels the
@@ -158,6 +163,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
                 val r = records
                 completer = null
+                catalog = null
                 compatible = null
                 status = DatabaseStatus.Loading
                 var names: Completer? = null
@@ -490,6 +496,41 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         matching = viewModelScope.launch {
             matches = if (names == null || word == null) emptyList() else withContext(Dispatchers.Default) { names.list(word, fitting) }
         }
+    }
+
+    /** Reads the notes in the database for [catalog], once it is loaded. They are only needed for browsing. */
+    suspend fun loadCatalog() {
+        val u = units ?: return
+        if (catalog != null) return
+        val read = withContext(engineDispatcher) { UnitCatalog(u) }
+        if (units === u) catalog = read
+    }
+
+    suspend fun searchCatalog(from: UnitCatalog, text: String, kinds: Set<UnitCatalog.Kind>): List<UnitCatalog.Match> =
+        withContext(Dispatchers.Default) { from.search(text, kinds) }
+
+    /** All about the [name] of a unit, prefix (with its dash), function or unit list, or null if there is none. */
+    suspend fun unitDetails(from: UnitCatalog, name: String): UnitCatalog.Details? {
+        val options = EngineOptions.from(settings)
+        val u = units ?: return null
+        return withContext(engineDispatcher) {
+            options.applyTo(u)
+            from.find(name)?.let(from::details)
+        }
+    }
+
+    /**
+     * Puts [entry] in [field] in place of what was there, and records the query that makes. A
+     * function in "You have" still needs its input; returns true if so, for the field to be opened.
+     */
+    fun use(entry: UnitCatalog.Entry, field: Answer.Field): Boolean {
+        freeze()
+        val needsInput = field == Answer.Field.HAVE &&
+            entry.kind in setOf(UnitCatalog.Kind.FUNCTION, UnitCatalog.Kind.TABLE, UnitCatalog.Kind.BUILTIN_FUNCTION)
+        val text = if (needsInput) "${entry.typed}()" else entry.typed
+        if (field == Answer.Field.HAVE) onHaveChange(text) else onWantChange(text)
+        if (!needsInput) freeze()
+        return needsInput
     }
 
     fun clearMatches() {

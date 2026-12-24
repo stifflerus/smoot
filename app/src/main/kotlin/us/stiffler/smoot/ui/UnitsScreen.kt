@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.ContentCopy
@@ -42,7 +43,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +76,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +97,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
@@ -134,14 +136,26 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp: () -> Unit = {}, onOpenVariables: () -> Unit = {}) {
+fun UnitsScreen(
+    vm: UnitsViewModel,
+    onOpenSettings: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
+    onOpenVariables: () -> Unit = {},
+    onOpenUnits: () -> Unit = {},
+    /** The field to open right away for typing, if any. */
+    startIn: Answer.Field? = null,
+) {
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val copiedText = stringResource(R.string.copied)
     // The field open on its own page for typing, or null on the main screen.
-    var editing by rememberSaveable { mutableStateOf<Answer.Field?>(null) }
+    var editing by rememberSaveable { mutableStateOf(startIn) }
+    // The suggestion whose details are open over the field's page. The holder keeps what that page
+    // remembers, such as the cursor, meanwhile.
+    var details by rememberSaveable { mutableStateOf<String?>(null) }
+    val fieldPages = rememberSaveableStateHolder()
     var confirmClearHistory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
 
@@ -162,22 +176,30 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
     }
 
     editing?.let { field ->
+        details?.let {
+            UnitDetailsScreen(vm, it, onBack = { details = null }, onUse = null)
+            return
+        }
         key(field) {
-            FieldPage(
-                vm,
-                field,
-                onNext = { editing = Answer.Field.WANT },
-                onClose = closeEditor,
-            )
+            fieldPages.SaveableStateProvider(field.name) {
+                FieldPage(
+                    vm,
+                    field,
+                    onNext = { fieldPages.removeState(field.name); editing = Answer.Field.WANT },
+                    onClose = { fieldPages.removeState(field.name); closeEditor() },
+                    onDetails = { details = it },
+                )
+            }
         }
         return
     }
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    TooltipIconButton(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.units), onClick = { vm.freeze(); onOpenUnits() })
                     TooltipIconButton(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help), onClick = onOpenHelp)
                     TooltipIconButton(Icons.Filled.Settings, stringResource(R.string.settings), onClick = openSettings)
                 },
@@ -328,11 +350,15 @@ private fun FieldPage(
     field: Answer.Field,
     onNext: () -> Unit,
     onClose: () -> Unit,
+    onDetails: (String) -> Unit,
 ) {
     val isHave = field == Answer.Field.HAVE
     val title = stringResource(if (isHave) R.string.you_have else R.string.you_want)
     val text = if (isHave) vm.have else vm.want
-    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { 
+        // A function that was put in without its input is ready for it.
+        mutableStateOf(TextFieldValue(text, TextRange(if (text.endsWith("()")) text.length - 1 else text.length)))
+    }
     val change = { new: TextFieldValue ->
         val edited = new.text != value.text
         value = new
@@ -390,7 +416,7 @@ private fun FieldPage(
                     .semantics { contentDescription = title }
                     .errorMessage(error?.let { errorParts(it).message }),
             )
-            NameList(vm, value, fitting = !isHave, onReplace = replace, Modifier.fillMaxWidth().weight(1f))
+            NameList(vm, value, fitting = !isHave, onReplace = replace, Modifier.fillMaxWidth().weight(1f), onDetails = onDetails)
         }
     }
 }
@@ -402,7 +428,8 @@ private fun FieldPage(
  * [fitting], for "You want", units that fit "You have" come before the others, and all of them are
  * listed while the field is empty. Picking a name replaces only that word, followed by a space,
  * which ends the word and so clears the list, or for a built-in function by parentheses. Between words, `_` and the variables are in one line
- * at the top. [exclude] is a variable to leave out: the one whose value is being typed.
+ * at the top. [exclude] is a variable to leave out: the one whose value is being typed. Holding a unit
+ * calls [onDetails], if given, with its name.
  */
 @Composable
 internal fun NameList(
@@ -412,6 +439,7 @@ internal fun NameList(
     onReplace: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
     exclude: String? = null,
+    onDetails: ((String) -> Unit)? = null,
 ) {
     val cursor = value.selection.start
     val word = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
@@ -474,7 +502,8 @@ internal fun NameList(
                 // A variable that fits is among the compatible names, which come without its value.
                 val variable = variables.firstOrNull { it.name == s.name }
                 val kind = if (variable != null) R.string.kind_variable else kindLabel(s.kind)
-                NameRow(name, variable?.expression ?: s.definition, kind?.let { stringResource(it) }) { pick(s) }
+                val hold = if (onDetails == null || variable != null) null else { { onDetails(name) } }
+                NameRow(name, AnnotatedString(variable?.expression ?: s.definition), kind?.let { stringResource(it) }, onHold = hold) { pick(s) }
             }
         }
     }
@@ -492,11 +521,26 @@ internal fun typed(old: TextFieldValue, new: TextFieldValue): TextFieldValue =
 private fun matchesVariable(name: String, word: String) =
     name.startsWith(word, ignoreCase = true) || name.drop(1).startsWith(word, ignoreCase = true)
 
-/** A unit or variable: its name, its definition below, and at the end what [kind] it is. */
 @Composable
-internal fun NameRow(name: String, definition: String, kind: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun NameRow(name: String, definition: String, kind: String?, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    NameRow(name, AnnotatedString(definition), kind, modifier, onClick = onClick)
+
+/** A unit or variable: its name, its definition below, and at the end what [kind] it is. Holding it calls [onHold], which shows its details. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun NameRow(
+    name: String,
+    definition: AnnotatedString,
+    kind: String?,
+    modifier: Modifier = Modifier,
+    onHold: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val clicks = if (onHold == null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.combinedClickable(
+        role = Role.Button, onLongClickLabel = stringResource(R.string.show_details), onLongClick = onHold, onClick = onClick,
+    )
     Row(
-        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().then(clicks).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -571,7 +615,7 @@ private fun errorParts(r: ResultView): ErrorParts {
 }
 
 @Composable
-private fun ListHeading(text: String) {
+internal fun ListHeading(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,

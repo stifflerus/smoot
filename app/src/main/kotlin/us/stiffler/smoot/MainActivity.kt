@@ -6,12 +6,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import us.stiffler.smoot.core.Answer
 import us.stiffler.smoot.ui.HelpScreen
 import us.stiffler.smoot.ui.SettingsScreen
+import us.stiffler.smoot.ui.UnitBrowserScreen
 import us.stiffler.smoot.ui.UnitsScreen
 import us.stiffler.smoot.ui.SmootTheme
 import us.stiffler.smoot.ui.VariablesScreen
@@ -28,6 +32,9 @@ class MainActivity : ComponentActivity() {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 var showHelp by rememberSaveable { mutableStateOf(false) }
                 var showVariables by rememberSaveable { mutableStateOf(false) }
+                var showUnits by rememberSaveable { mutableStateOf(false) }
+                // The field to open on return to the main screen, for a function that needs its input.
+                var startIn by remember { mutableStateOf<Answer.Field?>(null) }
                 if (showSettings) {
                     BackHandler { showSettings = false }
                     SettingsScreen(
@@ -45,12 +52,24 @@ class MainActivity : ComponentActivity() {
                     )
                 } else if (showVariables) {
                     VariablesScreen(vm, onBack = { showVariables = false })
+                } else if (showUnits) {
+                    UnitBrowserScreen(
+                        vm,
+                        onBack = { showUnits = false },
+                        onUse = { entry, field ->
+                            if (vm.use(entry, field)) startIn = field
+                            showUnits = false
+                        },
+                    )
                 } else {
+                    LaunchedEffect(Unit) { startIn = null }
                     UnitsScreen(
                         vm,
                         onOpenSettings = { showSettings = true },
                         onOpenHelp = { showHelp = true },
                         onOpenVariables = { showVariables = true },
+                        onOpenUnits = { showUnits = true },
+                        startIn = startIn,
                     )
                 }
             }

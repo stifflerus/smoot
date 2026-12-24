@@ -44,6 +44,16 @@ class Database private constructor() {
     internal val functions = HashMap<String, UnitFunction>(1024)
     internal val aliases = LinkedHashMap<String, UnitListAlias>()
 
+    /** Where a definition is: the data file, and the first line of it, counted from 1. */
+    internal class Origin(val file: String, val line: Int)
+
+    /** Where the definition in use of each name is, for its comments. A prefix is under its name with a dash. */
+    internal val origins = HashMap<String, Origin>(8192)
+
+    /** Reads a data file again by name. */
+    internal var openFile: (String) -> String? = { null }
+        private set
+
     /** Lines from `!message` commands, in order. */
     val messages = mutableListOf<String>()
 
@@ -179,7 +189,8 @@ class Database private constructor() {
                     "unitlist" -> {
                         val (aname, adef) = splitLine(toks.rest() ?: "")
                         if (aname == null || adef == null) err("error in units file '$name' line $startLine")
-                        else if (!newAlias(aname, adef, startLine, name)) ok = false
+                        else if (newAlias(aname, adef, startLine, name)) origins[aname] = Origin(name, startLine)
+                        else ok = false
                     }
                     "include" -> {
                         if (depth > MAX_INCLUDE) {
@@ -216,7 +227,7 @@ class Database private constructor() {
                 unitName.contains('(') -> newFunction(unitName, unitDef, startLine, name)
                 else -> newUnit(unitName, unitDef, startLine, name, userUnit = false)
             }
-            if (!good) ok = false
+            if (good) origins[unitName.substringBefore('[').substringBefore('(')] = Origin(name, startLine) else ok = false
         }
         return ok
     }
@@ -657,6 +668,7 @@ class Database private constructor() {
             utf8: Boolean = true,
         ): Database {
             val db = Database()
+            db.openFile = opener
             db.readFile(mainFile, opener, LoadState(env.toMutableMap(), locale, utf8), 0)
             return db
         }
