@@ -37,6 +37,38 @@ class CompleterTest {
         assertEquals(Completer.Kind.UNIT_LIST, completer.complete("time").first { it.name == "time" }.kind)
     }
 
+    @Test fun includesBuiltInFunctions() {
+        assertEquals("sqrt", names("sqr").first())
+        assertEquals("sin", names("sin").first())
+        val sqrt = completer.list("sqr", null).first()
+        assertEquals(Completer.Suggestion("sqrt", Completer.Kind.BUILTIN_FUNCTION, "square root"), sqrt)
+        assertEquals(BuiltinFunction.byName.keys + setOf("sqrt", "cuberoot"), BuiltinFunction.descriptions.keys)
+        for (name in BuiltinFunction.descriptions.keys) {
+            assertEquals(listOf(Completer.Kind.BUILTIN_FUNCTION), completer.list(name, null).filter { it.name == name }.map { it.kind }, name)
+            // Why they get parentheses: the name alone is an error in either field.
+            assertTrue(units.convert(name, commit = false).isError, name)
+            assertTrue(units.convert("1", name, commit = false).isError, name)
+            assertTrue(!units.convert("$name(1)", commit = false).text.contains("Parse error"), name)
+        }
+    }
+
+    @Test fun aPickedBuiltInFunctionGetsParentheses() {
+        fun pick(text: String, cursor: Int) =
+            Completer.insertPicked(text, cursor, Completer.Suggestion("sqrt", Completer.Kind.BUILTIN_FUNCTION, ""))
+        assertEquals("sqrt()" to 5, pick("sqr", 3))
+        assertEquals("2 sqrt() + 1" to 7, pick("2 sq + 1", 4))
+        // Parentheses already there are used.
+        assertEquals("sqrt(9 m^2)" to 5, pick("sq(9 m^2)", 2))
+        assertEquals("sqrt (9)" to 6, pick("sq (9)", 2))
+    }
+
+    @Test fun aClosingParenthesisIsNotDoubled() {
+        assertTrue(Completer.closesTwice("sqrt(9)", 6, "sqrt(9))"))
+        assertTrue(!Completer.closesTwice("((9)", 3, "((9))")) // still needed
+        assertTrue(!Completer.closesTwice("sqrt(9)", 6, "sqrt(92)"))
+        assertTrue(!Completer.closesTwice("sqrt(9)", 7, "sqrt(9))")) // none after the cursor
+    }
+
     @Test fun completesUnitsAfterAPrefix() {
         val s = completer.complete("kilosec").first()
         assertEquals("kilosecond", s.name)

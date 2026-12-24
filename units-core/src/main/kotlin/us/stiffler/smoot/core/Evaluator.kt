@@ -606,6 +606,24 @@ class BuiltinFunction(val name: String, val type: Type, val fn: (Double) -> Doub
         )
         val byName = all.associateBy { it.name }
 
+        /** What each function gives, by name, with the two roots, which also work on units. */
+        val descriptions = mapOf(
+            "sqrt" to "square root", "cuberoot" to "cube root",
+            "sin" to "sine", "cos" to "cosine", "tan" to "tangent",
+            "secant" to "secant", "csc" to "cosecant", "cot" to "cotangent",
+            "asin" to "inverse sine", "acos" to "inverse cosine", "atan" to "inverse tangent",
+            "asecant" to "inverse secant", "acsc" to "inverse cosecant", "acot" to "inverse cotangent",
+            "sinh" to "hyperbolic sine", "cosh" to "hyperbolic cosine", "tanh" to "hyperbolic tangent",
+            "sech" to "hyperbolic secant", "csch" to "hyperbolic cosecant", "coth" to "hyperbolic cotangent",
+            "asinh" to "inverse hyperbolic sine", "acosh" to "inverse hyperbolic cosine",
+            "atanh" to "inverse hyperbolic tangent", "asech" to "inverse hyperbolic secant",
+            "acsch" to "inverse hyperbolic cosecant", "acoth" to "inverse hyperbolic cotangent",
+            "ln" to "natural logarithm", "log" to "base 10 logarithm", "exp" to "e to a power",
+            "round" to "nearest whole number", "floor" to "round down", "ceil" to "round up",
+            "factorial" to "factorial", "Gamma" to "gamma function", "lnGamma" to "natural logarithm of the gamma function",
+            "erf" to "error function", "erfc" to "complementary error function",
+        )
+
         private fun selfChecking(name: String, type: Type, fn: (Double) -> Double) = BuiltinFunction(name, type, fn, checksItself = true)
 
         /** [fn] of [x], with the error C's math library would report. */
