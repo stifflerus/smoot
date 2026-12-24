@@ -413,15 +413,16 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(shows("yard"), 10_000)
         rule.waitUntilAtLeastOneExists(hasText("1 yard"), 10_000)
 
-        // Within an expression a name need not fit "You have" by itself, and the page stays open.
+        // Within an expression a name need not fit "You have" by itself, but picking it closes the page too.
         wantField().open()
         wantField().editor.performTextReplacement("m/ye")
         rule.waitUntilAtLeastOneExists(suggestion("year", "tropicalyear"), 10_000)
         rule.onNode(hasText("Compatible with 3 ft")).assertDoesNotExist()
         rule.onNode(suggestion("year", "tropicalyear")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("m/year"), 10_000)
+        rule.waitUntilAtLeastOneExists(shows("m/year"), 10_000)
 
         // System Back returns too, keeping the text.
+        wantField().open()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntilAtLeastOneExists(shows("m/year"), 10_000)
 
@@ -706,17 +707,44 @@ class UnitsScreenTest {
     @Test
     fun suggestionsWorkInsideExpressions() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        haveField().open()
-        val have = haveField().editor
         // After an operator, and for a number written against a unit: "2lbf" completes "lbf".
-        have.performTextInput("ft*2lb")
+        haveField().open()
+        haveField().editor.performTextInput("ft*2lb")
         rule.waitUntilAtLeastOneExists(suggestion("lbf", "lb force"), 10_000)
         rule.onNode(suggestion("lbf", "lb force")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("ft*2lbf"), 10_000)
-        have.performTextInput("*f")
+        rule.waitUntilAtLeastOneExists(shows("ft*2lbf"), 10_000)
+        haveField().open()
+        haveField().editor.performTextInput("*f")
         rule.waitUntilAtLeastOneExists(suggestion("ft", "foot"), 10_000)
         rule.onNode(suggestion("ft", "foot")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("ft*2lbf*ft"), 10_000)
+        rule.waitUntilAtLeastOneExists(shows("ft*2lbf*ft"), 10_000)
+    }
+
+    /**
+     * A keyboard keeps the word being typed as unfinished ("composing") text, and hands it back when
+     * the page closes. That must not undo the pick.
+     */
+    @Test
+    fun pickingAUnitReplacesTheWordTheKeyboardIsComposing() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        for (field in listOf(haveField(), wantField())) {
+            field.open()
+            val keyboard = keyboard()
+            rule.runOnUiThread { keyboard.setComposingText("jou", 1) }
+            rule.waitUntilAtLeastOneExists(suggestion("joule", "N m"), 10_000)
+            rule.onNode(suggestion("joule", "N m")).performClick()
+            rule.runOnUiThread { keyboard.finishComposingText() }
+            rule.waitForIdle()
+            rule.onNode(hasContentDescription("${field.label}: joule")).assertExists()
+        }
+    }
+
+    /** The connection an on-screen keyboard would type through. */
+    private fun keyboard(): android.view.inputmethod.InputConnection {
+        fun find(v: android.view.View): android.view.inputmethod.InputConnection? =
+            v.onCreateInputConnection(android.view.inputmethod.EditorInfo())
+                ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        return rule.runOnUiThread<android.view.inputmethod.InputConnection?> { find(rule.activity.window.decorView) }!!
     }
 
     /** A recorded query's result is kept, not worked out again, but only while it is on screen. */

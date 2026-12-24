@@ -338,7 +338,7 @@ private fun FieldButton(label: String, text: String, error: ResultView?, onClick
  *
  * The list holds names starting with or containing the word at the cursor. For "You want" those
  * that fit "You have" come first, and all of them are listed while the field is empty. Picking
- * one replaces only that word, and closes the page unless there is likely more to type.
+ * one replaces only that word and closes the page, unless it can't stand without more typing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -359,9 +359,13 @@ private fun FieldPage(
         onCursor(new)
         if (edited) { if (isHave) vm.onHaveChange(new.text) else vm.onWantChange(new.text) }
     }
+    // As the page closes, the text field reports the keyboard's unfinished word ("jou") once more,
+    // which would undo the pick ("joule") that closed it.
+    var closed by remember { mutableStateOf(false) }
+    val close = { done: Boolean -> closed = true; onClose(done) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus(); onCursor(value) }
-    BackHandler { onClose(false) }
+    BackHandler { close(false) }
 
     val cursor = value.selection.start
     val word = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
@@ -379,7 +383,7 @@ private fun FieldPage(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = { onClose(false) }) {
+                    IconButton(onClick = { close(false) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
@@ -393,7 +397,7 @@ private fun FieldPage(
             val next = isHave && vm.want.isBlank()
             OutlinedTextField(
                 value = value,
-                onValueChange = change,
+                onValueChange = { if (!closed) change(it) },
                 placeholder = { Text(stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint)) },
                 singleLine = true,
                 isError = error != null,
@@ -408,7 +412,7 @@ private fun FieldPage(
                     autoCorrectEnabled = false,
                     imeAction = if (next) ImeAction.Next else ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onNext = { onNext() }, onDone = { onClose(true) }),
+                keyboardActions = KeyboardActions(onNext = { closed = true; onNext() }, onDone = { close(true) }),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
                     .semantics { contentDescription = title },
@@ -455,8 +459,9 @@ private fun FieldPage(
                         SuggestionRow(s) {
                             val (newText, newCursor) = Completer.replaceWord(value.text, cursor, s.name)
                             change(TextFieldValue(newText, TextRange(newCursor)))
-                            val moreToType = !whole || s.kind == Completer.Kind.PREFIX || isHave && s.kind == Completer.Kind.FUNCTION
-                            if (!moreToType) onClose(false)
+                            // A prefix needs a unit, and a function in "You have" its argument.
+                            val moreToType = s.kind == Completer.Kind.PREFIX || isHave && s.kind == Completer.Kind.FUNCTION
+                            if (!moreToType) close(false)
                         }
                     }
                 }
