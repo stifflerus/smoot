@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -57,6 +59,7 @@ class UnitsScreenTest {
         rule.onNode(hasText("(1 / 0.010936133) cm")).assertExists()
         wantField().performImeAction()
         rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        rule.onNode(suggestion("cm", "centi- m")).assertExists() // recording the query keeps the compatible units
         rule.onRoot().captureRoboImage("screenshots/02_conversion.png")
 
         haveField().performTextReplacement("tempF(75)")
@@ -82,7 +85,8 @@ class UnitsScreenTest {
 
         haveField().performTextReplacement("furlong")
         wantField().performTextReplacement("")
-        rule.onNode(hasContentDescription("Compatible units")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Compatible with furlong"), 10_000)
+        rule.onNode(hasContentDescription("compatible units", substring = true)).performClick()
         rule.waitUntilAtLeastOneExists(hasText("Units compatible with furlong"), 10_000)
         rule.onNode(hasText("Filter")).performTextInput("parsec")
         rule.waitUntilAtLeastOneExists(hasText("parsec"), 10_000)
@@ -352,30 +356,74 @@ class UnitsScreenTest {
     }
 
     @Test
-    fun searchesUnitsAndFillsTheFieldItWasOpenedFrom() {
+    fun searchFillsTheFieldUsedLastOrTheOnePicked() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("2 brgallon")
 
-        rule.onNode(hasContentDescription("Search units for You want")).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("Search units for “You want”"), 10_000)
+        // It is aimed at the field typed in last; the switch changes that.
+        rule.onNode(hasContentDescription("Search units")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Unit name contains"), 10_000)
+        rule.onNode(target("You have")).assertIsSelected()
+        rule.onNode(target("You want")).performClick().assertIsSelected()
         rule.onNode(hasText("Unit name contains")).performTextInput("gallon")
         rule.waitUntilAtLeastOneExists(hasText("usgallon") and hasText("231 in^3"), 10_000)
         rule.onNode(hasText("brgallon") and hasText("4.54609 l")).assertExists() // name and definition
         rule.onRoot().captureRoboImage("screenshots/07_search.png")
 
         rule.onNode(hasText("usgallon") and hasText("231 in^3")).performClick()
-        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Search units for “You want”")).fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Unit name contains")).fetchSemanticsNodes().isEmpty() }
         rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
         rule.onNode(hasSetTextAction() and hasText("2 brgallon")).assertExists()
         rule.waitUntilAtLeastOneExists(hasText("2.4018999 usgallon"), 10_000)
 
-        // Opened from "You have", the pick replaces "You have" instead.
-        rule.onNode(hasContentDescription("Search units for You have")).performClick()
+        // Without the switch the pick replaces the field used last, here "You have".
+        haveField().performClick()
+        rule.onNode(hasContentDescription("Search units")).performClick()
+        rule.onNode(target("You have")).assertIsSelected()
         rule.onNode(hasText("Unit name contains")).performTextInput("fortnight")
         rule.waitUntilAtLeastOneExists(hasText("fortnight") and hasText("14 day"), 10_000)
         rule.onNode(hasText("fortnight") and hasText("14 day")).performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("fortnight"), 10_000)
         rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
+    }
+
+    /** One side of the search sheet's "You have / You want" switch. */
+    private fun target(label: String) = hasText(label) and isSelectable()
+
+    private fun suggestion(name: String, definition: String) = hasText(name) and hasText(definition) and hasClickAction()
+
+    @Test
+    fun suggestsCompatibleUnitsForYouWant() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        // Focusing the empty field is enough to see everyday units that fit.
+        wantField().performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Compatible with 3 ft"), 10_000)
+        rule.onNode(suggestion("km", "kilo- m")).assertExists()
+        rule.onRoot().captureRoboImage("screenshots/20_compatible_suggestions.png")
+
+        // While typing they come first, with the rest below.
+        wantField().performTextInput("y")
+        rule.waitUntilAtLeastOneExists(hasText("Other units"), 10_000)
+        val yard = rule.onNode(suggestion("yd", "yard")).fetchSemanticsNode().boundsInRoot
+        val other = rule.onNode(hasText("Other units")).fetchSemanticsNode().boundsInRoot
+        val year = rule.onNode(suggestion("year", "tropicalyear")).fetchSemanticsNode().boundsInRoot
+        assertTrue(yard.bottom <= other.top && other.bottom <= year.top)
+        rule.onRoot().captureRoboImage("screenshots/21_compatible_first.png")
+        rule.onNode(suggestion("yd", "yard")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("1 yd"), 10_000)
+
+        // Within an expression a name need not fit "You have" by itself.
+        wantField().performTextReplacement("m/y")
+        rule.waitUntilAtLeastOneExists(suggestion("year", "tropicalyear"), 10_000)
+        rule.onNode(hasText("Compatible with 3 ft")).assertDoesNotExist()
+
+        // Without a valid "You have" nothing is known to fit.
+        wantField().performTextReplacement("")
+        haveField().performTextReplacement("3 ft +")
+        wantField().performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Parse error", substring = true), 10_000)
+        rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
     }
 
     @Test

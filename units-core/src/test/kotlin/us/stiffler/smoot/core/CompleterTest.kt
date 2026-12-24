@@ -6,7 +6,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CompleterTest {
-    private val completer = Completer(Database.loadBundled(locale = "en_US"))
+    private val db = Database.loadBundled(locale = "en_US")
+    private val completer = Completer(db)
+    private val units = Units(db)
 
     private fun names(prefix: String) = completer.complete(prefix).map { it.name }
 
@@ -71,6 +73,52 @@ class CompleterTest {
         assertEquals("furlongs per fortnight + 1" to 22, Completer.replaceWord("furlongs per fo + 1", 14, "fortnight"))
         assertEquals("tempF(75)" to 5, Completer.replaceWord("tem(75)", 3, "tempF"))
         assertEquals("2lbf*ft" to 4, Completer.replaceWord("2lb*ft", 3, "lbf"))
+    }
+
+    private fun fitting(prefix: String, have: String) = completer.complete(prefix, units.compatible(have)!!)
+
+    @Test fun everydayUnitsExist() {
+        assertEquals(emptyList(), EVERYDAY_UNITS.filter { units.convert(it, commit = false).isError })
+    }
+
+    @Test fun listsEverydayCompatibleUnitsBeforeTyping() {
+        assertEquals(listOf("m", "ft", "in", "cm", "mm", "km", "mile", "yd"), fitting("", "3 ft").map { it.name })
+        assertEquals("kilo- m", fitting("", "3 ft").first { it.name == "km" }.definition)
+        assertEquals(listOf("tempC", "tempF"), fitting("", "tempF(75)").map { it.name }.take(2))
+        // Beyond the everyday ones, the names the data files use most, without dimension names.
+        val area = fitting("", "1 acre")
+        assertEquals(8, area.size)
+        assertTrue(area.all { it.compatible } && area.none { it.name == "AREA" })
+    }
+
+    @Test fun ranksCompatibleUnitsFirst() {
+        val y = fitting("y", "3 ft")
+        assertEquals(listOf("yd", "yard"), y.filter { it.compatible }.map { it.name })
+        assertEquals(listOf("yd", "yard"), y.take(2).map { it.name })
+        assertTrue(y.any { it.name == "year" && !it.compatible })
+        assertEquals(y.size, y.distinctBy { it.name }.size)
+        // Prefixed units count too, and an exact match leads.
+        assertEquals("cm", fitting("cm", "3 ft").first().name)
+        assertTrue(fitting("kilomet", "3 ft").first { it.name == "kilometer" }.compatible)
+        assertTrue(fitting("kilosec", "3 ft").none { it.compatible })
+    }
+
+    @Test fun compatibleUnitsNeedAValidExpression() {
+        assertNull(units.compatible("3 ft +"))
+        assertTrue("furlong" in units.compatible("3 ft")!!.names)
+        assertTrue("acre" !in units.compatible("3 ft")!!.names)
+        // Variables come and go after the names were first measured.
+        units.defineVariable("_len", "2 m")
+        assertTrue("_len" in units.compatible("3 ft")!!.names)
+        units.removeVariable("_len")
+        assertTrue("_len" !in units.compatible("3 ft")!!.names)
+    }
+
+    @Test fun tellsAWholeUnitFromPartOfAnExpression() {
+        for (text in listOf("", "cm", "3 cm", "2.5cm", "ft;in")) assertTrue(Completer.isWholeUnit(text, text.length), text)
+        assertTrue(Completer.isWholeUnit("ft;in", 1))
+        for (text in listOf("m/s", "kg m", "2 (ft", "ft + in")) assertTrue(!Completer.isWholeUnit(text, text.length), text)
+        assertTrue(!Completer.isWholeUnit("m/s", 1))
     }
 
     @Test fun isFast() {

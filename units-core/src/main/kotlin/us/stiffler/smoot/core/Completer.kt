@@ -19,6 +19,8 @@ class Completer(private val db: Database) {
         val kind: Kind,
         /** The definition as written in the data file, or a short description. */
         val definition: String,
+        /** Whether it is conformable with the units passed to [complete]. */
+        val compatible: Boolean = false,
     )
 
     private class Entry(val name: String, val lower: String, val kind: Kind, val uses: Int)
@@ -45,11 +47,37 @@ class Completer(private val db: Database) {
         entries = list
     }
 
+    /**
+     * Up to [limit] names starting with [prefix], those in [compatible] first (everyday ones
+     * leading), then the others in whatever room is left. An empty prefix gives the best known
+     * compatible names.
+     */
+    fun complete(prefix: String, compatible: Compatible, limit: Int = 8): List<Suggestion> {
+        val everyday = compatible.everyday.filter { it.startsWith(prefix) }
+        val exactFirst = everyday.filter { it == prefix } + everyday.filter { it != prefix }
+        val rest = if (prefix.isEmpty()) {
+            entries.filter { it.name in compatible.names && !isDimensionName(it.name) }
+                .sortedWith(compareByDescending<Entry> { it.uses }.thenBy { it.name.length }.thenBy { it.name })
+                .take(limit).map(::suggestion)
+        } else {
+            complete(prefix, limit) { it in compatible.names }
+        }
+        val fitting = (exactFirst.map(::suggestion) + rest).distinctBy { it.name }.take(limit).map { it.copy(compatible = true) }
+        val seen = fitting.mapTo(HashSet()) { it.name }
+        return (fitting + complete(prefix, limit).filter { it.name !in seen }).take(limit)
+    }
+
+    /** `LENGTH`, `AREA`, ...: names the data files give to dimensions, for use in definitions. */
+    private fun isDimensionName(name: String) = name.length >= 4 && name.all { it in 'A'..'Z' || it == '_' }
+
     /** Up to [limit] names starting with [prefix], best first. Empty for an empty prefix. */
-    fun complete(prefix: String, limit: Int = 8): List<Suggestion> {
+    fun complete(prefix: String, limit: Int = 8): List<Suggestion> = complete(prefix, limit) { true }
+
+    /** [complete] with only the names (without a prefix such as `kilo`) that [accept] passes. */
+    private fun complete(prefix: String, limit: Int, accept: (String) -> Boolean): List<Suggestion> {
         if (prefix.isEmpty()) return emptyList()
         val lowerPrefix = prefix.lowercase()
-        val matches = entries.filter { it.lower.startsWith(lowerPrefix) }
+        val matches = entries.filter { it.lower.startsWith(lowerPrefix) && accept(it.name) }
         val ranked = matches.sortedWith(
             compareBy<Entry> { if (it.name.startsWith(prefix)) 0 else 1 }
                 .thenBy { if (it.name == prefix) 0 else 1 }
@@ -57,14 +85,14 @@ class Completer(private val db: Database) {
                 .thenBy { it.name.length }
                 .thenBy { it.name },
         )
-        val result = ranked.take(limit).mapTo(ArrayList()) { Suggestion(it.name, it.kind, describe(it)) }
+        val result = ranked.take(limit).mapTo(ArrayList(), ::suggestion)
         // "kilosec": a prefix followed by the start of a unit name completes to "kilosecond".
         if (result.size < limit) {
             val seen = result.mapTo(HashSet()) { it.name }
             for (p in prefixesByLength) {
                 if (result.size >= limit) break
                 if (prefix.length <= p.length || !prefix.startsWith(p)) continue
-                for (unit in complete(prefix.substring(p.length), limit)) {
+                for (unit in complete(prefix.substring(p.length), limit, accept)) {
                     // Skip what is already typed ("kilosec" from prefix kilo and unit sec).
                     if (unit.kind != Kind.UNIT || p + unit.name == prefix || !seen.add(p + unit.name)) continue
                     result += Suggestion(p + unit.name, Kind.UNIT, "$p- ${unit.definition}")
@@ -77,6 +105,19 @@ class Completer(private val db: Database) {
 
     /** Prefix names, longest first ("kilo" before "k"). */
     private val prefixesByLength = db.prefixes.keys.sortedByDescending { it.length }
+
+    private fun suggestion(e: Entry) = Suggestion(e.name, e.kind, describe(e))
+
+    private val byName by lazy { entries.associateBy { it.name } }
+
+    /** A name from the database, or a prefixed unit such as `km`, described as "kilo- m". */
+    private fun suggestion(name: String): Suggestion {
+        byName[name]?.let { return suggestion(it) }
+        val p = prefixesByLength.firstOrNull { name.startsWith(it) && name.substring(it.length) in db.units }
+            ?: return Suggestion(name, Kind.UNIT, "")
+        val long = db.prefixes[p]!!.trim().takeIf { it in db.prefixes } ?: p
+        return Suggestion(name, Kind.UNIT, "$long- ${name.substring(p.length)}")
+    }
 
     private fun describe(e: Entry): String = when (e.kind) {
         Kind.UNIT -> db.units[e.name]!!.let { if (it.contains('!')) "<primitive unit>" else it.trim() }
@@ -119,6 +160,18 @@ class Completer(private val db: Database) {
             val c = cursor.coerceIn(0, text.length)
             if (c <= word.first) return null
             return text.substring(word.first, c)
+        }
+
+        /**
+         * True if the word at [cursor] stands alone as a unit, perhaps with a number or in a unit
+         * list ("cm", "3 cm", "ft;in"), rather than being part of an expression such as "m/s",
+         * where it need not have the dimensions of the whole.
+         */
+        fun isWholeUnit(text: String, cursor: Int): Boolean {
+            val word = wordAt(text, cursor) ?: return text.isBlank()
+            val before = text.substring(0, word.first).substringAfterLast(';')
+            val after = text.substring(word.last + 1).substringBefore(';')
+            return after.isBlank() && LEADING_NUMBER.replace(before.trim(), "").isEmpty()
         }
 
         /**

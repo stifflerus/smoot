@@ -77,15 +77,17 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   first, in one scrolling line. Tap a chip to insert its name at the cursor; hold it to see its
   value, copy or delete it.
 - **Swap** is the large button between the fields.
-- **Compatible units** (the sliders icon in "You want") opens a bottom sheet listing units conformable with "You have"
-  (GNU units' `?`), with a filter. Tapping one fills "You want".
+- **Compatible units** (GNU units' `?`) lead the "You want" suggestions: tapping the empty field lists
+  everyday units conformable with "You have", and while typing, names that fit come before the others
+  (except inside an expression such as `m/s`, whose parts need not fit). **See all** at the top of the
+  menu opens a bottom sheet listing every one, with a filter. Tapping one fills "You want".
 - **Name suggestions** while typing: a dropdown under the field lists unit, prefix, function and
   unit-list names starting with the word at the cursor (GNU units completes names with Tab),
   commoner units first; prefixed units complete too (`kilosec` → `kilosecond`). Picking one
   replaces only that word.
-- **Search** (the magnifier in each field) lists every unit, function and unit list whose name
-  contains the text, with its definition (GNU units' `search`). Tapping one fills the field the
-  search was opened from.
+- **Search** (the magnifier in the top bar) lists every unit, function and unit list whose name
+  contains the text, with its definition (GNU units' `search`). Tapping one fills the field
+  used last; a You have / You want switch in the sheet changes that.
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
   Planck, Hartree: GNU units' `-u`; a banner above the fields names a non-SI system), result style (Full, i.e. `-v`, optionally without the reciprocal
   line as with `-1`; or Number only, i.e. `-t`, where copy gives just the number) and

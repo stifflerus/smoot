@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -55,6 +54,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
@@ -81,6 +83,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
@@ -108,6 +113,7 @@ import us.stiffler.smoot.ResultView
 import us.stiffler.smoot.UnitSystem
 import us.stiffler.smoot.UnitsViewModel
 import us.stiffler.smoot.core.Answer
+import us.stiffler.smoot.core.Compatible
 import us.stiffler.smoot.core.Completer
 import kotlinx.coroutines.launch
 
@@ -121,7 +127,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     val copiedText = stringResource(R.string.copied)
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    // The field a tapped variable goes into: the one focused, or else the last one focused.
+    // The field a tapped variable or a search result goes into: the one focused, or else the last one focused.
     var lastFocused by remember { mutableStateOf(Answer.Field.HAVE) }
     var insertion by remember { mutableStateOf<Insertion?>(null) }
     // The "You have" expression the save-as-variable dialog is open for.
@@ -129,6 +135,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     var confirmClearHistory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showVariables by remember { mutableStateOf(false) }
+    var showCompatible by remember { mutableStateOf(false) }
     var confirmClearVariables by remember { mutableStateOf(false) }
 
     // Moving on from a query records it in the history (#20): leaving the app...
@@ -155,6 +162,9 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    IconButton(onClick = { focusManager.clearFocus(); vm.openSearch(lastFocused) }) {
+                        Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_title))
+                    }
                     IconButton(onClick = openSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
                     }
@@ -180,6 +190,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
                     onFocused = { lastFocused = it },
                     onOpenHistory = { focusManager.clearFocus(); showHistory = true },
                     onOpenVariables = { focusManager.clearFocus(); showVariables = true },
+                    onShowCompatible = { focusManager.clearFocus(); showCompatible = true },
                 )
             }
             item {
@@ -246,12 +257,12 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
         ConfirmDialog(R.string.clear_variables_confirm, onConfirm = { vm.clearVariables(); confirmClearVariables = false }, onDismiss = { confirmClearVariables = false })
     }
 
-    vm.conformable?.let { list ->
-        ConformableSheet(
+    if (showCompatible) {
+        CompatibleSheet(
             have = vm.have.trim(),
-            entries = list,
-            onPick = { name -> vm.onWantChange(name); vm.dismissConformable() },
-            onDismiss = vm::dismissConformable,
+            entries = vm.compatible?.entries.orEmpty(),
+            onPick = { name -> vm.onWantChange(name); showCompatible = false },
+            onDismiss = { showCompatible = false },
         )
     }
 
@@ -260,6 +271,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             target = target,
             query = vm.searchQuery,
             results = vm.searchResults,
+            onTargetChange = vm::retargetSearch,
             onQueryChange = vm::onSearchQueryChange,
             onPick = vm::pickSearchResult,
             onDismiss = vm::dismissSearch,
@@ -278,6 +290,7 @@ private fun QueryFields(
     onFocused: (Answer.Field) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
+    onShowCompatible: () -> Unit,
 ) {
     val haveFocus = remember { FocusRequester() }
     val wantFocus = remember { FocusRequester() }
@@ -302,12 +315,6 @@ private fun QueryFields(
             focusRequester = haveFocus,
             isError = haveError != null,
             supportingText = { SupportingLine(haveError) },
-            trailingIcon = {
-                Row {
-                    SearchButton(R.string.search_have) { vm.openSearch(Answer.Field.HAVE) }
-                    ClearButton(vm.have.isNotEmpty()) { vm.onHaveChange("") }
-                }
-            },
             keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { wantFocus.requestFocus() }),
             modifier = Modifier.fillMaxWidth().focusRequester(haveFocus),
@@ -332,6 +339,9 @@ private fun QueryFields(
             text = vm.want,
             onTextChange = vm::onWantChange,
             completer = vm.completer,
+            compatible = vm.compatible,
+            compatibleWith = vm.have.trim(),
+            onShowCompatible = onShowCompatible,
             label = { Text(stringResource(R.string.you_want)) },
             placeholder = { Text(stringResource(R.string.you_want_hint)) },
             insertion = insertion?.takeIf { it.field == Answer.Field.WANT }?.name,
@@ -340,15 +350,6 @@ private fun QueryFields(
             focusRequester = wantFocus,
             isError = wantError != null,
             supportingText = { SupportingLine(wantError) },
-            trailingIcon = {
-                Row {
-                    IconButton(onClick = vm::loadConformable, enabled = vm.have.isNotBlank() && vm.status is DatabaseStatus.Ready) {
-                        Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.conformable))
-                    }
-                    SearchButton(R.string.search_want) { vm.openSearch(Answer.Field.WANT) }
-                    ClearButton(vm.want.isNotEmpty()) { vm.onWantChange("") }
-                }
-            },
             keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Done),
             // Done just hides the keyboard, which records the query (#20).
             keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); vm.freeze() }),
@@ -361,6 +362,9 @@ private fun QueryFields(
  * A "You have" / "You want" field with name suggestions: while typing, a dropdown under the
  * field lists unit, prefix and function names starting with the word at the cursor (like
  * GNU units' Tab completion). Picking one replaces only that word.
+ *
+ * With [compatible] units (those that fit [compatibleWith], the other field), they are listed
+ * first, also while the field is still empty, under a heading that leads to the full list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -370,6 +374,9 @@ private fun UnitField(
     completer: Completer?,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    compatible: Compatible? = null,
+    compatibleWith: String = "",
+    onShowCompatible: () -> Unit = {},
     insertion: String? = null,
     onInserted: () -> Unit = {},
     onFocused: () -> Unit = {},
@@ -377,7 +384,6 @@ private fun UnitField(
     placeholder: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
     supportingText: @Composable () -> Unit = {},
-    trailingIcon: @Composable () -> Unit = {},
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -399,7 +405,14 @@ private fun UnitField(
 
     val cursor = value.selection.start
     val prefix = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
-    val suggestions = remember(completer, prefix) { prefix?.let { completer?.complete(it) }.orEmpty() }
+    val fitting = compatible?.takeIf { value.selection.collapsed && Completer.isWholeUnit(value.text, cursor) }
+    val suggestions = remember(completer, prefix, fitting) {
+        when {
+            completer == null -> emptyList()
+            fitting != null -> completer.complete(prefix.orEmpty(), fitting)
+            else -> prefix?.let { completer.complete(it) }.orEmpty()
+        }
+    }
     // Dismissing (tapping outside, Back) hides the menu until the word or cursor changes.
     val key = "$cursor:$prefix"
     var dismissedFor by remember { mutableStateOf<String?>(null) }
@@ -418,7 +431,13 @@ private fun UnitField(
             singleLine = true,
             isError = isError,
             supportingText = supportingText,
-            trailingIcon = trailingIcon,
+            trailingIcon = {
+                ClearButton(text.isNotEmpty()) { // like typing, so an empty "You want" suggests again
+                    value = TextFieldValue("")
+                    dismissedFor = null
+                    onTextChange("")
+                }
+            },
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
@@ -430,7 +449,14 @@ private fun UnitField(
                 },
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { dismissedFor = key }) {
-            for (s in suggestions) {
+            if (fitting != null && suggestions.any { it.compatible }) {
+                CompatibleHeader(compatibleWith, fitting.entries.size, onShowCompatible)
+            }
+            suggestions.forEachIndexed { i, s ->
+                if (i > 0 && !s.compatible && suggestions[i - 1].compatible) {
+                    HorizontalDivider()
+                    MenuHeading(stringResource(R.string.other_units), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
                 DropdownMenuItem(
                     text = {
                         Column {
@@ -499,6 +525,30 @@ private fun errorMessage(r: ResultView): String = when (r.kind) {
     }
 }
 
+/** Over the compatible units in the "You want" menu; "See all" opens [CompatibleSheet]. */
+@Composable
+private fun CompatibleHeader(have: String, count: Int, onSeeAll: () -> Unit) {
+    val description = pluralStringResource(R.plurals.see_all_description, count, count)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        MenuHeading(stringResource(R.string.compatible_with, have), Modifier.weight(1f))
+        TextButton(onClick = onSeeAll, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(stringResource(R.string.see_all, count))
+        }
+    }
+}
+
+@Composable
+private fun MenuHeading(text: String, modifier: Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
 @Composable
 private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     if (visible) {
@@ -533,11 +583,6 @@ private fun UnitSystemBanner(system: UnitSystem, onClick: () -> Unit) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
-}
-
-@Composable
-private fun SearchButton(description: Int, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(Icons.Filled.Search, contentDescription = stringResource(description)) }
 }
 
 @Composable
@@ -871,7 +916,7 @@ internal fun insertName(text: String, selection: TextRange, name: String): Pair<
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConformableSheet(
+private fun CompatibleSheet(
     have: String,
     entries: List<us.stiffler.smoot.core.SearchEntry>,
     onPick: (String) -> Unit,
@@ -919,6 +964,7 @@ private fun SearchSheet(
     target: Answer.Field,
     query: String,
     results: List<us.stiffler.smoot.core.SearchEntry>?,
+    onTargetChange: (Answer.Field) -> Unit,
     onQueryChange: (String) -> Unit,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -928,10 +974,19 @@ private fun SearchSheet(
     LaunchedEffect(Unit) { focus.requestFocus() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            Text(
-                stringResource(if (target == Answer.Field.HAVE) R.string.search_title_have else R.string.search_title_want),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Text(stringResource(R.string.search_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            // Which field a result goes into.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                val fields = listOf(Answer.Field.HAVE to R.string.you_have, Answer.Field.WANT to R.string.you_want)
+                fields.forEachIndexed { i, (field, label) ->
+                    SegmentedButton(
+                        selected = target == field,
+                        onClick = { onTargetChange(field) },
+                        shape = SegmentedButtonDefaults.itemShape(i, fields.size),
+                    ) { Text(stringResource(label)) }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = query,

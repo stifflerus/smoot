@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import us.stiffler.smoot.core.Answer
+import us.stiffler.smoot.core.Compatible
 import us.stiffler.smoot.core.Completer
 import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
@@ -20,6 +21,7 @@ import us.stiffler.smoot.core.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,11 +112,14 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
      */
     private var storedSystem: String? = null
 
-    /** Units compatible with "You have", once requested. */
-    var conformable by mutableStateOf<List<SearchEntry>?>(null)
+    /**
+     * Units compatible with "You have" (GNU units' `?`), for the "You want" suggestions and the
+     * full list. Null while "You have" is blank, invalid or still being worked out.
+     */
+    var compatible by mutableStateOf<Compatible?>(null)
         private set
 
-    /** The field a unit search was opened from, or null while the search sheet is closed. */
+    /** The field a picked search result goes into, or null while the search sheet is closed. */
     var searchTarget by mutableStateOf<Answer.Field?>(null)
         private set
     var searchQuery by mutableStateOf("")
@@ -150,6 +155,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             snapshotFlow { settings.unitSystem to dataVersion }.collectLatest { (system, _) ->
                 units = null
                 completer = null
+                compatible = null
                 status = DatabaseStatus.Loading
                 var names: Completer? = null
                 var cpiMonth: java.time.YearMonth? = null
@@ -192,25 +198,28 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     cpiMonth,
                     pricesDate,
                 )
-                // collectLatest cancels the pending evaluation whenever a field changes, so the
-                // delays act as a debounce. Errors wait longer: a half-typed expression is usually
-                // invalid, and the last good result stays up until the user pauses.
-                // Reading settings here re-runs the preview when a setting changes.
-                snapshotFlow { Triple(have, want, EngineOptions.from(settings) to variablesVersion) }
-                    .collectLatest { (h, w, _) ->
-                        if (h.isBlank()) {
-                            result = null
-                            return@collectLatest
+                coroutineScope {
+                    launch { followCompatible(loaded) }
+                    // collectLatest cancels the pending evaluation whenever a field changes, so the
+                    // delays act as a debounce. Errors wait longer: a half-typed expression is usually
+                    // invalid, and the last good result stays up until the user pauses.
+                    // Reading settings here re-runs the preview when a setting changes.
+                    snapshotFlow { Triple(have, want, EngineOptions.from(settings) to variablesVersion) }
+                        .collectLatest { (h, w, _) ->
+                            if (h.isBlank()) {
+                                result = null
+                                return@collectLatest
+                            }
+                            delay(PREVIEW_DELAY_MS)
+                            val r = evaluate(h, w)
+                            if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
+                            result = r
+                            // The live row keeps the last valid result while the query is being edited.
+                            if (r != null && !r.isError && (h.trim() to w.trim()) != frozenFor) {
+                                live = HistoryEntry(h.trim(), w.trim(), r.headline)
+                            }
                         }
-                        delay(PREVIEW_DELAY_MS)
-                        val r = evaluate(h, w)
-                        if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
-                        result = r
-                        // The live row keeps the last valid result while the query is being edited.
-                        if (r != null && !r.isError && (h.trim() to w.trim()) != frozenFor) {
-                            live = HistoryEntry(h.trim(), w.trim(), r.headline)
-                        }
-                    }
+                }
             }
         }
     }
@@ -377,21 +386,15 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         storeLock.withLock { withContext(Dispatchers.IO) { store.saveVariables(system, vars) } }
     }
 
-    fun loadConformable() {
-        val h = have
-        val options = EngineOptions.from(settings)
-        conformable = null
-        viewModelScope.launch {
-            val u = units ?: return@launch
-            conformable = withContext(engineDispatcher) {
-                options.applyTo(u)
-                u.conformable(h)
-            } ?: emptyList()
+    /** Keeps [compatible] up to date, once per "You have" value rather than per keystroke in "You want". */
+    private suspend fun followCompatible(u: Units) {
+        // `_` and the variables can change what the same text means.
+        snapshotFlow { have to if ('_' in have) variablesVersion to previousValue else null }.collectLatest { (h, _) ->
+            compatible = null
+            if (h.isBlank() || h.contains('=')) return@collectLatest
+            delay(COMPATIBLE_DELAY_MS)
+            compatible = withContext(engineDispatcher) { u.compatible(h) }
         }
-    }
-
-    fun dismissConformable() {
-        conformable = null
     }
 
     /**
@@ -410,9 +413,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
     }
 
-    /** Opens unit search; a picked name goes into [field]. */
+    /** Opens unit search; a picked name goes into [field] unless [retargetSearch] changes it. */
     fun openSearch(field: Answer.Field) {
         searchQuery = ""
+        searchTarget = field
+    }
+
+    fun retargetSearch(field: Answer.Field) {
         searchTarget = field
     }
 
@@ -461,6 +468,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         const val PREVIEW_DELAY_MS = 500L
         const val ERROR_DELAY_MS = 1200L
         const val SEARCH_DELAY_MS = 150L
+        const val COMPATIBLE_DELAY_MS = 200L
     }
 }
 
