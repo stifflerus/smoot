@@ -62,36 +62,34 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - "You have" and "You want" fields. Tapping one opens it as a full page, so the list of units has all
   the space above the keyboard. The result updates as you type; there is no Enter step.
 - Blank "You want" shows the definition. Function names (`tempC`) and unit lists (`ft;in`) work
-  as in GNU units.
+  too.
 - **History** records queries by itself, with no Enter: a query is recorded when you move on
   from it (a field emptied or replaced, swap, "You want" filled in, Done, the app left, the result
   copied or saved, a query restored). Edits within a query don't create entries. The newest
-  recorded query is `_`, GNU units' previous result. The History button (between the fields)
+  recorded query's result is `_`. The History button (between the fields)
   opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
   restarts (up to 1000 queries per unit system).
 - **Variables**: the bookmark button on the result saves "You have" as a run-time variable
-  (`_name`), replacing GNU units' typed `_name = expr`. As in GNU units, a variable is kept as
+  (`_name`). A variable is kept as
   text and evaluated again on each use, so variables that refer to others follow them. The
   Variables button opens the full list. Kept across restarts.
 - **Each unit system** has its own history, `_` and variables, since the same expression can mean
   something else in another system. Changing the system switches to that system's; none are lost.
-- **Chips** under the result: `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or `23.888889` after `tempF(75)` → `tempC`, as GNU units has it) and then the variables, most recently used
+- **Chips** under the result: `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or `23.888889` after `tempF(75)` → `tempC`) and then the variables, most recently used
   first, in one scrolling line. Tap a chip to insert its name at the cursor; hold it to see its
   value, copy or delete it.
 - **Swap** is the large button between the fields. **Clear both fields**, at the end of the same
   row, appears when both have text.
-- **Finding units** while typing: the list holds the names starting with the word at the cursor (GNU
-  units completes names with Tab), commoner units first, then those containing it (GNU units'
-  `search`), then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word and
+- **Finding units** while typing: the list holds the names starting with the word at the cursor,
+  commoner units first, then those containing it, then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word and
   adds a space (not after a prefix), ready for the next name. The page stays open until Enter or Back.
-- **Compatible units** (GNU units' `?`): an empty "You want" lists every unit conformable with "You
+- **Compatible units**: an empty "You want" lists every unit conformable with "You
   have", everyday ones first, and while typing those come before the others (except inside an
   expression such as `m/s`, whose parts need not fit).
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
-  Planck, Hartree: GNU units' `-u`; a banner above the fields names a non-SI system), result style (Full, i.e. `-v`, optionally without the reciprocal
-  line as with `-1`; or Number only, i.e. `-t`, where copy gives just the number) and
-  significant digits, 1 to 15 (GNU units' `-d`; 15 is `--digits max`), and **online data**, three items updated together by "Update all", as GNU units'
-  `units_cur` does: **currency exchange rates** from exchangerate-api.com's open endpoint and
+  Planck, Hartree; a banner above the fields names a non-SI system), result style (Full, optionally
+  without the reciprocal line; or Number only, where copy gives just the number), significant
+  digits (1 to 15), and **online data**, three items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint and
   **commodity prices** (bitcoin, gold, silver, platinum) from Packetizer, written to
   `currency.units`, and **inflation**, the US consumer price index behind `USdollars_in` and
   `USinflation_since`, from the BLS public API, written to `cpi.units`. Each item shows the date
