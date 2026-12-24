@@ -10,14 +10,10 @@
     <string name="conformable_title">Units compatible with %1$s</string>
     <string name="conformable_none">No compatible units</string>
     <string name="history">History</string>
-    <string name="clear_history">Clear history</string>
     <string name="clear_history_confirm">Clear all history?</string>
     <string name="clear_all">Clear all</string>
-    <string name="history_now">now</string>
-    <string name="history_restore">Use again</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
-    <string name="more_actions">More actions</string>
     <string name="variables">Variables</string>
     <string name="variables_empty">No variables yet. Save one with the bookmark button on a result.</string>
     <string name="history_empty">No history yet. A query is recorded when you move on from it.</string>

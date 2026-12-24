@@ -62,18 +62,22 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - "You have" and "You want" fields. The result updates as you type; there is no Enter step.
 - Blank "You want" shows the definition. Function names (`tempC`) and unit lists (`ft;in`) work
   as in GNU units.
-- **History** records queries by itself. The query being typed is the live top row ("now"),
-  and it is recorded when you move on from it: a field emptied or replaced, swap, the keyboard
-  hidden, the app left, the result copied or saved, or a row restored. Edits within a query
-  update the same row. The newest recorded query is `_`, GNU units' previous result. Tap a row
-  to use it again, or swipe it away. History is kept across restarts (up to 1000 queries) and
-  when the unit system changes.
-- **Variables**: the save button on the result saves "You have" as a run-time variable
+- **History** records queries by itself, with no Enter: a query is recorded when you move on
+  from it (a field emptied or replaced, swap, the keyboard hidden, the app left, the result
+  copied or saved, a query restored). Edits within a query don't create entries. The newest
+  recorded query is `_`, GNU units' previous result. The History button (between the fields)
+  opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
+  restarts (up to 1000 queries) and when the unit system changes.
+- **Variables**: the bookmark button on the result saves "You have" as a run-time variable
   (`_name`), replacing GNU units' typed `_name = expr`. As in GNU units, a variable is kept as
-  text and evaluated again on each use, so variables that refer to others follow them. Tap a
-  variable to insert its name at the cursor. Variables are kept across restarts and cleared when
-  the unit system changes.
-- **Compatible units** opens a bottom sheet listing units conformable with "You have"
+  text and evaluated again on each use, so variables that refer to others follow them. The
+  Variables button opens the full list. Kept across restarts; cleared when the unit system
+  changes.
+- **Chips** under the result: `_` (with its value) and then the variables, most recently used
+  first, in one scrolling line. Tap a chip to insert its name at the cursor; hold it to see its
+  value, copy or delete it.
+- **Swap** is the large button between the fields.
+- **Compatible units** (the sliders icon in "You want") opens a bottom sheet listing units conformable with "You have"
   (GNU units' `?`), with a filter. Tapping one fills "You want".
 - **Name suggestions** while typing: a dropdown under the field lists unit, prefix, function and
   unit-list names starting with the word at the cursor (GNU units completes names with Tab),

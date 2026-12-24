@@ -73,9 +73,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
      */
     val history = mutableStateListOf<HistoryEntry>()
 
-    /** The current query with its latest valid result, shown as the live top row of History. */
-    var live by mutableStateOf<HistoryEntry?>(null)
-        private set
+    /** The current query with its latest valid result: what [freeze] records if nothing newer is valid. */
+    private var live by mutableStateOf<HistoryEntry?>(null)
 
     /** `_` as text (see [Units.previous]), kept across restarts and database reloads. */
     private var previous: String? = null
