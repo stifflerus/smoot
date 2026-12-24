@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import us.stiffler.smoot.ui.HelpScreen
 import us.stiffler.smoot.ui.SettingsScreen
 import us.stiffler.smoot.ui.UnitsScreen
 import us.stiffler.smoot.ui.SmootTheme
@@ -23,6 +24,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SmootTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                var showHelp by rememberSaveable { mutableStateOf(false) }
                 if (showSettings) {
                     BackHandler { showSettings = false }
                     SettingsScreen(
@@ -32,8 +34,14 @@ class MainActivity : ComponentActivity() {
                         currencyRefresh = vm.currencyRefresh,
                         onRefreshCurrency = vm::refreshCurrency,
                     )
+                } else if (showHelp) {
+                    BackHandler { showHelp = false }
+                    HelpScreen(
+                        onBack = { showHelp = false },
+                        onTry = { have, want -> vm.show(have, want); showHelp = false },
+                    )
                 } else {
-                    UnitsScreen(vm, onOpenSettings = { showSettings = true })
+                    UnitsScreen(vm, onOpenSettings = { showSettings = true }, onOpenHelp = { showHelp = true })
                 }
             }
         }
