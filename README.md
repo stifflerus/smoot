@@ -98,7 +98,7 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   expression such as `m/s`, whose parts need not fit).
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
   Planck, Hartree; a banner above the fields names a non-SI system), result style (Full, optionally
-  without the reciprocal line; or Number only, where copy gives just the number), significant
+  without the inverse; or Number only, where copy gives just the number), significant
   digits (1 to 15), rounding the last unit of a unit list, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint
   (`currency.units`), **cryptocurrency prices** from CoinGecko (`crypto.units`), **precious metal
   prices** from Packetizer (`metal_prices.units`), and **inflation**, the US consumer price index behind `USdollars_in` and

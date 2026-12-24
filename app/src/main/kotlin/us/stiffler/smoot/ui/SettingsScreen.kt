@@ -175,17 +175,17 @@ private fun ResultStyleSetting(settings: AppSettings) {
         }
         val full = settings.resultStyle == ResultStyle.FULL
         ListItem(
-            headlineContent = { Text(stringResource(R.string.show_reciprocal)) },
+            headlineContent = { Text(stringResource(R.string.show_inverse)) },
             supportingContent = {
-                Text(stringResource(if (full) R.string.show_reciprocal_summary else R.string.show_reciprocal_disabled))
+                Text(stringResource(if (full) R.string.show_inverse_summary else R.string.show_inverse_disabled))
             },
-            trailingContent = { Switch(checked = full && settings.showReciprocal, onCheckedChange = null, enabled = full) },
+            trailingContent = { Switch(checked = full && settings.showInverse, onCheckedChange = null, enabled = full) },
             colors = transparent,
             modifier = Modifier.toggleable(
-                value = settings.showReciprocal,
+                value = settings.showInverse,
                 enabled = full,
                 role = Role.Switch,
-                onValueChange = settings::updateShowReciprocal,
+                onValueChange = settings::updateShowInverse,
             ),
         )
     }

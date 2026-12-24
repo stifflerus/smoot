@@ -490,7 +490,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         // defined on their own screen instead.
         if (h.contains('=')) {
             val msg = getApplication<Application>().getString(R.string.variable_typed)
-            return ResultView(Answer.Kind.ERROR, msg, emptyList(), null, msg, Answer.Field.HAVE, -1)
+            return ResultView(Answer.Kind.ERROR, msg, null, emptyList(), msg, Answer.Field.HAVE, -1)
         }
         // Settings are Compose state, read on the main thread and handed to the engine thread.
         val options = EngineOptions.from(settings)
@@ -523,19 +523,19 @@ private class Records(val system: UnitSystem, history: List<HistoryEntry>, var p
 }
 
 /** A snapshot of the settings that change engine output, applied on the engine thread. */
-private data class EngineOptions(val digits: Int, val style: ResultStyle, val showReciprocal: Boolean, val roundLists: Boolean) {
+private data class EngineOptions(val digits: Int, val style: ResultStyle, val showInverse: Boolean, val roundLists: Boolean) {
     fun applyTo(u: Units) {
         u.precision = digits
         u.round = roundLists
         when (style) {
-            ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showReciprocal; u.strict = false }
+            ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showInverse; u.strict = false }
             // units -t: --compact --strict --one-line
             ResultStyle.NUMBER_ONLY -> { u.verbose = 0; u.oneLine = true; u.strict = true }
         }
     }
 
     companion object {
-        fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showReciprocal, s.roundLists)
+        fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showInverse, s.roundLists)
     }
 }
 

@@ -18,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import us.stiffler.smoot.core.Answer
 import us.stiffler.smoot.core.Database
 import us.stiffler.smoot.core.Units
 import us.stiffler.smoot.ui.HelpItem
@@ -57,8 +58,10 @@ class HelpTest {
         assertEquals("5 ft + 7 in", result("170 cm", "ft;in").headline)
         assertEquals("67 in", result("170 cm", "in;").headline)
         units.round = false
-        assertEquals("reciprocal conversion", result("1/2 inch", "mm").label)
-        assertEquals("reciprocal conversion", result("30 miles/gallon", "liters/100 km").label)
+        assertEquals(Answer.Kind.RECIPROCAL, result("1/2 inch", "mm").kind)
+        assertEquals(Answer.Kind.RECIPROCAL, result("30 miles/gallon", "liters/100 km").kind)
+        assertEquals(Answer.Kind.FUNCTION, result("300 K", "tempF").kind)
+        assertEquals(Answer.Kind.FUNCTION, result("300 K", "tempC").kind)
         assertEquals(null, units.defineVariable("_desk", "4 ft * 30 in"))
         assertEquals("1.8580608 m^2", result("2 _desk", "m^2").headline)
     }

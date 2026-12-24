@@ -20,6 +20,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -106,7 +107,7 @@ class UnitsScreenTest {
 
         haveField().performTextReplacement("newton")
         wantField().performTextReplacement("")
-        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Definition"), 10_000)
         rule.onAllNodes(hasText("1 kg m / s^2")).onFirst().assertExists() // result card and live row
         rule.onRoot().captureRoboImage("screenshots/03_definition.png")
 
@@ -338,7 +339,7 @@ class UnitsScreenTest {
         rule.waitUntil(10_000) { history() == listOf(conversion) }
         clearWant()
         rule.waitUntil(10_000) { history() == listOf(HistoryEntry("3 ft", "", "0.9144 m"), conversion) }
-        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Definition"), 10_000)
         waitGone("91.44 cm")
 
         // `_` in "You have" still means what it did in the conversion.
@@ -607,7 +608,7 @@ class UnitsScreenTest {
         }
         waitReady(UnitSystem.DEFAULT)
         haveField().performTextInput("3 ft")
-        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Definition"), 10_000)
         save("_len", "3 ft")
         waitForPrevious("0.9144 m")
         val siHistory = listOf(HistoryEntry("3 ft", "", "0.9144 m"))
@@ -835,7 +836,7 @@ class UnitsScreenTest {
         rule.onNode(hasContentDescription("Back")).performClick()
 
         // Same as units -r -v '170 cm' 'ft;in', with the note on its own line and left out of the copy.
-        rule.waitUntilAtLeastOneExists(hasText("rounded up to nearest in"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Rounded up to nearest in"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/25_rounded_list.png")
         rule.onNode(hasContentDescription("Copy")).performClick()
         val clip = rule.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!
@@ -848,15 +849,36 @@ class UnitsScreenTest {
     }
 
     @Test
+    fun everyResultSaysItsType() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        fun check(have: String, want: String, type: String, result: String, vararg below: String) {
+            haveField().performTextReplacement(have)
+            wantField().performTextReplacement(want)
+            rule.waitUntilAtLeastOneExists(hasText(result), 10_000)
+            // From top to bottom: type, result, inverse, notes.
+            val parts = listOf(type, result, *below).map { rule.onAllNodesWithText(it).onLast().fetchSemanticsNode().boundsInRoot.top }
+            assertEquals(parts.sorted(), parts)
+            rule.onRoot().captureRoboImage("screenshots/40_type_${type.lowercase().replace(' ', '_')}.png")
+        }
+        check("3 ft", "cm", "Conversion", "91.44 cm", "(1 / 0.010936133) cm")
+        check("30 miles/gallon", "liters/100 km", "Reciprocal conversion", "7.8404861 liters/100 km", "(1 / 0.12754311) liters/100 km")
+        check("300 K", "tempF", "Nonlinear conversion", "tempF(80.33)")
+        // A function on the other side is an ordinary conversion, as in GNU units.
+        check("tempF(75)", "K", "Conversion", "297.03889 K", "(1 / 0.0033665626) K")
+        check("1e17 ft + 1 in", "ft;in", "Unit list", "1e+17 ft", "At 15-digit precision limit")
+        check("newton", "", "Definition", "1 kg m / s^2", "kg m / s^2")
+    }
+
+    @Test
     fun resultStyleSettingChangesResultsAndCopy() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("3 ft")
         wantField().performTextInput("cm")
         rule.waitUntilAtLeastOneExists(hasText("(1 / 0.010936133) cm"), 10_000)
 
-        // Full without the reciprocal line (units -1 -v).
+        // Full without the inverse (units -1 -v).
         rule.onNode(hasContentDescription("Settings")).performClick()
-        rule.onNode(hasText("Show reciprocal line")).performScrollTo().performClick()
+        rule.onNode(hasText("Show inverse")).performScrollTo().performClick()
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("(1 / 0.010936133) cm")).fetchSemanticsNodes().isEmpty() }
         rule.onAllNodes(hasText("91.44 cm")).onFirst().assertExists()
@@ -878,14 +900,14 @@ class UnitsScreenTest {
 
         val saved = AppSettings(rule.activity)
         assertEquals(ResultStyle.NUMBER_ONLY, saved.resultStyle)
-        assertEquals(false, saved.showReciprocal)
+        assertEquals(false, saved.showInverse)
     }
 
     @Test
     fun unitSystemSettingReloadsTheDatabase() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("statcoulomb")
-        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Definition"), 10_000)
         rule.onNode(hasText("Gaussian units")).assertDoesNotExist()
 
         rule.onNode(hasContentDescription("Settings")).performClick()
