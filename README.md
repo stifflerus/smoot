@@ -36,13 +36,14 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 ## Fidelity testing
 
 `units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.27 binary for
-14,619 queries:
+15,972 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
 - the same corpus again with `-d 1`, `-d 4` and `-d 15` (significant digits), `-1` (one line)
   and `-t` (terse), and with `-r` (round unit lists) except where GNU units crashes because
   everything rounds to zero
+- and with `-s` (no reciprocal conversions) and `--compact -1` (terse, but with them)
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
 - the definition of every unit, prefix and function name in the data files
 
