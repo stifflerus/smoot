@@ -159,17 +159,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 status = DatabaseStatus.Loading
                 var names: Completer? = null
                 var cpiMonth: java.time.YearMonth? = null
-                var pricesDate: java.time.LocalDate? = null
                 val loaded = withContext(engineDispatcher) {
                     val l = Locale.getDefault()
                     val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
                     val cpiFile = cpi.downloadedFile()
                     cpiMonth = CpiUpdater.lastMonth(cpiFile ?: Database.bundledFile("cpi.units").orEmpty())
-                    // Prices downloaded with the rates, or else those units_cur wrote with the bundled rates.
-                    pricesDate = currency.pricesDate() ?: Regex("""rates from .* on (\d{4}-\d\d-\d\d)""")
-                        .find(Database.bundledFile("currency.units").orEmpty())?.let { java.time.LocalDate.parse(it.groupValues[1]) }
                     val overrides = buildMap {
-                        currency.downloadedFile()?.let { put("currency.units", it) }
+                        putAll(currency.downloadedFiles())
                         cpiFile?.let { put("cpi.units", it) }
                     }
                     val db = Database.loadBundled(locale = "${l.language}_${l.country}", env = env, overrides = overrides)
@@ -192,7 +188,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     CurrencyUpdater.ratesMessage(loaded.db),
                     CpiUpdater.message(loaded.db),
                     cpiMonth,
-                    pricesDate,
+                    CurrencyUpdater.cryptoDate(loaded.db)?.let(java.time.LocalDate::parse),
+                    CurrencyUpdater.metalsDate(loaded.db)?.let(java.time.LocalDate::parse),
                 )
                 coroutineScope {
                     launch { followCompatible(loaded) }
@@ -378,15 +375,20 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         return withContext(engineDispatcher) { u.variableError(name, expression) }
     }
 
-    /** Defines the variable [name] (with its underscore) as the text [expression]. Queries and results play no part in it. */
-    fun saveVariable(name: String, expression: String) {
+    /**
+     * Defines the variable [name] (with its underscore) as the text [expression], or as what that
+     * comes to now if [present] (`:=` in GNU units). Queries and results play no part in it.
+     */
+    fun saveVariable(name: String, expression: String, present: Boolean = false) {
         viewModelScope.launch {
             val u = units ?: return@launch
             val r = records
-            val error = withContext(engineDispatcher) { u.defineVariable(name, expression.trim()) }
-            if (error != null) return@launch
+            val text = withContext(engineDispatcher) {
+                val text = (if (present) u.presentValue(expression) else expression.trim()) ?: return@withContext null
+                if (u.defineVariable(name, text) == null) text else null
+            } ?: return@launch
             r.variables.removeAll { it.name == name }
-            r.variables.add(0, Variable(name, expression.trim()))
+            r.variables.add(0, Variable(name, text))
             variablesVersion++
             saveVariables(r)
         }
@@ -446,8 +448,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     /**
-     * Updates the online data, as one units_cur run does: exchange rates, bitcoin and metal
-     * prices, and (when BLS has published a new month) the consumer price index. Then reloads
+     * Updates the online data, as one units_cur run does: exchange rates, cryptocurrency and
+     * metal prices, and (when BLS has published a new month) the consumer price index. Then reloads
      * the database with them.
      */
     fun refreshCurrency() {
@@ -543,14 +545,15 @@ sealed interface DatabaseStatus {
         val prefixes: Int,
         val functions: Int,
         val system: UnitSystem = UnitSystem.DEFAULT,
-        /** e.g. "Currency exchange rates from exchangerate-api.com (USD base) on 2024-02-18". */
+        /** e.g. "Currency exchange rates from exchangerate-api.com (USD base) on 2026-04-01". */
         val currencyMessage: String? = null,
-        /** e.g. "Consumer price index data from US BLS, 2024-02-18". */
+        /** e.g. "Consumer price index data from US BLS, 2026-03-28". */
         val cpiMessage: String? = null,
         /** The newest month in the consumer price index data. */
         val cpiMonth: java.time.YearMonth? = null,
-        /** When the bitcoin and metal prices were fetched. */
-        val pricesDate: java.time.LocalDate? = null,
+        /** When the cryptocurrency and the metal prices were fetched. */
+        val cryptoDate: java.time.LocalDate? = null,
+        val metalsDate: java.time.LocalDate? = null,
     ) : DatabaseStatus
 }
 
@@ -566,6 +569,11 @@ private inline fun <T> Units.withPrevious(pin: PinnedPrevious?, block: () -> T):
 }
 
 private val PreviousName = Regex("""(?<![A-Za-z_])_(?!\w)""")
+
+/** True if [expression] refers to a variable such as `_x`, or to the previous result `_`, so its value can change. */
+internal fun usesVariables(expression: String) = VariableName.containsMatchIn(expression)
+
+private val VariableName = Regex("""(?<![^\s\d.,;~*/+\-^|()])_""")
 
 /** True if [expression] refers to the previous result `_`, not just to a variable such as `_x`. */
 internal fun usesPrevious(expression: String) = PreviousName.containsMatchIn(expression)

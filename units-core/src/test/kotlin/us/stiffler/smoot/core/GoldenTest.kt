@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 /**
- * Replays output recorded from the GNU units 2.23 binary (tools/make_golden.py) and checks
+ * Replays output recorded from the GNU units 2.27 binary (tools/make_golden.py) and checks
  * that this port prints the same text for every query.
  */
 class GoldenTest {

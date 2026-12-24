@@ -67,8 +67,8 @@ class CpiUpdaterTest {
 
     @Test fun bundledFileMatchesItsMonth() {
         val bundled = Database.bundledFile("cpi.units")!!
-        assertEquals(YearMonth.of(2024, 1), CpiUpdater.lastMonth(bundled))
-        assertEquals("Consumer price index data from US BLS, 2024-02-18", CpiUpdater.message(Database.loadBundled(locale = "C")))
+        assertEquals(YearMonth.of(2026, 2), CpiUpdater.lastMonth(bundled))
+        assertEquals("Consumer price index data from US BLS, 2026-03-28", CpiUpdater.message(Database.loadBundled(locale = "C")))
     }
 
     @Test fun skipsAnnualAveragesAndReportsRefusals() {

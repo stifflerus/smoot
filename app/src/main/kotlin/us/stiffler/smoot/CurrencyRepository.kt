@@ -14,116 +14,91 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
- * Downloads current exchange rates from exchangerate-api.com's open endpoint and bitcoin and
- * precious metal prices from Packetizer, writes a new `currency.units` (as GNU units'
- * units_cur does) to app storage, and hands it to the database in place of the bundled file.
- * Without a download the bundled file is used.
+ * Downloads exchange rates from exchangerate-api.com's open endpoint, cryptocurrency prices from
+ * CoinGecko and precious metal prices from Packetizer, writes each to a data file of its own in app
+ * storage (as GNU units' units_cur does), and hands these to the database in place of the bundled
+ * files. A file that hasn't been downloaded is the bundled one.
  */
 class CurrencyRepository(context: Context) {
-    private val file = File(context.filesDir, "currency.units")
-
-    /** The last exchange-rate reply, reused to refresh prices while the rates are current. */
-    private val ratesFile = File(context.filesDir, "currency-rates.json")
+    private val dir = context.filesDir
     private val prefs = context.getSharedPreferences("currency", Context.MODE_PRIVATE)
 
     /** How one source went in a [refresh]. */
     sealed interface Step {
-        /** New data was saved. [problem] says what part could not be fetched and kept its previous value. */
-        data class Updated(val problem: String? = null) : Step
+        /** New data was saved. */
+        data object Updated : Step
 
         /** The saved data is the newest the server has; checked again after [next]. */
         data class Current(val next: Instant) : Step
         data class Failed(val message: String) : Step
     }
 
-    /** The result of a [refresh] for each of the two sources that make up `currency.units`. */
-    data class Outcome(val rates: Step, val prices: Step) {
-        val updated: Boolean get() = rates is Step.Updated || prices is Step.Updated
+    /** The result of a [refresh] for each source. */
+    data class Outcome(val rates: Step, val crypto: Step, val metals: Step) {
+        val updated: Boolean get() = rates is Step.Updated || crypto is Step.Updated || metals is Step.Updated
     }
 
-    /** The downloaded `currency.units`, or null to use the bundled one. */
-    fun downloadedFile(): String? = if (file.exists()) file.readText() else null
+    /** The downloaded data files by name. */
+    fun downloadedFiles(): Map<String, String> {
+        splitOldFile()
+        return FILES.map { it to File(dir, it) }.filter { (_, file) -> file.exists() }.associate { (name, file) -> name to file.readText() }
+    }
 
-    /** When bitcoin and metal prices were last downloaded, or null if they are the bundled ones. */
-    fun pricesDate(): LocalDate? = prefs.getLong(KEY_PRICES_DATE, -1L).takeIf { it >= 0 && file.exists() }?.let(LocalDate::ofEpochDay)
+    /** Gives the prices that earlier versions kept in currency.units files of their own. */
+    private fun splitOldFile() {
+        val file = File(dir, CURRENCY)
+        if (!file.exists()) return
+        val crypto = Database.bundledFile(CRYPTO)!!
+        val metals = Database.bundledFile(METALS)!!
+        // Not set if only exchange rates were ever downloaded: the prices are then older than the bundled ones.
+        val pricesDate = prefs.getLong(KEY_PRICES_DATE, -1L).takeIf { it >= 0 }?.let(LocalDate::ofEpochDay)
+        val split = CurrencyUpdater.splitOldFile(file.readText(), pricesDate.toString(), crypto, metals) ?: return
+        if (pricesDate != null) {
+            if (!File(dir, CRYPTO).exists()) replace(File(dir, CRYPTO), split.crypto)
+            if (!File(dir, METALS).exists()) replace(File(dir, METALS), split.metals)
+        }
+        File(dir, "currency-rates.json").delete() // was needed to rebuild the file with new prices
+        // Last, so that this is done again if the app stops halfway.
+        replace(file, split.currency)
+    }
 
-    /**
-     * Updates the exchange rates (exchangerate-api.com) and the bitcoin and metal prices
-     * (Packetizer). Each can fail on its own; the other is still saved.
-     */
+    /** Updates the data from each source. Each can fail on its own; the others are still saved. */
     suspend fun refresh(now: Instant = Instant.now(), today: LocalDate = LocalDate.now()): Outcome = withContext(Dispatchers.IO) {
-        // Exchange rates. The open endpoint updates once a day and rate-limits clients that ask
-        // more often: while the saved reply is current, reuse it.
+        splitOldFile()
+        // The open endpoint updates once a day and rate-limits clients that ask more often.
         val next = prefs.getLong(KEY_NEXT_UPDATE, 0L)
-        val saved = if (file.exists() && ratesFile.exists()) ratesFile.readText() else null
-        var ratesJson: String? = null
-        var newRates = false
-        val ratesStep: Step = if (saved != null && now.epochSecond < next) {
-            ratesJson = saved
+        val rates = if (File(dir, CURRENCY).exists() && now.epochSecond < next) {
             Step.Current(Instant.ofEpochSecond(next))
         } else {
-            try {
-                val json = fetch(CurrencyUpdater.SOURCE_URL)
-                CurrencyUpdater.parse(json)
-                ratesJson = json
-                newRates = true
-                Step.Updated()
-            } catch (e: CurrencyUpdater.FormatException) {
-                ratesJson = saved
-                Step.Failed(e.message ?: "unexpected reply")
-            } catch (e: java.io.IOException) {
-                ratesJson = saved
-                Step.Failed(e.message ?: e.javaClass.simpleName)
-            }
+            var newNext = 0L
+            update(CURRENCY, CurrencyUpdater.SOURCE_URL) { json, _ ->
+                val rates = CurrencyUpdater.parse(json)
+                newNext = rates.nextUpdate
+                val date = Instant.ofEpochSecond(rates.lastUpdate).atZone(ZoneOffset.UTC).toLocalDate()
+                CurrencyUpdater.generate(Database.bundledFile(CURRENCY)!!, rates, date.toString())
+            }.also { if (it is Step.Updated) prefs.edit { putLong(KEY_NEXT_UPDATE, newNext) } }
         }
+        val crypto = update(CRYPTO, CurrencyUpdater.CRYPTO_URL) { json, previous ->
+            CurrencyUpdater.generateCrypto(CurrencyUpdater.parseCoins(json), today.toString(), previous)
+        }
+        val metals = update(METALS, CurrencyUpdater.SPOT_PRICES_URL) { json, previous ->
+            CurrencyUpdater.generateMetals(CurrencyUpdater.parseSpotPrices(json), today.toString(), previous)
+        }
+        Outcome(rates, crypto, metals)
+    }
 
-        // Prices, from a different service. A price that fails keeps its previous value.
-        val problems = mutableListOf<String>()
-        fun <T> price(url: String, parse: (String) -> T): T? = try {
-            parse(fetch(url))
-        } catch (e: CurrencyUpdater.FormatException) {
-            problems += e.message ?: "unexpected reply"
-            null
-        } catch (e: java.io.IOException) {
-            problems += e.message ?: e.javaClass.simpleName
-            null
-        }
-        val metals = price(CurrencyUpdater.SPOT_PRICES_URL, CurrencyUpdater::parseSpotPrices)
-        val bitcoin = price(CurrencyUpdater.BITCOIN_URL, CurrencyUpdater::parseBitcoin)
-        val problem = problems.distinct().joinToString("; ").ifEmpty { null }
-        val pricesStep: Step = when {
-            metals == null && bitcoin == null -> Step.Failed(problem ?: "no prices")
-            // currency.units is rebuilt from an exchange-rate reply: without one, prices can't be saved.
-            ratesJson == null -> Step.Failed("needs the exchange rates to be downloaded once")
-            else -> Step.Updated(problem)
-        }
-        if (!newRates && pricesStep !is Step.Updated) return@withContext Outcome(ratesStep, pricesStep)
-
-        val rates = CurrencyUpdater.parse(ratesJson!!)
-        val date = Instant.ofEpochSecond(rates.lastUpdate).atZone(ZoneOffset.UTC).toLocalDate().toString()
-        val bundled = Database.bundledFile("currency.units")!!
-        val previous = if (file.exists()) file.readText() else bundled
-        val keepPrices = pricesStep !is Step.Updated
-        val text = CurrencyUpdater.generate(
-            bundled, rates, date, metals.takeUnless { keepPrices }, bitcoin.takeUnless { keepPrices }, previous,
-        )
+    /** Downloads [url] and saves what [generate] makes of the reply and the present file as the data file [name]. */
+    private fun update(name: String, url: String, generate: (reply: String, previous: String) -> String): Step = try {
+        val file = File(dir, name)
+        val text = generate(fetch(url), if (file.exists()) file.readText() else Database.bundledFile(name)!!)
         // Check that the new file loads before replacing the old one.
-        val check = Database.loadBundled(overrides = mapOf("currency.units" to text))
-        val saveError = check.loadErrors.firstOrNull() ?: if (!replace(file, text)) "could not save the file" else null
-        if (saveError != null) {
-            return@withContext Outcome(
-                if (newRates) Step.Failed(saveError) else ratesStep,
-                if (pricesStep is Step.Updated) Step.Failed(saveError) else pricesStep,
-            )
-        }
-        prefs.edit {
-            if (newRates) {
-                replace(ratesFile, ratesJson!!)
-                putLong(KEY_NEXT_UPDATE, rates.nextUpdate)
-            }
-            if (pricesStep is Step.Updated) putLong(KEY_PRICES_DATE, today.toEpochDay())
-        }
-        Outcome(ratesStep, pricesStep)
+        val error = Database.loadBundled(overrides = mapOf(name to text)).loadErrors.firstOrNull()
+            ?: if (replace(file, text)) null else "could not save the file"
+        if (error == null) Step.Updated else Step.Failed(error)
+    } catch (e: CurrencyUpdater.FormatException) {
+        Step.Failed(e.message ?: "unexpected reply")
+    } catch (e: java.io.IOException) {
+        Step.Failed(e.message ?: e.javaClass.simpleName)
     }
 
     private fun replace(target: File, text: String): Boolean {
@@ -134,7 +109,14 @@ class CurrencyRepository(context: Context) {
 
     companion object {
         private const val KEY_NEXT_UPDATE = "next_update"
+
+        /** When earlier versions last downloaded prices. */
         private const val KEY_PRICES_DATE = "prices_date"
+
+        private const val CURRENCY = "currency.units"
+        private const val CRYPTO = "crypto.units"
+        private const val METALS = "metal_prices.units"
+        private val FILES = listOf(CURRENCY, CRYPTO, METALS)
 
         /** Downloads a URL as text. Tests replace it to serve fixture data. */
         @Volatile

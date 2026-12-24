@@ -348,3 +348,111 @@ x
 80 kg	uswt
 0 m	ft;in
 170 cm	kg;g
+# functions with several inputs, and commas (2.25)
+windchill(tempF(20), 15 mph)	tempF
+windchill(tempF(20), 1 mph)	tempF
+windchill(tempF(20))	tempF
+windchill(tempF(20), 15 mph, 3)	tempF
+windchill(15 mph, tempF(20))	
+windchill	
+~windchill	
+windchillpower(tempC(-10), 20 km/hr)	W/m^2
+heatindex(tempF(90), 70 percent)	tempF
+heatindex(tempF(90), 1.5)	tempF
+heatindex	
+bmi(6 ft, 180 lb)	
+bmi(0 ft, 180 lb)	
+bmi	
+hypot(3 m, 4 m)	ft
+hypot(3 m, 4 kg)	
+hypot(3,4)	
+hypot(hypot(1,2),2)	
+hypot( 3 , 4 ) m	cm
+hypot(3 4)	
+hypot(3,)	
+hypot(,3)	
+hypot()	
+hypot	
+~hypot(5)	
+~hypot(3,4)	
+reynolds	
+re_liquid(1 g/cm^3, 3 l/min, 1 cm, 1 cP)	
+5 m	hypot
+25 kg/m^2	bmi
+(3,4)	
+sqrt(3,4)	
+cuberoot(8,2)	
+sin(1,2)	
+log2(3,4)	
+tempF(3,4)	
+~tempF(3 K,4 K)	
+wiregauge(10,11)	
+~wiregauge(1 mm,2 mm)	
+3,4	
+,3	
+3 ft, 4 in	
+a,b	
+lambda_C,p	
+lambda_C_p	m
+lambda_C_tau	
+1,000 m	ft
+# more hyperbolic and trigonometric functions (2.25)
+secant(1)	
+secant(60 deg)	
+csc(1)	
+csc(0)	
+cot(1)	
+cot(45 deg)	
+cot(0)	
+asecant(2)	deg
+asecant(0.5)	
+asecant(0)	
+acsc(2)	deg
+acsc(0.5)	
+acot(1)	deg
+acot(0)	
+csch(1)	
+csch(0)	
+csch(1000)	
+sech(1)	
+sech(1000)	
+coth(1)	
+coth(0)	
+acsch(1)	
+acsch(0)	
+asech(0.5)	
+asech(2)	
+asech(0)	
+acoth(2)	
+acoth(0.5)	
+acoth(1)	
+csc(3 kg)	
+# definitions that differ only in spaces are shown once (2.26)
+gravity	
+mach	
+moonlum	
+force	
+# table ends, new units, crypto and metals (2.24 to 2.27)
+wiregauge(0000)	mm
+wiregauge(40)	mm
+wiregauge(41)	mm
+wiregaugeA(12)	mm
+0.0031 in	wiregauge
+drillgauge(80)	in
+copperK	
+copperK(1)	
+circlearea_d(2 m)	m^2
+12 m^2	circlearea_d
+circum_d(1 m)	
+spherevol_d(1 m)	liter
+screwgauge(8)	in
+foe	J
+BTC	
+bitcoin	US$
+ETH	US$
+shiba_inu	US$
+goldprice	US$/troyounce
+silverprice	
+3 m	ft
+5‑3	
+3 m × 2 ft	

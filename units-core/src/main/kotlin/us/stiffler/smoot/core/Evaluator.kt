@@ -27,7 +27,7 @@ class EvalContext(
  * with unreduced unit names (call [Database.completeReduce] to finish, as C's processunit does).
  *
  * As in C, the parameter of the function being evaluated is dynamic state on the database
- * ([Database.functionParameter]), so it is visible to nested parses.
+ * ([Database.functionParameters]), so it is visible to nested parses.
  */
 class Evaluator(
     private val db: Database,
@@ -54,6 +54,7 @@ class Evaluator(
         object MultMinus : Tok()  // '-' with --product
         object LParen : Tok()
         object RParen : Tok()
+        object Comma : Tok()
         object FuncInv : Tok()
         object Sqrt : Tok()
         object Cuberoot : Tok()
@@ -79,6 +80,7 @@ class Evaluator(
             '+' -> { location++; return Tok.Add }
             '(' -> { location++; return Tok.LParen }
             ')' -> { location++; return Tok.RParen }
+            ',' -> { location++; return Tok.Comma }
             '^' -> { location++; return Tok.Exponent }
             '~' -> { location++; return Tok.FuncInv }
         }
@@ -106,8 +108,8 @@ class Evaluator(
             if (length == 2) { q.expUnit(text[location] - '0'); location++ }
             return Tok.Value(q)
         }
-        if (".,".indexOf(c) >= 0) { location++; return Tok.Invalid }
-        if (".,_".indexOf(text[end - 1]) >= 0) { location += length; return Tok.Invalid }
+        if (c == '.') { location++; return Tok.Invalid }
+        if ("._".indexOf(text[end - 1]) >= 0) { location += length; return Tok.Invalid }
 
         val name = text.substring(location, end)
         when (name) {
@@ -120,8 +122,8 @@ class Evaluator(
             val base = name.substring(3).toIntOrNull() ?: 0
             if (base > 1) { location += length; return Tok.Log(base) }
         }
-        val param = db.functionParameter
-        if (param != null && name == param) { location += length; return Tok.Value(db.parameterValue!!.copy()) }
+        val param = db.functionParameters.indexOfFirst { it.name == name }
+        if (param >= 0) { location += length; return Tok.Value(db.parameterValues[param].copy()) }
         db.function(name)?.let { location += length; return Tok.UnitFunc(it) }
 
         location += length
@@ -239,14 +241,22 @@ class Evaluator(
         return base
     }
 
-    private fun parsePExpr(): Quantity {
+    /** One or more expressions in parentheses, separated by commas. */
+    private fun parseArguments(): List<Quantity> {
         if (tok != Tok.LParen) parseError()
-        advance()
-        val v = parseExpr()
+        val args = ArrayList<Quantity>(1)
+        do {
+            advance()
+            args += parseExpr()
+        } while (tok == Tok.Comma)
         if (tok != Tok.RParen) parseError()
         advance()
-        return v
+        return args
     }
+
+    /** onearg(): exactly one expression in parentheses; more are the error [otherwise]. */
+    private fun parsePExpr(otherwise: UnitsError = UnitsError.TOOMANYARGS): Quantity =
+        parseArguments().also { if (it.size > 1) fail(otherwise) }[0]
 
     private fun parsePrimary(): Quantity {
         when (val t = tok) {
@@ -264,16 +274,16 @@ class Evaluator(
             is Tok.UnitName -> { advance(); return Quantity.named(t.name, t.count) }
             is Tok.Value -> { advance(); return t.q }
             is Tok.Bad -> fail(t.code)
-            Tok.LParen -> return parsePExpr()
+            Tok.LParen -> return parsePExpr(UnitsError.ARGSNOFUNC)
             Tok.Sqrt -> { advance(); return parsePExpr().also { rootUnit(db, it, 2) } }
             Tok.Cuberoot -> { advance(); return parsePExpr().also { rootUnit(db, it, 3) } }
             is Tok.RealFunc -> { advance(); return parsePExpr().also { funcUnit(it, t.f) } }
             is Tok.Log -> { advance(); return parsePExpr().also { logUnit(it, t.base) } }
-            is Tok.UnitFunc -> { advance(); return parsePExpr().also { evalFunc(db, ctx, it, t.f, inverse = false) } }
+            is Tok.UnitFunc -> { advance(); return evalFunc(db, ctx, parseArguments(), t.f, inverse = false) }
             Tok.FuncInv -> {
                 advance()
                 when (val f = tok) {
-                    is Tok.UnitFunc -> { advance(); return parsePExpr().also { evalFunc(db, ctx, it, f.f, inverse = true) } }
+                    is Tok.UnitFunc -> { advance(); return evalFunc(db, ctx, parseArguments(), f.f, inverse = true) }
                     is Tok.UnitName -> fail(UnitsError.NOTAFUNC)
                     else -> parseError()
                 }
@@ -344,7 +354,7 @@ class Evaluator(
             }
             else -> unit2num(db, q)
         }
-        q.factor = checkedMath(f.fn(q.factor), q.factor)
+        q.factor = if (f.checksItself) f.fn(q.factor) else checkedMath(f.fn(q.factor), q.factor)
         if (f.type == BuiltinFunction.Type.ANGLE_OUT) {
             q.numerator.clear()
             q.numerator.add("radian")
@@ -363,8 +373,8 @@ class Evaluator(
     }
 
     companion object {
-        private const val NON_UNIT_CHARS = "~;+-*/|\t\n^ ()"
-        private const val NUMBER_START = ".,0123456789"
+        private const val NON_UNIT_CHARS = ",~;+-*/|\t\n^ ()"
+        private const val NUMBER_START = ".0123456789"
         private const val LAST_UNIT = '_'
         private const val MAX_FUNC_DEPTH = 100
 
@@ -448,11 +458,16 @@ class Evaluator(
             q.multiply(out)
         }
 
-        /** evalfunc(): replaces [arg] by the nonlinear unit (function or table) or its inverse applied to it. */
-        fun evalFunc(db: Database, ctx: EvalContext, arg: Quantity, f: UnitFunction, inverse: Boolean, allErrors: Boolean = false) {
+        /**
+         * evalfunc(): the nonlinear unit [f] (function or table), or its inverse, applied to [args].
+         * The result replaces the first of them, which is returned.
+         */
+        fun evalFunc(db: Database, ctx: EvalContext, args: List<Quantity>, f: UnitFunction, inverse: Boolean, allErrors: Boolean = false): Quantity {
             val table = f.table
+            val arg = args[0]
             val result: Quantity
             if (table != null) {
+                if (args.size > 1) throw UnitsException(UnitsError.TOOMANYARGS)
                 result = try {
                     Evaluator(db, f.tableUnit ?: "", ctx).parse()
                 } catch (e: UnitsException) {
@@ -466,56 +481,39 @@ class Evaluator(
                         if (e.code == UnitsError.NOTANUMBER) throw UnitsException(UnitsError.BADFUNCARG)
                         throw e
                     }
-                    val value = arg.factor
-                    for (i in 0 until table.size - 1) {
-                        val (l0, v0) = table[i]
-                        val (l1, v1) = table[i + 1]
-                        if ((v0 <= value && value <= v1) || (v1 <= value && value <= v0)) {
-                            arg.clearNames()
-                            arg.factor = linearInterp(v0, v1, l0, l1, value)
-                            return
-                        }
-                    }
-                    throw UnitsException(UnitsError.NOTINDOMAIN)
-                } else {
-                    unit2num(db, arg)
-                    val value = arg.factor
-                    var found = false
-                    for (i in 0 until table.size - 1) {
-                        val (l0, v0) = table[i]
-                        val (l1, v1) = table[i + 1]
-                        if (l0 <= value && value <= l1) {
-                            result.factor *= linearInterp(l0, l1, v0, v1, value)
-                            found = true
-                            break
-                        }
-                    }
-                    if (!found) throw UnitsException(UnitsError.NOTINDOMAIN)
+                    // A falling table is searched as a rising one of the negated values.
+                    val sign = if (table.last().second > table.first().second) 1 else -1
+                    val points = table.map { (location, value) -> sign * value to location }
+                    arg.factor = interpolate(points, sign * arg.factor)
+                    return arg
                 }
+                unit2num(db, arg)
+                result.factor *= interpolate(table, arg.factor)
             } else {
                 val side = if (inverse) f.inverse else f.forward
                 if (side.def == null) throw UnitsException(UnitsError.NOINVERSE)
-                db.completeReduce(arg)
-                val value: Double
-                if (side.dimen != null) {
-                    val dim = try {
-                        Evaluator(db, side.dimen, ctx).parse().also { db.completeReduce(it) }
-                    } catch (e: UnitsException) {
-                        throw UnitsException(UnitsError.BADFUNCDIMEN)
+                if (args.size < side.params.size) throw UnitsException(UnitsError.TOOFEWARGS)
+                if (args.size > side.params.size) throw UnitsException(UnitsError.TOOMANYARGS)
+                args.forEach(db::completeReduce)
+                for ((param, given) in side.params.zip(args)) {
+                    var value = given.factor
+                    if (param.dimen != null) {
+                        val dim = try {
+                            Evaluator(db, param.dimen, ctx).parse().also { db.completeReduce(it) }
+                        } catch (e: UnitsException) {
+                            throw UnitsException(UnitsError.BADFUNCDIMEN)
+                        }
+                        if (!db.conformable(dim, given, ignoreDimless = false)) throw UnitsException(UnitsError.BADFUNCARG)
+                        value /= dim.factor
                     }
-                    if (!db.conformable(dim, arg, ignoreDimless = false)) throw UnitsException(UnitsError.BADFUNCARG)
-                    value = arg.factor / dim.factor
-                } else {
-                    value = arg.factor
+                    if (value !in param.domain) throw UnitsException(UnitsError.NOTINDOMAIN)
                 }
-                side.domainMax?.let { if (value > it || (side.domainMaxOpen && value == it)) throw UnitsException(UnitsError.NOTINDOMAIN) }
-                side.domainMin?.let { if (value < it || (side.domainMinOpen && value == it)) throw UnitsException(UnitsError.NOTINDOMAIN) }
 
                 if (db.evalDepth >= MAX_FUNC_DEPTH) throw UnitsException(UnitsError.PARSEMEM)
-                val saveValue = db.parameterValue
-                val saveParam = db.functionParameter
-                db.parameterValue = arg
-                db.functionParameter = side.param
+                val saveValues = db.parameterValues
+                val saveParams = db.functionParameters
+                db.parameterValues = args
+                db.functionParameters = side.params
                 db.evalDepth++
                 try {
                     result = Evaluator(db, side.def, ctx).parse()
@@ -524,13 +522,31 @@ class Evaluator(
                     throw UnitsException(UnitsError.FUNARGDEF)
                 } finally {
                     db.evalDepth--
-                    db.functionParameter = saveParam
-                    db.parameterValue = saveValue
+                    db.functionParameters = saveParams
+                    db.parameterValues = saveValues
                 }
             }
             arg.factor = 1.0
             arg.clearNames()
             arg.multiply(result)
+            return arg
+        }
+
+        /**
+         * The value at [x] on the line through [points], which rise in their first coordinate. An [x]
+         * that rounding put just outside the table counts as its end.
+         */
+        private fun interpolate(points: List<Pair<Double, Double>>, x: Double): Double {
+            val (first, atFirst) = points.first()
+            val (last, atLast) = points.last()
+            if (x <= first && x > first - Math.ulp(1.0)) return atFirst
+            if (x >= last && x < last + Math.ulp(1.0)) return atLast
+            for (i in 0 until points.size - 1) {
+                val (x0, y0) = points[i]
+                val (x1, y1) = points[i + 1]
+                if (x0 <= x && x <= x1) return linearInterp(x0, x1, y0, y1, x)
+            }
+            throw UnitsException(UnitsError.NOTINDOMAIN)
         }
 
         private val PASSTHROUGH_ERRORS = setOf(UnitsError.PARSEMEM, UnitsError.PRODOVERFLOW, UnitsError.NOTROOT, UnitsError.BADFUNCTYPE)
@@ -542,8 +558,12 @@ class Evaluator(
     }
 }
 
-/** The built-in real functions of parse.y, with their argument conventions. */
-class BuiltinFunction(val name: String, val type: Type, val fn: (Double) -> Double) {
+/**
+ * The built-in real functions of parse.y, with their argument conventions. C detects errors by
+ * the errno its math library sets; [checksItself] is for functions that combine library calls
+ * with plain arithmetic, which sets none (so `csc(0)` is infinite, not an error).
+ */
+class BuiltinFunction(val name: String, val type: Type, val fn: (Double) -> Double, val checksItself: Boolean = false) {
     enum class Type { DIMENSIONLESS, ANGLE_IN, ANGLE_OUT, NATURAL }
 
     companion object {
@@ -551,18 +571,30 @@ class BuiltinFunction(val name: String, val type: Type, val fn: (Double) -> Doub
             BuiltinFunction("sin", Type.ANGLE_IN, Math::sin),
             BuiltinFunction("cos", Type.ANGLE_IN, Math::cos),
             BuiltinFunction("tan", Type.ANGLE_IN, Math::tan),
-            BuiltinFunction("ln", Type.DIMENSIONLESS) { if (it == 0.0) Double.NEGATIVE_INFINITY else Math.log(it) },
+            selfChecking("secant", Type.ANGLE_IN) { 1 / Math.cos(it) },
+            selfChecking("csc", Type.ANGLE_IN) { 1 / Math.sin(it) },
+            selfChecking("cot", Type.ANGLE_IN) { Math.cos(it) / Math.sin(it) },
+            BuiltinFunction("ln", Type.DIMENSIONLESS, MathExtra::log),
             BuiltinFunction("log", Type.DIMENSIONLESS, Math::log10),
             BuiltinFunction("exp", Type.DIMENSIONLESS, Math::exp),
             BuiltinFunction("acos", Type.ANGLE_OUT, Math::acos),
             BuiltinFunction("atan", Type.ANGLE_OUT, Math::atan),
             BuiltinFunction("asin", Type.ANGLE_OUT, Math::asin),
+            selfChecking("asecant", Type.ANGLE_OUT) { checked(1 / it, Math::acos) },
+            selfChecking("acot", Type.ANGLE_OUT) { Math.atan(1 / it) },
+            selfChecking("acsc", Type.ANGLE_OUT) { checked(1 / it, Math::asin) },
             BuiltinFunction("sinh", Type.DIMENSIONLESS, Math::sinh),
             BuiltinFunction("cosh", Type.DIMENSIONLESS, Math::cosh),
             BuiltinFunction("tanh", Type.DIMENSIONLESS, Math::tanh),
             BuiltinFunction("asinh", Type.DIMENSIONLESS, MathExtra::asinh),
             BuiltinFunction("acosh", Type.DIMENSIONLESS, MathExtra::acosh),
             BuiltinFunction("atanh", Type.DIMENSIONLESS, MathExtra::atanh),
+            selfChecking("csch", Type.DIMENSIONLESS) { 1 / checked(it, Math::sinh) },
+            selfChecking("sech", Type.DIMENSIONLESS) { 1 / checked(it, Math::cosh) },
+            selfChecking("coth", Type.DIMENSIONLESS) { 1 / Math.tanh(it) },
+            selfChecking("acsch", Type.DIMENSIONLESS) { x -> (1 / x).let { checked(it + sqrt(it * it + 1), MathExtra::log) } },
+            selfChecking("asech", Type.DIMENSIONLESS) { x -> (1 / x).let { checked(it + checked(it * it - 1, ::sqrt), MathExtra::log) } },
+            selfChecking("acoth", Type.DIMENSIONLESS) { checked(it + 1, MathExtra::log) / 2 - checked(it - 1, MathExtra::log) / 2 },
             BuiltinFunction("round", Type.DIMENSIONLESS, CNumbers::cRound),
             BuiltinFunction("floor", Type.DIMENSIONLESS, Math::floor),
             BuiltinFunction("ceil", Type.DIMENSIONLESS, Math::ceil),
@@ -570,14 +602,23 @@ class BuiltinFunction(val name: String, val type: Type, val fn: (Double) -> Doub
             BuiltinFunction("erfc", Type.DIMENSIONLESS, MathExtra::erfc),
             BuiltinFunction("Gamma", Type.DIMENSIONLESS, MathExtra::gamma),
             BuiltinFunction("lnGamma", Type.DIMENSIONLESS, MathExtra::lnGamma),
-            BuiltinFunction("factorial", Type.NATURAL) { MathExtra.gamma(it + 1) },
+            BuiltinFunction("factorial", Type.NATURAL, { MathExtra.gamma(it + 1) }),
         )
         val byName = all.associateBy { it.name }
+
+        private fun selfChecking(name: String, type: Type, fn: (Double) -> Double) = BuiltinFunction(name, type, fn, checksItself = true)
+
+        /** [fn] of [x], with the error C's math library would report. */
+        private fun checked(x: Double, fn: (Double) -> Double) =
+            fn(x).also { if (it.isNaN() && x.isInfinite()) throw UnitsException(UnitsError.FUNC, detail = UnitsException.EDOM) }
+                .let { Evaluator.checkedMath(it, x) }
     }
 }
 
 /** libm functions missing from java.lang.Math. */
 object MathExtra {
+    fun log(x: Double): Double = if (x == 0.0) Double.NEGATIVE_INFINITY else Math.log(x)
+
     fun asinh(x: Double): Double =
         if (x.isInfinite()) x else if (x < 0) -asinh(-x) else ln(x + sqrt(x * x + 1))
 

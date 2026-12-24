@@ -81,7 +81,7 @@ for have, want in corpus:
         queries.append((v, have, want))
 
 names = set()
-for fn in ("definitions.units", "elements.units", "currency.units", "cpi.units"):
+for fn in ("definitions.units", "elements.units", "currency.units", "crypto.units", "metal_prices.units", "cpi.units"):
     with open(os.path.join(datadir, fn), encoding="utf-8") as f:
         text = re.sub(r"\\\n", "", f.read())
     for line in text.split("\n"):

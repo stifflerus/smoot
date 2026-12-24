@@ -103,11 +103,14 @@ class Units(
         val want = clean(wantIn)
         val out = StringBuilder()
 
-        // _name = expression  (interactive variable definition)
-        if (have.contains('=')) {
-            val name = have.substringBefore('=').trim(' ')
-            val value = have.substringAfter('=').trim(' ')
-            processUnit(value, out)?.let { return it }
+        // _name = expression, or _name := expression for its present value (interactive variable definition)
+        val equals = have.indexOf('=')
+        if (equals >= 0 && have.getOrNull(equals + 1) != '=' && have.getOrNull(equals - 1)?.let { it in "<>" } != true) {
+            val present = have.getOrNull(equals - 1) == ':'
+            val name = have.substring(0, if (present) equals - 1 else equals).trim(' ')
+            val text = have.substring(equals + 1).trim(' ')
+            val q = processUnitValue(text, out, Answer.Field.HAVE) ?: return lastError!!
+            val value = if (present) asExpression(q) else text
             if (!commit) return Answer(Answer.Kind.VARIABLE, "$name = $value")
             return if (name.startsWith("_") && db.defineVariable(name, value)) Answer(Answer.Kind.VARIABLE, "$name = $value")
             else Answer(Answer.Kind.ERROR, "Invalid variable name: $name", 0, Answer.Field.HAVE)
@@ -190,6 +193,21 @@ class Units(
     /** Defines a variable saved earlier without checking its expression, which may refer to others. */
     fun restoreVariable(name: String, expression: String): Boolean = db.defineVariable(name, clean(expression))
 
+    /**
+     * What [expression] comes to at present, as text without variables (e.g. "2.7432 m" for `3 _a`),
+     * or null if it is invalid. Saving it as a variable is `_name := expression` at GNU units' prompt.
+     */
+    fun presentValue(expression: String): String? =
+        processUnitValue(clean(expression), StringBuilder(), Answer.Field.HAVE)?.let(::asExpression)
+
+    /** [q] as text that evaluates to exactly the same quantity, e.g. "9.80665 m / s^2". */
+    private fun asExpression(q: Quantity): String {
+        fun product(names: List<String>) = names.filter { it.isNotEmpty() }.groupingBy { it }.eachCount()
+            .entries.joinToString("") { (name, n) -> if (n > 1) " $name^$n" else " $name" }
+        val denominator = product(q.denominator)
+        return q.factor.toString().removeSuffix(".0") + product(q.numerator) + if (denominator.isEmpty()) "" else " /$denominator"
+    }
+
     fun removeVariable(name: String) = db.removeVariable(name)
 
     /**
@@ -197,12 +215,7 @@ class Units(
      * null if unset. Setting it evaluates the text; a text that fails leaves `_` unset.
      */
     var previous: String?
-        get() = context.lastUnit?.let { q ->
-            val sb = StringBuilder(q.factor.toString())
-            for (n in q.numerator) if (n.isNotEmpty()) sb.append(' ').append(n)
-            for (n in q.denominator) if (n.isNotEmpty()) sb.append(" / ").append(n)
-            sb.toString()
-        }
+        get() = context.lastUnit?.let(::asExpression)
         set(value) {
             context.lastUnit = value?.let { try { db.evaluate(it, EvalContext(context.flags)) } catch (e: UnitsException) { null } }
         }
@@ -221,7 +234,7 @@ class Units(
         }
         for ((name, def) in db.units) if (!name.startsWith("_")) add(name, name, def)
         for ((name, f) in db.functions) {
-            if (f.table != null) add(name, f.tableUnit, "<piecewise linear>") else add(name, f.inverse.dimen, "<nonlinear>")
+            if (f.table != null) add(name, f.tableUnit, "<piecewise linear>") else add(name, f.inverse.params[0].dimen, "<nonlinear>")
         }
         for ((name, a) in db.aliases) add(name, a.definition.substringBefore(';'), a.definition)
         list.sortBy { it.first.name }
@@ -297,9 +310,6 @@ class Units(
         }
     }
 
-    private fun processUnit(s: String, out: StringBuilder): Answer? =
-        if (processUnitValue(s, out, Answer.Field.HAVE) == null) lastError else null
-
     /** showunit() / buildunitstr(): "factor name^n ... / name^n ..." for a reduced quantity. */
     fun unitString(q: Quantity): String {
         val sb = StringBuilder(fmt(q.factor))
@@ -326,6 +336,20 @@ class Units(
         return sb.toString()
     }
 
+    /** strwcmp() == 0: are the texts equal apart from spaces? Like C, spaces only at the end of one do count. */
+    private fun sameButSpaces(a: String, b: String): Boolean {
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            while (i < a.length && a[i] == ' ') i++
+            while (j < b.length && b[j] == ' ') j++
+            if (a.getOrNull(i) != b.getOrNull(j) || i >= a.length) break
+            i++
+            j++
+        }
+        return a.getOrNull(i) == b.getOrNull(j)
+    }
+
     private fun showDefinition(unitStr: String, q: Quantity, out: StringBuilder) {
         out.append(defText)
         val show = unitString(q)
@@ -336,52 +360,63 @@ class Units(
             if (s == null || s.all { it in DIGITS } || s.contains('!')) break
             buf = tight(s)
             out.append(buf)
-            if (buf != show) out.append(" = ")
+            if (!sameButSpaces(buf, show)) out.append(" = ")
         }
-        if (buf != show) out.append(show)
+        // A definition that differs from the reduced form only in its spaces isn't repeated.
+        if (!sameButSpaces(buf, show)) out.append(show)
         out.append('\n')
     }
 
     private fun showFunctionSide(f: FuncSide, out: StringBuilder) {
         if (f.def == null) { out.append(" is undefined"); return }
+        out.append(f.params.joinToString(",", "(", ")") { it.name }).append(" = ").append(f.def)
+        for (p in f.params) showParameter(p, out)
+        out.append('\n')
+    }
+
+    /** The line with a parameter's units and domain, if it has either. */
+    private fun showParameter(p: FuncParam, out: StringBuilder) {
+        val dimen = p.dimen
         var notDimless = false
         var dimFactor = 1.0
-        if (f.dimen != null) {
+        if (dimen != null) {
             // C: not_dimensionless = unit2num(&unit); unit.factor is read afterwards either way.
             var r: Quantity? = null
             try {
-                r = Evaluator(db, f.dimen, context).parse()
+                r = Evaluator(db, dimen, context).parse()
                 Evaluator.unit2num(db, r)
             } catch (_: UnitsException) {
                 notDimless = true
             }
             dimFactor = r?.factor ?: 1.0
         }
-        out.append("(").append(f.param).append(") = ").append(f.def)
         val pad = " ".repeat(defText.length)
-        val showDim = f.dimen != null && (notDimless || dimFactor != 1.0)
-        fun dimSuffix() { if (showDim) { if (f.dimen!!.isNotEmpty() && f.dimen[0] in DIGITS) out.append(" *"); out.append(' ').append(f.dimen) } }
-        if (f.domainMin != null || f.domainMax != null) {
+        fun dimSuffix() {
+            if (dimen == null || !(notDimless || dimFactor != 1.0)) return
+            if (dimen.isNotEmpty() && dimen[0] in DIGITS) out.append(" *")
+            out.append(' ').append(dimen)
+        }
+        val d = p.domain
+        if (d.min.isFinite() || d.max.isFinite()) {
             out.append('\n').append(pad).append("defined for ")
-            if (f.domainMin != null && f.domainMax != null) {
-                out.append(fmt(f.domainMin))
+            if (d.min.isFinite() && d.max.isFinite()) {
+                out.append(fmt(d.min))
                 dimSuffix()
-                out.append(if (f.domainMinOpen) " < " else " <= ")
+                out.append(if (d.minOpen) " < " else " <= ")
             }
-            out.append(f.param)
-            if (f.domainMax != null) {
-                out.append(if (f.domainMaxOpen) " < " else " <= ").append(fmt(f.domainMax))
+            out.append(p.name)
+            if (d.max.isFinite()) {
+                out.append(if (d.maxOpen) " < " else " <= ").append(fmt(d.max))
             } else {
-                out.append(if (f.domainMinOpen) " > " else " >= ").append(fmt(f.domainMin!!))
+                out.append(if (d.minOpen) " > " else " >= ").append(fmt(d.min))
             }
             dimSuffix()
-            if (f.dimen == null) out.append(" (any units)")
-        } else if (f.dimen != null) {
+            if (dimen == null) out.append(" (any units)")
+        } else if (dimen != null) {
             out.append('\n').append(pad)
-            if (notDimless) out.append(f.param).append(" has units ").append(f.dimen)
-            else out.append(f.param).append(" is dimensionless")
+            if (notDimless) out.append(p.name).append(" has units ").append(dimen)
+            else out.append(p.name).append(" is dimensionless")
         }
-        out.append('\n')
     }
 
     private fun showFuncDefinition(f: UnitFunction, inverse: Boolean, out: StringBuilder) {
@@ -414,13 +449,13 @@ class Units(
         // C clobbers 'have' here; the clobbered value is what error messages and '_' show.
         val result = have.copy()
         try {
-            Evaluator.evalFunc(db, context, result, f, inverse = true)
+            Evaluator.evalFunc(db, context, listOf(result), f, inverse = true)
             db.completeReduce(result)
         } catch (e: UnitsException) {
             when (e.code) {
                 UnitsError.BADFUNCARG -> {
                     out.append("conformability error")
-                    var dimen = if (f.table != null) f.tableUnit else f.inverse.dimen
+                    var dimen = if (f.table != null) f.tableUnit else f.inverse.params[0].dimen
                     if (dimen == null) out.append('\n')
                     else {
                         if (dimen.isBlank()) dimen = "1"
@@ -673,6 +708,6 @@ class Units(
         const val DEFTEXT = "        Definition: "
         private const val DIGITS = "0123456789.,"
         /** Characters an expression gives a meaning, which can't be part of a variable name. */
-        private const val INVALID_NAME_CHARS = "~;+-*/|^()=#\"'"
+        private const val INVALID_NAME_CHARS = ",~;+-*/|^()=#\"'"
     }
 }

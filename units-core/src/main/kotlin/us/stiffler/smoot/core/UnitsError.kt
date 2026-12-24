@@ -33,6 +33,9 @@ enum class UnitsError(val message: String) {
     NOTAFUNC("Unknown function name"),
     OVERFLOW("Overflow: number too large"),
     UNDERFLOW("Underflow: number too small"),
+    TOOMANYARGS("Too many arguments to function"),
+    TOOFEWARGS("Not enough arguments to function"),
+    ARGSNOFUNC("Multiple arguments without valid function"),
 }
 
 /**

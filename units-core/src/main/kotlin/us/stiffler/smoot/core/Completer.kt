@@ -34,7 +34,7 @@ class Completer(private val db: Database) {
         }
         db.units.values.forEach(::count)
         db.prefixes.values.forEach(::count)
-        for (f in db.functions.values) { f.forward.def?.let(::count); f.forward.dimen?.let(::count); f.tableUnit?.let(::count) }
+        for (f in db.functions.values) { f.forward.def?.let(::count); f.forward.params.forEach { it.dimen?.let(::count) }; f.tableUnit?.let(::count) }
         db.aliases.values.forEach { count(it.definition) }
 
         val list = ArrayList<Entry>(db.unitCount + db.prefixCount + db.functionCount + db.aliases.size)
@@ -152,7 +152,7 @@ class Completer(private val db: Database) {
         Kind.UNIT -> db.units[e.name]!!.let { if (it.contains('!')) "<primitive unit>" else it.trim() }
         Kind.PREFIX -> db.prefixes[e.name]!!.trim()
         Kind.FUNCTION -> db.functions[e.name]!!.let { f ->
-            if (f.table != null) "<piecewise linear>" else "(${f.forward.param}) = ${f.forward.def}"
+            if (f.table != null) "<piecewise linear>" else "(${f.forward.params.joinToString(", ") { it.name }}) = ${f.forward.def}"
         }
         Kind.UNIT_LIST -> db.aliases[e.name]!!.definition
     }

@@ -1,0 +1,9 @@
+[{"id":"bitcoin","symbol":"btc","name":"Bitcoin","current_price":98765,"market_cap":1961234567890,"market_cap_rank":1},
+{"id":"ethereum","symbol":"eth","name":"Ethereum","current_price":3456.7,"market_cap":416123456789.0},
+{"id":"tether","symbol":"usdt","name":"Tether","current_price":0.999798,"market_cap":184012345678},
+{"id":"binancecoin","symbol":"bnb","name":"BNB","current_price":613.99,"market_cap":83650000000},
+{"id":"usd-coin","symbol":"usdc","name":"USDC","current_price":1.0,"market_cap":77200000001},
+{"id":"bitcoin-cash","symbol":"bch","name":"Bitcoin Cash","current_price":454.34,"market_cap":9094999999},
+{"id":"shiba-inu","symbol":"shib","name":"Shiba Inu","current_price":6.02e-06,"market_cap":3545000000},
+{"id":"polygon-ecosystem-token","symbol":"pol","name":"POL (ex-MATIC)","current_price":0.0932,"market_cap":989500000},
+{"id":"maker","symbol":"mkr","name":"Maker","current_price":1789.14,"market_cap":0.0}]

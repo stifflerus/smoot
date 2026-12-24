@@ -1,15 +1,21 @@
 package us.stiffler.smoot.core
 
-/** One side (forward or inverse) of a nonlinear unit definition. */
-class FuncSide(
-    val param: String?,
-    val def: String?,
-    val dimen: String?,
-    val domainMin: Double? = null,
-    val domainMax: Double? = null,
-    val domainMinOpen: Boolean = false,
-    val domainMaxOpen: Boolean = false,
-)
+/** The values a function accepts for one argument, in that argument's units. Unbounded ends are infinite. */
+class Interval(
+    val min: Double = Double.NEGATIVE_INFINITY,
+    val max: Double = Double.POSITIVE_INFINITY,
+    val minOpen: Boolean = true,
+    val maxOpen: Boolean = true,
+) {
+    operator fun contains(value: Double): Boolean =
+        !(value > max || (maxOpen && value == max) || value < min || (minOpen && value == min))
+}
+
+/** One parameter of a function: its name, its units (null if any will do) and the values it accepts. */
+class FuncParam(val name: String, val dimen: String?, val domain: Interval = Interval())
+
+/** One side (forward or inverse) of a nonlinear unit definition. An inverse has one parameter. */
+class FuncSide(val params: List<FuncParam>, val def: String?)
 
 /** A nonlinear unit: either a function with optional inverse, or a piecewise linear table. */
 class UnitFunction(
@@ -239,7 +245,7 @@ class Database private constructor() {
     }
 
     private fun checkUnitName(name: String, line: Int, file: String): Boolean {
-        val bad = name.firstOrNull { "~;+-*/|^)".indexOf(it) >= 0 }
+        val bad = name.firstOrNull { ",~;+-*/|^)".indexOf(it) >= 0 }
         if (bad != null) { loadErrors += "unit '$name' in units file '$file' on line $line ignored.  It contains invalid character '$bad'"; return false }
         if (name.isNotEmpty() && name[0].isDigit()) { loadErrors += "unit '$name' in units file '$file' on line $line ignored.  It starts with a digit"; return false }
         if (name in BUILTINS) { loadErrors += "redefinition of built-in function '$name' in file '$file' on line $line ignored."; return false }
@@ -306,99 +312,122 @@ class Database private constructor() {
             while (p < s.length && (s[p] == ' ' || s[p] == ',')) p++
             pos = p
         }
-        functions[name] = UnitFunction(name, FuncSide(null, null, null), FuncSide(null, null, null), points, tableUnit, noError)
+        functions[name] = UnitFunction(name, FuncSide(emptyList(), null), FuncSide(emptyList(), null), points, tableUnit, noError)
         return true
     }
 
     private fun String.isNotBlankSpace() = any { it != ' ' }
 
+    /** The name and the parameter list of a function definition, and the text after them. */
+    private class FunctionHead(val name: String, val params: String, val rest: String)
+
+    /** Reads `name(params) rest`. The parameters may have spaces between them, so [nameSpec] can end inside the list. */
+    private fun functionHead(nameSpec: String, def: String): FunctionHead? {
+        val name = nameSpec.substringBefore('(')
+        val inName = nameSpec.substringAfter('(')
+        val close = inName.indexOf(')')
+        if (close >= 0) return if (close == inName.length - 1) FunctionHead(name, inName.dropLast(1), def) else null
+        val inDef = def.indexOf(')')
+        if (inDef < 0 || def.getOrNull(inDef + 1) != ' ') return null
+        return FunctionHead(name, inName + " " + def.substring(0, inDef), def.substring(inDef + 1).trim(' '))
+    }
+
     private fun newFunction(nameSpec: String, defIn: String, line: Int, file: String): Boolean {
         if (nameSpec.startsWith("(")) { loadErrors += "unit '$nameSpec' on line $line of '$file' ignored.  It starts with a '('"; return false }
-        val open = nameSpec.indexOf('(')
-        val close = nameSpec.indexOf(')')
-        val name = nameSpec.substring(0, open)
+        val head = functionHead(nameSpec, defIn)
+        val name = nameSpec.substringBefore('(')
         if (!checkUnitName(name, line, file)) return false
-        if (close == open + 1) return copyFunction(name, defIn, line, file)
-        if (close < 0 || close != nameSpec.length - 1) { loadErrors += "bad function definition of '$name' in '$file' line $line"; return false }
-        val param = nameSpec.substring(open + 1, close)
+        fun bad(problem: String): Boolean { loadErrors += "$problem in definition of '$name' in '$file' line $line"; return false }
+        if (head == null) return bad("bad parameter list")
+        if (head.params.isBlank()) return copyFunction(name, head.rest, line, file)
+        val params = head.params.split(',').map { it.trim(' ') }
+        if (params.size > MAX_FUNC_PARAMS) return bad("too many parameters")
+        if (params.any { it.isEmpty() || ' ' in it }) return bad("bad parameter name")
 
-        var def = defIn
-        var fwdDim: String? = null
-        var invDim: String? = null
-        var dMin: Double? = null; var dMax: Double? = null
-        var rMin: Double? = null; var rMax: Double? = null
-        var dMinOpen = false; var dMaxOpen = false; var rMinOpen = false; var rMaxOpen = false
+        var def = head.rest
+        var dimens = List<String?>(params.size) { null }
+        var inverseDimen: String? = null
+        val domains = MutableList(params.size) { Interval() }
+        var range = Interval()
         var noError = false
-        var looking = true
-        while (looking) {
-            looking = false
-            for ((kw, delim, checkOpen) in FN_KEYWORDS) {
-                if (!def.startsWith(kw)) continue
-                looking = true
-                def = def.substring(kw.length)
-                if (kw == NOERROR_KEYWORD) { noError = true; continue }
-                val pair = parsePair(def, delim, checkOpen, name, line, file) ?: return false
-                def = pair.rest.trim(' ')
-                when (kw) {
-                    "units=" -> {
-                        if (fwdDim != null || invDim != null) { loadErrors += "keyword '$kw' repeated in definition of '$name' on line $line of '$file'."; return false }
-                        fwdDim = pair.first; invDim = pair.second
+        val seen = HashSet<String>()
+        while (true) {
+            val kw = FN_KEYWORDS.firstOrNull { def.startsWith(it) } ?: break
+            def = def.substring(kw.length)
+            if (kw == NOERROR_KEYWORD) { noError = true; def = def.trimStart(' '); continue }
+            if (!seen.add(kw)) return bad("keyword '$kw' repeated")
+            when (kw) {
+                "units=" -> {
+                    val close = def.indexOf(']')
+                    if (!def.startsWith("[") || close < 0) return bad("expecting '[' and ']' after '$kw'")
+                    val sides = def.substring(1, close).split(';', limit = 2)
+                    // "*" stands for any units.
+                    fun dimen(s: String) = s.trim(' ').takeIf { it != "*" }
+                    val given = sides[0].split(',')
+                    if (given.size > params.size) return bad("too many units")
+                    if (given.drop(1).any { it.isEmpty() }) return bad("missing units")
+                    dimens = params.indices.map { i -> given.getOrNull(i)?.let(::dimen) }
+                    if (sides.size > 1) {
+                        if (',' in sides[1]) return bad("too many units for the result")
+                        if (params.size > 1) return bad("units given for the inverse of a multivariate function")
+                        inverseDimen = dimen(sides[1])
                     }
-                    "domain=", "range=" -> {
-                        val isDomain = kw == "domain="
-                        if (if (isDomain) (dMin != null || dMax != null) else (rMin != null || rMax != null)) {
-                            loadErrors += "keyword '$kw' repeated in definition of '$name' on line $line of '$file'."; return false
-                        }
-                        val lo = if (pair.first.isEmpty()) null else parseWhole(pair.first) ?: run { loadErrors += "malformed ${kw.dropLast(1)} in definition of '$name' in '$file' line $line"; return false }
-                        val hi = if (pair.second.isNullOrEmpty()) null else parseWhole(pair.second) ?: run { loadErrors += "malformed ${kw.dropLast(1)} in definition of '$name' in '$file' line $line"; return false }
-                        if (lo != null && hi != null && lo >= hi) { loadErrors += "second endpoint for ${kw.dropLast(1)} must be greater than the first in definition of '$name' in '$file' line $line"; return false }
-                        if (isDomain) { dMin = lo; dMax = hi; dMinOpen = pair.firstOpen; dMaxOpen = pair.secondOpen }
-                        else { rMin = lo; rMax = hi; rMinOpen = pair.firstOpen; rMaxOpen = pair.secondOpen }
-                    }
+                    def = def.substring(close + 1)
+                }
+                "domain=" -> {
+                    var i = 0
+                    do {
+                        if (i >= params.size) return bad("too many intervals in domain")
+                        val (interval, rest) = parseInterval(def) ?: return bad("bad interval after '$kw'")
+                        domains[i++] = interval
+                        def = rest.removePrefix(",")
+                    } while (rest.isNotEmpty() && rest[0] in ",[(")
+                }
+                "range=" -> {
+                    if (params.size > 1) return bad("range given for a multivariate function")
+                    val (interval, rest) = parseInterval(def) ?: return bad("bad interval after '$kw'")
+                    range = interval
+                    def = rest
                 }
             }
+            if (def.isNotEmpty() && def[0] != ' ') return bad("unexpected character '${def[0]}' after '$kw'")
+            def = def.trimStart(' ')
         }
         if (def.isBlank()) { loadErrors += "function '$name' lacks a definition at line $line of '$file'"; return false }
         if (def.startsWith("[")) { loadErrors += "function '$name' missing keyword before '[' on line $line of '$file'"; return false }
-        if (fwdDim == null && ((dMin != null && dMin != 0.0) || (dMax != null && dMax != 0.0))) { loadErrors += "function '$name' defined on line $line of '$file' has domain with no units."; return false }
-        if (invDim == null && ((rMin != null && rMin != 0.0) || (rMax != null && rMax != 0.0))) { loadErrors += "function '$name' defined on line $line of '$file' has range with no units."; return false }
+        fun needsUnits(d: Interval) = (d.min.isFinite() && d.min != 0.0) || (d.max.isFinite() && d.max != 0.0)
+        if (params.indices.any { dimens[it] == null && needsUnits(domains[it]) }) { loadErrors += "function '$name' defined on line $line of '$file' has domain with no units."; return false }
+        if (inverseDimen == null && needsUnits(range)) { loadErrors += "function '$name' defined on line $line of '$file' has range with no units."; return false }
 
         val semi = def.indexOf(';')
+        if (semi >= 0 && params.size > 1) return bad("inverse given for a multivariate function")
         val fwdDef = (if (semi >= 0) def.substring(0, semi) else def).trim(' ')
         val invDef = if (semi >= 0) def.substring(semi + 1).trim(' ') else null
         functions[name] = UnitFunction(
             name,
-            FuncSide(param, fwdDef, fwdDim, dMin, dMax, dMinOpen, dMaxOpen),
-            FuncSide(if (invDef != null) name else null, invDef, invDim, rMin, rMax, rMinOpen, rMaxOpen),
+            FuncSide(params.mapIndexed { i, p -> FuncParam(p, dimens[i], domains[i]) }, fwdDef),
+            FuncSide(listOf(FuncParam(name, inverseDimen, range)), invDef),
             noError = noError,
         )
         return true
     }
 
+    /** parseinterval(): reads `[min,max]` from the start of [input], either end open with `(` / `)` or left out. */
+    private fun parseInterval(input: String): Pair<Interval, String>? {
+        val text = input.trimStart(' ')
+        val end = text.indexOfAny(charArrayOf(']', ')'))
+        if (end < 0 || (text[0] != '[' && text[0] != '(')) return null
+        val ends = text.substring(1, end).split(',', limit = 2).map { it.trim(' ') }
+        if (ends.size < 2) return null
+        val min = if (ends[0].isEmpty()) Double.NEGATIVE_INFINITY else parseWhole(ends[0]) ?: return null
+        val max = if (ends[1].isEmpty()) Double.POSITIVE_INFINITY else parseWhole(ends[1]) ?: return null
+        if (max <= min) return null
+        return Interval(min, max, text[0] == '(', text[end] == ')') to text.substring(end + 1)
+    }
+
     private fun parseWhole(s: String): Double? {
         val p = CNumbers.strtod(s) ?: return null
         return if (p.end == s.length) p.value else null
-    }
-
-    private class PairResult(val first: String, val second: String?, val firstOpen: Boolean, val secondOpen: Boolean, val rest: String)
-
-    /** parsepair(): reads `[first<delim>second]`, or with checkOpen also `(` / `)` ends. */
-    private fun parsePair(input: String, delim: Char, checkOpen: Boolean, name: String, line: Int, file: String): PairResult? {
-        val start = input.indexOfFirst { it == '[' || (checkOpen && it == '(') }
-        if (start < 0) { loadErrors += "expecting '[' in definition of '$name' in '$file' line $line"; return null }
-        if (input.substring(0, start).isNotBlankSpace()) { loadErrors += "unexpected characters before '${input[start]}' in definition of '$name' in '$file' line $line"; return null }
-        val end = input.indexOfFirst(start + 1) { it == ']' || (checkOpen && it == ')') }
-        if (end < 0) { loadErrors += "expecting ']' in definition of '$name' in '$file' line $line"; return null }
-        val inner = input.substring(start + 1, end)
-        val mid = inner.indexOf(delim)
-        val first = (if (mid >= 0) inner.substring(0, mid) else inner).trim(' ')
-        val second = if (mid >= 0) inner.substring(mid + 1).trim(' ') else null
-        return PairResult(first, second, input[start] == '(', input[end] == ')', input.substring(end + 1))
-    }
-
-    private inline fun String.indexOfFirst(from: Int, pred: (Char) -> Boolean): Int {
-        for (i in from until length) if (pred(this[i])) return i
-        return -1
     }
 
     private fun copyFunction(name: String, srcIn: String, line: Int, file: String): Boolean {
@@ -469,9 +498,9 @@ class Database private constructor() {
     /** Name of the last unit that could not be reduced (C's `irreducible`). */
     private var irreducible: String? = null
 
-    /** The parameter of the function being evaluated, visible to every nested parse (C globals). */
-    internal var functionParameter: String? = null
-    internal var parameterValue: Quantity? = null
+    /** The parameters of the function being evaluated and their values, visible to every nested parse (C globals). */
+    internal var functionParameters: List<FuncParam> = emptyList()
+    internal var parameterValues: List<Quantity> = emptyList()
 
     /**
      * reduceproduct(): replaces each non-primitive name in the numerator (or denominator,
@@ -580,6 +609,7 @@ class Database private constructor() {
         const val NODIM = "!dimensionless"
         const val NOERROR_KEYWORD = "noerror "
         const val MAX_INCLUDE = 5
+        const val MAX_FUNC_PARAMS = 20
         private const val MAXPRODUCTREDUCTIONS = 1000
         private const val DIDREDUCTION = 1
         private const val NOREDUCTION = 2
@@ -588,13 +618,9 @@ class Database private constructor() {
         val BUILTINS = setOf(
             "sin", "cos", "tan", "ln", "log", "exp", "acos", "atan", "asin", "sqrt", "cuberoot", "per",
             "sinh", "cosh", "tanh", "asinh", "atanh", "acosh",
+            "csc", "secant", "cot", "acsc", "asecant", "acot", "csch", "sech", "coth", "acsch", "acoth", "asech",
         )
-        private val FN_KEYWORDS = listOf(
-            Triple("units=", ';', false),
-            Triple("domain=", ',', true),
-            Triple("range=", ',', true),
-            Triple(NOERROR_KEYWORD, ' ', false),
-        )
+        private val FN_KEYWORDS = listOf("units=", "domain=", "range=", NOERROR_KEYWORD)
 
         /**
          * Loads a database. [opener] returns the text of a data file by path (null if missing);
@@ -650,8 +676,20 @@ class Database private constructor() {
             '\u00F7' to '/', '\u2215' to '/', '\u2044' to '|',
         )
 
-        /** replace_operators(): Unicode operator symbols to ASCII. */
+        /** Spaces of a particular width, which count as ordinary ones. */
+        private const val SPACES = "\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u202F\u205F\u3000"
+
+        /** Characters without a width, which are left out. */
+        private const val ZERO_WIDTH = "\u200B\u200C"
+
+        /** replace_operators(): Unicode operator symbols and spaces to ASCII. */
         fun replaceOperators(s: String): String =
-            if (s.none { it in OPERATOR_REPLACEMENTS }) s else buildString { for (c in s) append(OPERATOR_REPLACEMENTS[c] ?: c) }
+            if (s.all { it < '\u0080' }) s else buildString {
+                for (c in s) when (c) {
+                    in SPACES -> append(' ')
+                    in ZERO_WIDTH -> {}
+                    else -> append(OPERATOR_REPLACEMENTS[c] ?: c)
+                }
+            }
     }
 }
