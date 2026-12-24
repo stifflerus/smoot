@@ -81,8 +81,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   row, appears when both have text.
 - **Finding units** while typing: the list holds the names starting with the word at the cursor (GNU
   units completes names with Tab), commoner units first, then those containing it (GNU units'
-  `search`), then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word, and
-  returns to the main screen, except for a prefix or a "You have" function, which need more typing.
+  `search`), then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word and
+  leaves the list open, to go on typing or pick another, until Enter or Back.
 - **Compatible units** (GNU units' `?`): an empty "You want" lists every unit conformable with "You
   have", everyday ones first, and while typing those come before the others (except inside an
   expression such as `m/s`, whose parts need not fit).
