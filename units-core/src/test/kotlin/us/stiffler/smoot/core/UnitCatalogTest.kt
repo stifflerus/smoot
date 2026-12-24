@@ -100,7 +100,9 @@ class UnitCatalogTest {
 
         val gasmark = details("gasmark")
         assertEquals(Kind.TABLE, gasmark.entry.kind)
-        assertEquals("gasmark(0.0625)" to "634.67 degR", gasmark.points.first())
+        assertEquals("0.0625" to "634.67", gasmark.points.first())
+        assertEquals("degR", gasmark.pointUnit)
+        assertEquals("* 0.99717g/cm^3", details("brix").pointUnit)
 
         assertEquals(Kind.PREFIX, entry("kilo-").kind)
         assertEquals("1000", details("kilo-").value)

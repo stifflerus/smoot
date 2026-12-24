@@ -2,6 +2,7 @@ package us.stiffler.smoot.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -51,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -258,13 +261,40 @@ private fun DetailsList(
         entry.group?.let { item { Section(R.string.unit_group, apart) { Text(it, style = MaterialTheme.typography.bodyMedium) } } }
         if (d.points.isNotEmpty()) {
             item { SectionTitle(R.string.unit_points, Modifier.padding(bottom = 6.dp)) }
-            items(d.points) { (input, value) ->
-                Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-                    Text(input, style = style, modifier = Modifier.weight(1f))
-                    Text(value, style = style, modifier = Modifier.weight(1f))
-                }
+            // The headings stay in view: some tables have hundreds of points.
+            stickyHeader {
+                PointRow(
+                    entry.typed, d.pointUnit.ifEmpty { stringResource(R.string.unit_points_value) },
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest).semantics { heading() },
+                    FontWeight.Bold,
+                )
             }
+            items(d.points) { (input, value) ->
+                val spoken = "${entry.typed}($input) = $value ${d.pointUnit}".trim()
+                PointRow(input, value, Modifier.clearAndSetSemantics { contentDescription = spoken })
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+/** A row of a table's points. Numbers end at the right of their column, and so do the headings. */
+@Composable
+private fun PointRow(input: String, value: String, modifier: Modifier = Modifier, weight: FontWeight? = null) {
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        for (cell in listOf(input, value)) {
+            Text(
+                cell,
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = weight,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

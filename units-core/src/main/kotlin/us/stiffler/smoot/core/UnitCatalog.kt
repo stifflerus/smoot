@@ -46,8 +46,10 @@ class UnitCatalog(private val units: Units) {
         val inverse: List<Piece> = emptyList(),
         /** What a function accepts. */
         val parameters: List<String> = emptyList(),
-        /** The points of a table, as `name(1)` and its value. */
+        /** The points of a table: the input, and the value in [pointUnit]. */
         val points: List<Pair<String, String>> = emptyList(),
+        /** What the values of [points] are in, such as `degR` or `* 0.99717g/cm^3`, or empty for plain numbers. */
+        val pointUnit: String = "",
     ) {
         /** A function with its parameters, such as `tempF(x)`; for others the name. */
         var title: String = entry.name
@@ -138,7 +140,7 @@ class UnitCatalog(private val units: Units) {
                 val f = db.functions.getValue(name)
                 val unit = f.tableUnit.orEmpty().trim().takeIf { it != "1" }.orEmpty()
                 val star = if (unit.firstOrNull()?.isDigit() == true) "* " else ""
-                Details(entry, emptyList(), points = f.table!!.map { (x, y) -> "$name(${number(x)})" to "${number(y)} $star$unit".trim() })
+                Details(entry, emptyList(), points = f.table!!.map { (x, y) -> number(x) to number(y) }, pointUnit = star + unit)
             }
         }
     }

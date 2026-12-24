@@ -167,6 +167,7 @@
     <string name="unit_note">Note</string>
     <string name="unit_group">About this group</string>
     <string name="unit_points">Points</string>
+    <string name="unit_points_value">Value</string>
     <string name="show_details">Show details</string>
     <string name="help">Help</string>
     <string name="help_intro">Smoot converts between thousands of units, and works out expressions that combine them. It works like GNU units, so if you know that program, you already know how to write them. Tap any example on this page to try it.</string>
