@@ -563,15 +563,21 @@ private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A button whose name shows when it is held, since the icon alone may not say what it does. */
+/** Shows [name] when [button] is held, since an icon alone may not say what it does. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TooltipIconButton(icon: ImageVector, name: String, onClick: () -> Unit) {
+internal fun WithTooltip(name: String, button: @Composable () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(name) } },
         state = rememberTooltipState(),
-    ) {
+        content = button,
+    )
+}
+
+@Composable
+internal fun TooltipIconButton(icon: ImageVector, name: String, onClick: () -> Unit) {
+    WithTooltip(name) {
         IconButton(onClick = onClick) {
             Icon(icon, contentDescription = name, tint = MaterialTheme.colorScheme.onSurfaceVariant) // as in the fields
         }
@@ -719,7 +725,9 @@ private fun NameChip(
             shape = MaterialTheme.shapes.small,
             color = if (name == "_") MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.combinedClickable(onClick = onInsert, onLongClick = { menu = true }),
+            modifier = Modifier.combinedClickable(
+                onClick = onInsert, onLongClickLabel = stringResource(R.string.show_value), onLongClick = { menu = true },
+            ),
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(name, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)

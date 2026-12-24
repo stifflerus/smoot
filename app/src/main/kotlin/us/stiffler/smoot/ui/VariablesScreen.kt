@@ -88,8 +88,9 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { editing = "" }) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.variable_new))
+            val name = stringResource(R.string.variable_new)
+            WithTooltip(name) {
+                FloatingActionButton(onClick = { editing = "" }) { Icon(Icons.Filled.Add, contentDescription = name) }
             }
         },
     ) { padding ->
@@ -162,7 +163,10 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                 title = { Text(stringResource(if (editing == null) R.string.variable_new else R.string.variable_edit)) },
                 navigationIcon = {
                     // Not an arrow: on the entry pages that keeps what was typed.
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel)) }
+                    val name = stringResource(R.string.cancel)
+                    WithTooltip(name) {
+                        IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = name) }
+                    }
                 },
                 actions = {
                     if (editing != null) {
@@ -219,8 +223,11 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
     }
 }
 
-/** The line under a field, always there so that nothing moves when a message comes and goes. */
+/**
+ * The line under a field, always there so that nothing moves when a short message comes and goes.
+ * A long one, or one in large text, wraps rather than being cut off.
+ */
 @Composable
-private fun SupportingText(text: String?) = Text(text.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun SupportingText(text: String?) = Text(text.orEmpty(), maxLines = 4, overflow = TextOverflow.Ellipsis)
 
 private const val ERROR_DELAY_MS = 700L
