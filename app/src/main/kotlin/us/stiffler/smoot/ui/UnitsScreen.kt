@@ -503,7 +503,7 @@ internal fun NameList(
                 val variable = variables.firstOrNull { it.name == s.name }
                 val kind = if (variable != null) R.string.kind_variable else kindLabel(s.kind)
                 val hold = if (onDetails == null || variable != null) null else { { onDetails(name) } }
-                NameRow(name, AnnotatedString(variable?.expression ?: s.definition), kind?.let { stringResource(it) }, onHold = hold) { pick(s) }
+                NameRow(name, AnnotatedString(variable?.expression ?: s.definition), kind?.let { stringResource(it) }, onHold = hold, custom = s.custom) { pick(s) }
             }
         }
     }
@@ -525,7 +525,7 @@ private fun matchesVariable(name: String, word: String) =
 internal fun NameRow(name: String, definition: String, kind: String?, modifier: Modifier = Modifier, onClick: () -> Unit) =
     NameRow(name, AnnotatedString(definition), kind, modifier, onClick = onClick)
 
-/** A unit or variable: its name, its definition below, and at the end what [kind] it is. Holding it calls [onHold], which shows its details. */
+/** A unit or variable: its name, its definition below, and at the end what [kind] it is and whether it is the user's own. Holding it calls [onHold], which shows its details. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun NameRow(
@@ -534,6 +534,7 @@ internal fun NameRow(
     kind: String?,
     modifier: Modifier = Modifier,
     onHold: (() -> Unit)? = null,
+    custom: Boolean = false,
     onClick: () -> Unit,
 ) {
     val clicks = if (onHold == null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.combinedClickable(
@@ -560,6 +561,18 @@ internal fun NameRow(
             )
         }
         kind?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+        if (custom) CustomMark(Modifier.padding(start = 8.dp))
+    }
+}
+
+/** Marks one of the user's own units among the built-in ones. */
+@Composable
+internal fun CustomMark(modifier: Modifier = Modifier) {
+    Surface(
+        modifier, shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Text(stringResource(R.string.kind_custom), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
 }
 
@@ -975,11 +988,16 @@ private fun SheetRow(tag: String?, text: String, below: String?, modifier: Modif
 }
 
 @Composable
-internal fun ConfirmDialog(title: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDialog(title: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    ConfirmDialog(stringResource(title), null, R.string.clear_all, onConfirm, onDismiss)
+
+@Composable
+internal fun ConfirmDialog(title: String, text: String?, confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.clear_all)) } },
+        title = { Text(title) },
+        text = text?.let { { Text(it) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

@@ -8,6 +8,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import us.stiffler.smoot.core.CustomUnit
+import us.stiffler.smoot.core.UnitCatalog.Kind
 import java.io.File
 
 /** Files written by versions that kept one history and one set of variables. */
@@ -67,5 +69,17 @@ class QueryStoreTest {
         writeOldFiles("default")
         store.migrate(UnitSystem.DEFAULT)
         assertEquals(listOf(newer), store.loadHistory(UnitSystem.DEFAULT).entries)
+    }
+
+    @Test
+    fun customUnitsComeBackAsTheyWere() {
+        val units = listOf(
+            CustomUnit(Kind.UNIT, "mug", "350 ml", "The blue one"),
+            CustomUnit(Kind.UNIT_LIST, "trip", list = listOf("mile", "yd")),
+            CustomUnit(Kind.FUNCTION, "swimpace", "100 m / t", parameter = "t", inputUnit = "s", resultUnit = "m/s", inverse = "100 m / swimpace"),
+            CustomUnit(Kind.TABLE, "trainer", resultUnit = "W", points = listOf("0" to "0", "10" to "45")),
+        )
+        QueryStore(context).saveCustomUnits(units)
+        assertEquals(units, QueryStore(context).loadCustomUnits())
     }
 }

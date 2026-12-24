@@ -25,6 +25,8 @@ engine instead of an FFI/NDK wrapper around the C code:
 - **Output:** `Units.kt` ports `showanswer`, `showdefinition`, `showfunc`, `showunitlist`,
   conformability errors and `%.8g`, `%e` and `%f` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
   `-1` (one line), `-s` (strict), `-d` (digits), `-r` (round unit lists) and `-S` (show factor).
+- **Personal units:** `CustomUnits.kt` checks definitions like those in GNU units' `~/.units` while they are entered,
+  and `Database.addCustom` puts them before the built-in ones, which come back when they are removed.
 - **Comments:** `UnitCatalog.kt` lists everything the database defines, and `DatabaseComments.kt` matches
   the data files' comments to it by their layout. Where the layout can't tell, such as a sentence that goes on
   beside the next definition, it has lists of names, found by reading the files. Check them after updating
@@ -107,8 +109,13 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   to their own entries, its value in base units, and the comments about it in the data files: its own
   ("Note") and those about the units around it ("About this group"). "Use in You have" and "Use in You want"
   put it in a field. Holding a suggestion while typing opens the same page.
+- **Your own units** ("+" on the Units screen): units, prefixes, unit lists, functions and tables, each with
+  its own form that checks what is typed and previews what it does. A name that is already built in
+  brings a warning, and the new definition replaces the built-in one, also where other units use it, until
+  it is deleted. They are marked "custom" wherever units are listed, and all unit systems share them,
+  so they can't refer to variables. A formula's `domain=` and `range=` have no fields of their own.
 - **Compatible units**: an empty "You want" lists every unit conformable with "You
-  have", everyday ones first, and while typing those come before the others (except inside an
+  have", your own and everyday ones first, and while typing those come before the others (except inside an
   expression such as `m/s`, whose parts need not fit).
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
   Planck, Hartree; a banner above the fields names a non-SI system), US or

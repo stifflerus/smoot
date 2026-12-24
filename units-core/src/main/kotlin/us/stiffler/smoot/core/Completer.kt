@@ -9,6 +9,7 @@ package us.stiffler.smoot.core
  * case-insensitive matches; within each group an exact match, then commoner names, then
  * shorter, then alphabetical. "Common" is how often a name is used in the definitions of
  * other units: `m`, `inch`, `pound` and `gallon` appear in hundreds, obscure units in none.
+ * The user's own names come right after an exact match.
  */
 class Completer(private val db: Database) {
     enum class Kind {
@@ -29,9 +30,11 @@ class Completer(private val db: Database) {
         val definition: String,
         /** Whether it is conformable with the units passed to [complete]. */
         val compatible: Boolean = false,
+        /** Whether it is one of the user's own, or uses one as its prefix or unit. */
+        val custom: Boolean = false,
     )
 
-    private class Entry(val name: String, val lower: String, val kind: Kind, val uses: Int)
+    private class Entry(val name: String, val lower: String, val kind: Kind, val uses: Int, val custom: Boolean)
 
     private val entries: List<Entry>
 
@@ -48,7 +51,10 @@ class Completer(private val db: Database) {
         val list = ArrayList<Entry>(db.unitCount + db.prefixCount + db.functionCount + db.aliases.size + BuiltinFunction.descriptions.size)
         // The parser reads a built-in function's name before looking in the database.
         fun add(name: String, kind: Kind) {
-            if (kind == Kind.BUILTIN_FUNCTION || name !in BuiltinFunction.descriptions) list.add(Entry(name, name.lowercase(), kind, uses[name] ?: 0))
+            if (kind == Kind.BUILTIN_FUNCTION || name !in BuiltinFunction.descriptions) {
+                val custom = if (kind == Kind.PREFIX) "$name-" else name
+                list.add(Entry(name, name.lowercase(), kind, uses[name] ?: 0, custom in db.customUnits))
+            }
         }
         BuiltinFunction.descriptions.keys.forEach { add(it, Kind.BUILTIN_FUNCTION) }
         db.units.keys.forEach { add(it, Kind.UNIT) }
@@ -69,7 +75,7 @@ class Completer(private val db: Database) {
         val exactFirst = everyday.filter { it == prefix } + everyday.filter { it != prefix }
         val rest = if (prefix.isEmpty()) {
             entries.filter { it.name in compatible.names && !isDimensionName(it.name) }
-                .sortedWith(compareByDescending<Entry> { it.uses }.thenBy { it.name.length }.thenBy { it.name })
+                .sortedWith(compareBy<Entry> { !it.custom }.thenByDescending { it.uses }.thenBy { it.name.length }.thenBy { it.name })
                 .take(limit).map(::suggestion)
         } else {
             complete(prefix, limit) { it in compatible.names }
@@ -83,21 +89,22 @@ class Completer(private val db: Database) {
      * Everything worth choosing from for [prefix], for a scrolling list: names starting with it
      * as [complete] ranks them, then those only containing it (GNU units' `search`), then units
      * with a prefix (`kilosec`). Names in [compatible] come before all others, of which there are
-     * at most [maxOthers]. An empty prefix lists every compatible name, everyday ones first.
+     * at most [maxOthers]. An empty prefix lists every compatible name, the user's own and everyday ones first.
      */
     fun list(prefix: String, compatible: Compatible?, maxOthers: Int = 100): List<Suggestion> {
         val names = compatible?.names.orEmpty()
         val everyday = compatible?.everyday.orEmpty().filter { it.startsWith(prefix) }.sortedByDescending { it == prefix }
         if (prefix.isEmpty()) {
-            val rest = names.filter { it !in everyday }
-                .sortedWith(compareBy<String> { isDimensionName(it) }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
-            return (everyday + rest).map { suggestion(it).copy(compatible = true) }
+            val (custom, others) = names.sortedWith(compareBy<String> { isDimensionName(it) }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+                .partition { it in db.customUnits }
+            return (custom + everyday + others).distinct().map { suggestion(it).copy(compatible = true) }
         }
         val lower = prefix.lowercase()
         val ranked = entries.filter { it.lower.contains(lower) }.sortedWith(
             compareBy<Entry> { if (it.lower.startsWith(lower)) 0 else 1 }
                 .thenBy { if (it.name.startsWith(prefix)) 0 else 1 }
                 .thenBy { if (it.name == prefix) 0 else 1 }
+                .thenBy { !it.custom }
                 .thenByDescending { it.uses }.thenBy { it.name.length }.thenBy { it.name },
         )
         val (fitting, others) = ranked.partition { it.name in names }
@@ -122,6 +129,7 @@ class Completer(private val db: Database) {
         val ranked = matches.sortedWith(
             compareBy<Entry> { if (it.name.startsWith(prefix)) 0 else 1 }
                 .thenBy { if (it.name == prefix) 0 else 1 }
+                .thenBy { !it.custom }
                 .thenByDescending { it.uses }
                 .thenBy { it.name.length }
                 .thenBy { it.name },
@@ -136,7 +144,7 @@ class Completer(private val db: Database) {
                 for (unit in complete(prefix.substring(p.length), limit, accept)) {
                     // Skip what is already typed ("kilosec" from prefix kilo and unit sec).
                     if (unit.kind != Kind.UNIT || p + unit.name == prefix || !seen.add(p + unit.name)) continue
-                    result += Suggestion(p + unit.name, Kind.UNIT, "$p- ${unit.definition}")
+                    result += Suggestion(p + unit.name, Kind.UNIT, "$p- ${unit.definition}", custom = unit.custom || "$p-" in db.customUnits)
                     if (result.size >= limit) break
                 }
             }
@@ -147,7 +155,7 @@ class Completer(private val db: Database) {
     /** Prefix names, longest first ("kilo" before "k"). */
     private val prefixesByLength = db.prefixes.keys.sortedByDescending { it.length }
 
-    private fun suggestion(e: Entry) = Suggestion(e.name, e.kind, describe(e))
+    private fun suggestion(e: Entry) = Suggestion(e.name, e.kind, describe(e), custom = e.custom)
 
     private val byName by lazy { entries.associateBy { it.name } }
 
@@ -157,7 +165,8 @@ class Completer(private val db: Database) {
         val p = prefixesByLength.firstOrNull { name.startsWith(it) && name.substring(it.length) in db.units }
             ?: return Suggestion(name, Kind.UNIT, "")
         val long = db.prefixes[p]!!.trim().takeIf { it in db.prefixes } ?: p
-        return Suggestion(name, Kind.UNIT, "$long- ${name.substring(p.length)}")
+        val unit = name.substring(p.length)
+        return Suggestion(name, Kind.UNIT, "$long- $unit", custom = unit in db.customUnits || "$p-" in db.customUnits)
     }
 
     private fun describe(e: Entry): String = when (e.kind) {
