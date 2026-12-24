@@ -16,10 +16,10 @@ import us.stiffler.smoot.core.Completer
 import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
 import us.stiffler.smoot.core.Database
-import us.stiffler.smoot.core.SearchEntry
 import us.stiffler.smoot.core.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -113,24 +113,18 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var storedSystem: String? = null
 
     /**
-     * Units compatible with "You have" (GNU units' `?`), for the "You want" suggestions and the
-     * full list. Null while "You have" is blank, invalid or still being worked out.
+     * Units compatible with "You have" (GNU units' `?`), for the "You want" list. Null while "You have" is blank, invalid or still being worked out.
      */
     var compatible by mutableStateOf<Compatible?>(null)
         private set
 
-    /** The field a picked search result goes into, or null while the search sheet is closed. */
-    var searchTarget by mutableStateOf<Answer.Field?>(null)
-        private set
-    var searchQuery by mutableStateOf("")
-        private set
-
     /**
-     * The latest finished search (GNU units' `search`), or null before the first one. While a
-     * new one runs the previous results stay, so the list doesn't blink with every keystroke.
+     * Units to choose from for the word being typed (see [listMatches]). The previous list stays
+     * until the next one is ready, so it doesn't blink with every keystroke.
      */
-    var searchResults by mutableStateOf<SearchResults?>(null)
+    var matches by mutableStateOf<List<Completer.Suggestion>>(emptyList())
         private set
+    private var matching: Job? = null
 
     init {
         val h = store.loadHistory()
@@ -139,18 +133,6 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         val v = store.loadVariables()
         variables.addAll(v.variables)
         storedSystem = v.system
-        viewModelScope.launch {
-            snapshotFlow { searchQuery }
-                .collectLatest { q ->
-                    if (q.isEmpty()) {
-                        searchResults = null
-                        return@collectLatest
-                    }
-                    delay(SEARCH_DELAY_MS)
-                    val u = units ?: return@collectLatest
-                    searchResults = SearchResults(q, withContext(engineDispatcher) { u.search(q) })
-                }
-        }
         viewModelScope.launch {
             // Changing the unit system reloads the database; collectLatest cancels the
             // previous preview loop below and starts a new one with the new engine.
@@ -210,12 +192,15 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                         .collectLatest { (h, w, _) ->
                             if (h.isBlank()) {
                                 result = null
+                                shown = null
                                 return@collectLatest
                             }
                             delay(PREVIEW_DELAY_MS)
+                            if (shown == previewKey(h, w)) return@collectLatest
                             val r = evaluate(h, w)
                             if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
                             result = r
+                            shown = null
                             // The live row keeps the last valid result while the query is being edited.
                             if (r != null && !r.isError && (h.trim() to w.trim()) != frozenFor) {
                                 live = HistoryEntry(h.trim(), w.trim(), r.headline)
@@ -253,7 +238,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     /**
      * Records the current query in the history and makes it the previous result `_`: called
-     * when the user moves on from it (a field emptied or replaced, swap, keyboard hidden,
+     * when the user moves on from it (a field emptied or replaced, swap, a field finished,
      * app left, result copied or saved, a history row restored).
      *
      * With [current], the fields as they are now are evaluated and recorded if valid;
@@ -268,11 +253,24 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         val evaluateNow = current && h.isNotBlank() && key != frozenFor
         if (!evaluateNow && fallback == null) return
         if (evaluateNow) frozenFor = key
+        val preview = previewKey(h, w)
         viewModelScope.launch {
             val now = if (evaluateNow) evaluate(h, w)?.takeUnless { it.isError } else null
+            // Recording changes `_`, so a query using it must be shown as it was evaluated here,
+            // not again by the preview still waiting to run.
+            if (now != null && preview == previewKey(have, want)) {
+                result = now
+                shown = preview
+            }
             record(now?.let { HistoryEntry(key.first, key.second, it.headline) } ?: fallback ?: return@launch)
         }
     }
+
+    /** What the preview's result depends on, apart from `_`. */
+    private fun previewKey(h: String, w: String) = listOf(h, w, EngineOptions.from(settings), variablesVersion, units)
+
+    /** The [previewKey] whose result [freeze] has already put in [result]. */
+    private var shown: List<Any?>? = null
 
     private suspend fun record(entry: HistoryEntry) {
         val u = units ?: return
@@ -415,32 +413,18 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
     }
 
-    /** Opens unit search; a picked name goes into [field] unless [retargetSearch] changes it. */
-    fun openSearch(field: Answer.Field) {
-        searchQuery = ""
-        searchTarget = field
-    }
-
-    fun retargetSearch(field: Answer.Field) {
-        searchTarget = field
-    }
-
-    fun onSearchQueryChange(value: String) {
-        searchQuery = value
-    }
-
-    fun pickSearchResult(name: String) {
-        when (searchTarget) {
-            Answer.Field.HAVE -> onHaveChange(name)
-            Answer.Field.WANT -> onWantChange(name)
-            null -> {}
+    /** Lists in [matches] the units for [word], those in [fitting] first; none for a null word. */
+    fun listMatches(word: String?, fitting: Compatible?) {
+        matching?.cancel()
+        val names = completer
+        matching = viewModelScope.launch {
+            matches = if (names == null || word == null) emptyList() else withContext(Dispatchers.Default) { names.list(word, fitting) }
         }
-        dismissSearch()
     }
 
-    fun dismissSearch() {
-        searchTarget = null
-        searchQuery = ""
+    fun clearMatches() {
+        matching?.cancel()
+        matches = emptyList()
     }
 
     private suspend fun evaluate(h: String, w: String): ResultView? {
@@ -469,7 +453,6 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         const val MAX_HISTORY = 1000
         const val PREVIEW_DELAY_MS = 500L
         const val ERROR_DELAY_MS = 1200L
-        const val SEARCH_DELAY_MS = 150L
         const val COMPATIBLE_DELAY_MS = 200L
     }
 }
@@ -489,9 +472,6 @@ private data class EngineOptions(val digits: Int, val style: ResultStyle, val sh
         fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showReciprocal)
     }
 }
-
-/** Units whose names contain [query]. */
-data class SearchResults(val query: String, val entries: List<SearchEntry>)
 
 sealed interface CurrencyRefresh {
     data object Idle : CurrencyRefresh

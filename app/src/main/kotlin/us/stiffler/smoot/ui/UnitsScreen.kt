@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +37,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapVert
@@ -46,22 +44,15 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
@@ -70,6 +61,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,13 +73,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -103,8 +91,6 @@ import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.HistoryEntry
 import us.stiffler.smoot.Variable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -116,13 +102,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import us.stiffler.smoot.R
 import us.stiffler.smoot.ResultView
-import us.stiffler.smoot.SearchResults
 import us.stiffler.smoot.UnitSystem
 import us.stiffler.smoot.UnitsViewModel
 import us.stiffler.smoot.core.Answer
-import us.stiffler.smoot.core.Compatible
 import us.stiffler.smoot.core.Completer
-import us.stiffler.smoot.core.SearchEntry
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -134,31 +122,33 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     val clipboard = LocalClipboard.current
     val copiedText = stringResource(R.string.copied)
     val context = LocalContext.current
-    val focusManager = LocalFocusManager.current
-    // The field a tapped variable or a search result goes into: the one focused, or else the last one focused.
-    var lastFocused by remember { mutableStateOf(Answer.Field.HAVE) }
-    var insertion by remember { mutableStateOf<Insertion?>(null) }
+    // The field open on its own page for typing, or null on the main screen.
+    var editing by rememberSaveable { mutableStateOf<Answer.Field?>(null) }
+    // Where the cursor was left: a tapped variable goes in there.
+    var lastEdited by rememberSaveable { mutableStateOf(Answer.Field.HAVE) }
+    var lastCursor by remember { mutableStateOf<TextFieldValue?>(null) }
     // The "You have" expression the save-as-variable dialog is open for.
     var saving by remember { mutableStateOf<String?>(null) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showVariables by remember { mutableStateOf(false) }
-    var showCompatible by rememberSaveable { mutableStateOf(false) }
     var confirmClearVariables by remember { mutableStateOf(false) }
 
     // Moving on from a query records it in the history (#20): leaving the app...
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.freeze() }
-    // ...or hiding the keyboard.
-    val imeVisible = WindowInsets.isImeVisible
-    var imeWasVisible by remember { mutableStateOf(false) }
-    // The keyboard of a unit list page also hides, but that says nothing about the query.
-    val pageOpen = vm.searchTarget != null || showCompatible
-    var imeOfPage by remember { mutableStateOf(false) }
-    if (pageOpen) imeOfPage = true
-    LaunchedEffect(imeVisible, pageOpen) {
-        if (imeWasVisible && !imeVisible && !imeOfPage) vm.freeze()
-        if (!imeVisible && !pageOpen) imeOfPage = false
-        imeWasVisible = imeVisible
+    // ...or finishing a field's page: with Done, or by choosing what to convert to. Going back
+    // from "You have" isn't enough, since "You want" may be about to change too.
+    val closeEditor = { done: Boolean ->
+        if (done || editing == Answer.Field.WANT && vm.want.isNotBlank()) vm.freeze()
+        editing = null
+    }
+    val insertVariable = { name: String ->
+        val text = if (lastEdited == Answer.Field.HAVE) vm.have else vm.want
+        val selection = lastCursor?.takeIf { it.text == text }?.selection ?: TextRange(text.length)
+        val (newText, cursor) = insertName(text, selection, name)
+        if (lastEdited == Answer.Field.HAVE) vm.onHaveChange(newText) else vm.onWantChange(newText)
+        lastCursor = TextFieldValue(newText, TextRange(cursor))
+        if (name != "_") vm.useVariable(name)
     }
     val openSettings = { vm.freeze(); onOpenSettings() }
     val copy = { text: String ->
@@ -170,25 +160,16 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
         Unit
     }
 
-    vm.searchTarget?.let { target ->
-        SearchPage(
-            target = target,
-            query = vm.searchQuery,
-            results = vm.searchResults,
-            onTargetChange = vm::retargetSearch,
-            onQueryChange = vm::onSearchQueryChange,
-            onPick = vm::pickSearchResult,
-            onBack = vm::dismissSearch,
-        )
-        return
-    }
-    if (showCompatible) {
-        CompatiblePage(
-            have = vm.have.trim(),
-            entries = vm.compatible?.entries.orEmpty(),
-            onPick = { name -> vm.onWantChange(name); showCompatible = false },
-            onBack = { showCompatible = false },
-        )
+    editing?.let { field ->
+        key(field) {
+            FieldPage(
+                vm,
+                field,
+                onCursor = { lastEdited = field; lastCursor = it },
+                onNext = { editing = Answer.Field.WANT },
+                onClose = closeEditor,
+            )
+        }
         return
     }
 
@@ -197,9 +178,6 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    IconButton(onClick = { focusManager.clearFocus(); vm.openSearch(lastFocused) }) {
-                        Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_title))
-                    }
                     IconButton(onClick = openSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
                     }
@@ -220,16 +198,13 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             item {
                 QueryFields(
                     vm,
-                    insertion = insertion,
-                    onInserted = { insertion = null },
-                    onFocused = { lastFocused = it; imeOfPage = false },
-                    onOpenHistory = { focusManager.clearFocus(); showHistory = true },
-                    onOpenVariables = { focusManager.clearFocus(); showVariables = true },
-                    onShowCompatible = { focusManager.clearFocus(); showCompatible = true },
+                    onEdit = { editing = it },
+                    onOpenHistory = { showHistory = true },
+                    onOpenVariables = { showVariables = true },
                 )
             }
             item {
-                StatusOrResult(vm, onCopy = copy, onSave = { focusManager.clearFocus(); saving = vm.have.trim() })
+                StatusOrResult(vm, onCopy = copy, onSave = { saving = vm.have.trim() })
             }
             if (vm.previousValue != null || vm.variables.isNotEmpty()) {
                 item {
@@ -237,10 +212,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
                         previous = vm.previousValue,
                         previousQuery = vm.history.firstOrNull(),
                         variables = vm.variables,
-                        onInsert = { name ->
-                            insertion = Insertion(lastFocused, name)
-                            if (name != "_") vm.useVariable(name)
-                        },
+                        onInsert = insertVariable,
                         onCopy = copy,
                         onDelete = vm::removeVariable,
                     )
@@ -262,8 +234,7 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
         VariablesSheet(
             variables = vm.variables,
             onInsert = { name ->
-                insertion = Insertion(lastFocused, name)
-                vm.useVariable(name)
+                insertVariable(name)
                 showVariables = false
             },
             onDelete = vm::removeVariable,
@@ -293,45 +264,18 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
     }
 }
 
-/** A variable name to insert at the cursor of [field]. */
-private data class Insertion(val field: Answer.Field, val name: String)
-
 @Composable
 private fun QueryFields(
     vm: UnitsViewModel,
-    insertion: Insertion?,
-    onInserted: () -> Unit,
-    onFocused: (Answer.Field) -> Unit,
+    onEdit: (Answer.Field) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
-    onShowCompatible: () -> Unit,
 ) {
-    val haveFocus = remember { FocusRequester() }
-    val wantFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val result = vm.result
-    val haveError = result?.takeIf { it.isError && it.errorField == Answer.Field.HAVE }
-    val wantError = result?.takeIf { it.isError && it.errorField == Answer.Field.WANT }
-    val unitKeyboard = KeyboardOptions(
-        capitalization = KeyboardCapitalization.None,
-        autoCorrectEnabled = false,
-    )
-
+    val error = vm.result?.takeIf { it.isError }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        UnitField(
-            text = vm.have,
-            onTextChange = vm::onHaveChange,
-            completer = vm.completer,
-            label = { Text(stringResource(R.string.you_have)) },
-            insertion = insertion?.takeIf { it.field == Answer.Field.HAVE }?.name,
-            onInserted = onInserted,
-            onFocused = { onFocused(Answer.Field.HAVE) },
-            focusRequester = haveFocus,
-            isError = haveError != null,
-            supportingText = { SupportingLine(haveError) },
-            keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { wantFocus.requestFocus() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(haveFocus),
+        FieldButton(
+            stringResource(R.string.you_have), vm.have, error?.takeIf { it.errorField == Answer.Field.HAVE },
+            onClick = { onEdit(Answer.Field.HAVE) }, onClear = { vm.onHaveChange("") },
         )
         // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
         Row(
@@ -349,174 +293,205 @@ private fun QueryFields(
                 Icon(Icons.Outlined.Bookmarks, contentDescription = stringResource(R.string.variables))
             }
         }
-        UnitField(
-            text = vm.want,
-            onTextChange = vm::onWantChange,
-            completer = vm.completer,
-            compatible = vm.compatible,
-            compatibleWith = vm.have.trim(),
-            onShowCompatible = onShowCompatible,
-            label = { Text(stringResource(R.string.you_want)) },
-            placeholder = { Text(stringResource(R.string.you_want_hint)) },
-            insertion = insertion?.takeIf { it.field == Answer.Field.WANT }?.name,
-            onInserted = onInserted,
-            onFocused = { onFocused(Answer.Field.WANT) },
-            focusRequester = wantFocus,
-            isError = wantError != null,
-            supportingText = { SupportingLine(wantError) },
-            keyboardOptions = unitKeyboard.copy(imeAction = ImeAction.Done),
-            // Done just hides the keyboard, which records the query (#20).
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); vm.freeze() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(wantFocus),
+        FieldButton(
+            stringResource(R.string.you_want), vm.want, error?.takeIf { it.errorField == Answer.Field.WANT },
+            onClick = { onEdit(Answer.Field.WANT) }, onClear = { vm.onWantChange("") },
         )
     }
 }
 
 /**
- * A "You have" / "You want" field with name suggestions: while typing, a dropdown under the
- * field lists unit, prefix and function names starting with the word at the cursor (like
- * GNU units' Tab completion). Picking one replaces only that word.
+ * "You have" or "You want" on the main screen. It looks like a text field but opens
+ * [FieldPage], where the suggestions have room above the keyboard.
+ */
+@Composable
+private fun FieldButton(label: String, text: String, error: ResultView?, onClick: () -> Unit, onClear: () -> Unit) {
+    val description = if (text.isEmpty()) label else "$label: $text"
+    Column {
+        Box {
+            OutlinedTextField(
+                value = text,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(label) },
+                singleLine = true,
+                isError = error != null,
+                trailingIcon = if (text.isEmpty()) null else { { Spacer(Modifier.size(48.dp)) } },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
+            )
+            // The outline starts 8 dp down, below the room for the label.
+            Box(
+                Modifier.matchParentSize().padding(top = 8.dp).clip(MaterialTheme.shapes.extraSmall)
+                    .clickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onClick = onClick)
+                    .semantics { contentDescription = description },
+            )
+            Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(text.isNotEmpty(), onClear) }
+        }
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) { SupportingLine(error) }
+    }
+}
+
+/**
+ * Typing "You have" or "You want", on a page of its own: the text, its result or error, and the
+ * units that match in all the space above the keyboard.
  *
- * With [compatible] units (those that fit [compatibleWith], the other field), they are listed
- * first, also while the field is still empty, under a heading that leads to the full list.
+ * The list holds names starting with or containing the word at the cursor. For "You want" those
+ * that fit "You have" come first, and all of them are listed while the field is empty. Picking
+ * one replaces only that word, and closes the page unless there is likely more to type.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UnitField(
-    text: String,
-    onTextChange: (String) -> Unit,
-    completer: Completer?,
-    label: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    compatible: Compatible? = null,
-    compatibleWith: String = "",
-    onShowCompatible: () -> Unit = {},
-    insertion: String? = null,
-    onInserted: () -> Unit = {},
-    onFocused: () -> Unit = {},
-    focusRequester: FocusRequester? = null,
-    placeholder: (@Composable () -> Unit)? = null,
-    isError: Boolean = false,
-    supportingText: @Composable () -> Unit = {},
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+private fun FieldPage(
+    vm: UnitsViewModel,
+    field: Answer.Field,
+    onCursor: (TextFieldValue) -> Unit,
+    onNext: () -> Unit,
+    onClose: (done: Boolean) -> Unit,
 ) {
-    // The field keeps its own cursor; text set from outside (search, swap, history) puts
-    // the cursor at the end.
-    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    // The word and cursor whose menu is hidden, see menuKey.
-    var dismissedFor by remember { mutableStateOf<String?>(null) }
-    if (value.text != text) {
-        value = TextFieldValue(text, TextRange(text.length))
-        // Text set from outside isn't typing, so it doesn't open the menu (#27).
-        dismissedFor = menuKey(text, text.length)
+    val isHave = field == Answer.Field.HAVE
+    val title = stringResource(if (isHave) R.string.you_have else R.string.you_want)
+    val text = if (isHave) vm.have else vm.want
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    val change = { new: TextFieldValue ->
+        val edited = new.text != value.text
+        value = new
+        onCursor(new)
+        if (edited) { if (isHave) vm.onHaveChange(new.text) else vm.onWantChange(new.text) }
     }
-    var focused by remember { mutableStateOf(false) }
-
-    // A tapped variable goes in at the cursor, replacing any selection.
-    LaunchedEffect(insertion) {
-        if (insertion == null) return@LaunchedEffect
-        val (newText, newCursor) = insertName(value.text, value.selection, insertion)
-        value = TextFieldValue(newText, TextRange(newCursor))
-        onTextChange(newText)
-        onInserted()
-        focusRequester?.requestFocus()
-    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus(); onCursor(value) }
+    BackHandler { onClose(false) }
 
     val cursor = value.selection.start
-    val prefix = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
-    val fitting = compatible?.takeIf { value.selection.collapsed && Completer.isWholeUnit(value.text, cursor) }
-    val suggestions = remember(completer, prefix, fitting) {
-        when {
-            completer == null -> emptyList()
-            fitting != null -> completer.complete(prefix.orEmpty(), fitting)
-            else -> prefix?.let { completer.complete(it) }.orEmpty()
-        }
-    }
-    // Dismissing (tapping outside, Back) hides the menu until the word or cursor changes.
-    val key = "$cursor:$prefix"
-    val onlyWhatIsTyped = suggestions.size == 1 && suggestions[0].name == prefix
-    val expanded = focused && suggestions.isNotEmpty() && !onlyWhatIsTyped && dismissedFor != key
+    val word = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
+    val whole = value.selection.collapsed && Completer.isWholeUnit(value.text, cursor)
+    val fitting = vm.compatible.takeIf { !isHave && whole }
+    val completer = vm.completer
+    val units = vm.matches
+    val listState = rememberLazyListState()
+    DisposableEffect(Unit) { onDispose { vm.clearMatches() } }
+    LaunchedEffect(completer, word, fitting) { vm.listMatches(word ?: if (fitting != null) "" else null, fitting) }
+    LaunchedEffect(units) { listState.scrollToItem(0) }
 
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { dismissedFor = if (it) null else key }) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {
-                value = it
-                if (it.text != text) {
-                    dismissedFor = null // typing brings the menu back
-                    onTextChange(it.text)
-                }
-            },
-            label = label,
-            placeholder = placeholder,
-            singleLine = true,
-            isError = isError,
-            supportingText = supportingText,
-            trailingIcon = {
-                ClearButton(text.isNotEmpty()) { // like typing, so an empty "You want" suggests again
-                    value = TextFieldValue("")
-                    dismissedFor = null
-                    onTextChange("")
-                }
-            },
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-            modifier = modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
-                .onFocusChanged {
-                    focused = it.isFocused
-                    if (it.isFocused) onFocused()
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = { onClose(false) }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
                 },
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { dismissedFor = key }) {
-            if (fitting != null && suggestions.any { it.compatible }) {
-                CompatibleHeader(compatibleWith, fitting.entries.size, onShowCompatible)
-            }
-            suggestions.forEachIndexed { i, s ->
-                if (i > 0 && !s.compatible && suggestions[i - 1].compatible) {
-                    HorizontalDivider()
-                    MenuHeading(stringResource(R.string.other_units), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(
-                                if (s.kind == Completer.Kind.PREFIX) "${s.name}-" else s.name,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                s.definition,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            val result = vm.result
+            val error = result?.takeIf { it.isError && it.errorField == field }
+            // With "You want" filled in, a changed "You have" can be all there is to do.
+            val next = isHave && vm.want.isBlank()
+            OutlinedTextField(
+                value = value,
+                onValueChange = change,
+                placeholder = { Text(stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint)) },
+                singleLine = true,
+                isError = error != null,
+                supportingText = {
+                    // Always one line, so the list below doesn't move.
+                    if (error != null || result == null || result.isError) SupportingLine(error)
+                    else Text("= ${result.headline}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                trailingIcon = { ClearButton(value.text.isNotEmpty()) { change(TextFieldValue("")) } },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    imeAction = if (next) ImeAction.Next else ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onNext = { onNext() }, onDone = { onClose(true) }),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
+                    .semantics { contentDescription = title },
+            )
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
+                // Between words, or at the start of a variable's name.
+                if ((word == null || word.startsWith("_")) && (vm.previousValue != null || vm.variables.isNotEmpty())) {
+                    item(key = "variables") {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            ReferenceChips(
+                                previous = vm.previousValue,
+                                previousQuery = vm.history.firstOrNull(),
+                                variables = vm.variables,
+                                onInsert = { name ->
+                                    val (newText, newCursor) =
+                                        if (word == null) insertName(value.text, value.selection, name)
+                                        else Completer.replaceWord(value.text, cursor, name)
+                                    change(TextFieldValue(newText, TextRange(newCursor)))
+                                    if (name != "_") vm.useVariable(name)
+                                },
+                                onCopy = null,
+                                onDelete = vm::removeVariable,
                             )
                         }
-                    },
-                    trailingIcon = kindLabel(s.kind)?.let { res ->
-                        { Text(stringResource(res), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
-                    },
-                    onClick = {
-                        val (newText, newCursor) = Completer.replaceWord(value.text, cursor, s.name)
-                        value = TextFieldValue(newText, TextRange(newCursor))
-                        onTextChange(newText)
-                        // Stay closed after a pick, even if the name starts longer ones
-                        // ("foot" of "footcandle"), until the user types or moves the cursor.
-                        dismissedFor = menuKey(newText, newCursor)
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
+                    }
+                }
+                val fits = units.count { it.compatible }
+                if (fits > 0) {
+                    item(key = "compatible") {
+                        val count = vm.compatible?.entries?.size ?: 0
+                        val have = vm.have.trim()
+                        ListHeading(
+                            if (word == null) stringResource(R.string.compatible_with_count, have, count)
+                            else stringResource(R.string.compatible_with, have),
+                        )
+                    }
+                }
+                itemsIndexed(units, key = { _, s -> "unit " + s.name }) { i, s ->
+                    Column {
+                        if (i == fits && fits > 0) {
+                            HorizontalDivider(Modifier.padding(top = 4.dp))
+                            ListHeading(stringResource(R.string.other_units))
+                        }
+                        SuggestionRow(s) {
+                            val (newText, newCursor) = Completer.replaceWord(value.text, cursor, s.name)
+                            change(TextFieldValue(newText, TextRange(newCursor)))
+                            val moreToType = !whole || s.kind == Completer.Kind.PREFIX || isHave && s.kind == Completer.Kind.FUNCTION
+                            if (!moreToType) onClose(false)
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-/** Identifies the suggestions menu for the word at [cursor], to remember that it was dismissed. */
-private fun menuKey(text: String, cursor: Int) = "$cursor:${Completer.prefixAt(text, cursor)}"
+@Composable
+private fun SuggestionRow(s: Completer.Suggestion, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (s.kind == Completer.Kind.PREFIX) "${s.name}-" else s.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                s.definition,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        kindLabel(s.kind)?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
 
 private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
     Completer.Kind.UNIT -> null
@@ -550,27 +525,15 @@ private fun errorMessage(r: ResultView): String = when (r.kind) {
     }
 }
 
-/** Over the compatible units in the "You want" menu; "See all" opens [CompatiblePage]. */
 @Composable
-private fun CompatibleHeader(have: String, count: Int, onSeeAll: () -> Unit) {
-    val description = pluralStringResource(R.plurals.see_all_description, count, count)
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        MenuHeading(stringResource(R.string.compatible_with, have), Modifier.weight(1f))
-        TextButton(onClick = onSeeAll, modifier = Modifier.semantics { contentDescription = description }) {
-            Text(stringResource(R.string.see_all, count))
-        }
-    }
-}
-
-@Composable
-private fun MenuHeading(text: String, modifier: Modifier) {
+private fun ListHeading(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.primary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.semantics { heading() },
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
     )
 }
 
@@ -687,7 +650,7 @@ private fun ReferenceChips(
     previousQuery: HistoryEntry?,
     variables: List<Variable>,
     onInsert: (String) -> Unit,
-    onCopy: (String) -> Unit,
+    onCopy: ((String) -> Unit)?,
     onDelete: (String) -> Unit,
 ) {
     // GNU units calls these runtime variables, `_` included ("the special variable '_'").
@@ -705,13 +668,13 @@ private fun ReferenceChips(
                     val from = previousQuery?.let { if (it.want.isEmpty()) it.have else "${it.have} → ${it.want}" }
                     NameChip(
                         "_", "_ = $previous", from,
-                        onInsert = { onInsert("_") }, onCopy = { onCopy(previous) }, onDelete = null,
+                        onInsert = { onInsert("_") }, onCopy = onCopy?.let { { it(previous) } }, onDelete = null,
                         value = previous,
                     )
                 }
             }
             items(variables, key = { it.name }) { v ->
-                NameChip(v.name, "${v.name} = ${v.expression}", null, onInsert = { onInsert(v.name) }, onCopy = { onCopy(v.expression) }, onDelete = { onDelete(v.name) })
+                NameChip(v.name, "${v.name} = ${v.expression}", null, onInsert = { onInsert(v.name) }, onCopy = onCopy?.let { { it(v.expression) } }, onDelete = { onDelete(v.name) })
             }
         }
     }
@@ -724,7 +687,7 @@ private fun NameChip(
     definition: String,
     detail: String?,
     onInsert: () -> Unit,
-    onCopy: () -> Unit,
+    onCopy: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     value: String? = null,
 ) {
@@ -757,7 +720,7 @@ private fun NameChip(
                 detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             HorizontalDivider()
-            DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = { menu = false; onCopy() })
+            onCopy?.let { DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = { menu = false; it() }) }
             onDelete?.let { DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; it() }) }
         }
     }
@@ -937,136 +900,4 @@ internal fun insertName(text: String, selection: TextRange, name: String): Pair<
     val lead = if (before.isNotEmpty() && !before.last().isWhitespace() && before.last() != '(') " " else ""
     val trail = if (after.isNotEmpty() && (after.first().isLetterOrDigit() || after.first() == '_')) " " else ""
     return before + lead + name + trail + after to before.length + lead.length + name.length
-}
-
-/** Every unit compatible with "You have", with a filter. */
-@Composable
-private fun CompatiblePage(
-    have: String,
-    entries: List<SearchEntry>,
-    onPick: (String) -> Unit,
-    onBack: () -> Unit,
-) {
-    var filter by rememberSaveable { mutableStateOf("") }
-    val shown = remember(entries, filter) {
-        if (filter.isBlank()) entries else entries.filter { it.name.contains(filter, ignoreCase = true) }
-    }
-    UnitListPage(stringResource(R.string.conformable_title, have), shown, listFor = filter, onPick, onBack) {
-        FilterField(filter, { filter = it }, R.string.search_units)
-        ListSummary(
-            if (shown.isEmpty()) stringResource(R.string.conformable_none)
-            else pluralStringResource(R.plurals.search_count, shown.size, shown.size),
-        )
-    }
-}
-
-/** GNU units' `search` command: units whose names contain the text, with their definitions. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchPage(
-    target: Answer.Field,
-    query: String,
-    results: SearchResults?,
-    onTargetChange: (Answer.Field) -> Unit,
-    onQueryChange: (String) -> Unit,
-    onPick: (String) -> Unit,
-    onBack: () -> Unit,
-) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    UnitListPage(stringResource(R.string.search_title), results?.entries.orEmpty(), listFor = results?.query, onPick, onBack) {
-        // Which field a result goes into.
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val fields = listOf(Answer.Field.HAVE to R.string.you_have, Answer.Field.WANT to R.string.you_want)
-            fields.forEachIndexed { i, (field, label) ->
-                SegmentedButton(
-                    selected = target == field,
-                    onClick = { onTargetChange(field) },
-                    shape = SegmentedButtonDefaults.itemShape(i, fields.size),
-                ) { Text(stringResource(label)) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        FilterField(query, onQueryChange, R.string.search_label, Modifier.focusRequester(focus))
-        ListSummary(
-            when {
-                query.isEmpty() -> stringResource(R.string.search_hint)
-                results == null -> ""
-                results.entries.isEmpty() -> stringResource(R.string.search_none, results.query)
-                else -> pluralStringResource(R.plurals.search_count, results.entries.size, results.entries.size)
-            },
-        )
-    }
-}
-
-/**
- * A full-screen list of units to pick from, under its [controls]. It is a page rather than a
- * bottom sheet because a sheet's height follows its content, so it would jump while typing.
- *
- * @param listFor what the list was made for; when it changes the list goes back to the top.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun UnitListPage(
-    title: String,
-    entries: List<SearchEntry>,
-    listFor: String?,
-    onPick: (String) -> Unit,
-    onBack: () -> Unit,
-    controls: @Composable ColumnScope.() -> Unit,
-) {
-    BackHandler(onBack = onBack)
-    val listState = rememberLazyListState()
-    LaunchedEffect(listFor) { listState.scrollToItem(0) }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            Column(Modifier.padding(horizontal = 16.dp), content = controls)
-            LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
-                items(entries, key = { it.name }) { e ->
-                    ListItem(
-                        headlineContent = { Text(e.name, fontFamily = FontFamily.Monospace) },
-                        supportingContent = { Text(e.definition, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        modifier = Modifier.clickable { onPick(e.name) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilterField(text: String, onTextChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier) {
-    OutlinedTextField(
-        value = text,
-        onValueChange = onTextChange,
-        label = { Text(stringResource(label)) },
-        singleLine = true,
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = { ClearButton(text.isNotEmpty()) { onTextChange("") } },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-        modifier = modifier.fillMaxWidth(),
-    )
-}
-
-/** The line between the text field and the list. */
-@Composable
-private fun ListSummary(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 8.dp),
-    )
 }

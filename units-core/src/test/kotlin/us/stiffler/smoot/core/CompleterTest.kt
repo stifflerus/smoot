@@ -103,6 +103,31 @@ class CompleterTest {
         assertTrue(fitting("kilosec", "3 ft").none { it.compatible })
     }
 
+    @Test fun listsEveryMatchForScrolling() {
+        val feet = units.compatible("3 ft")!!
+        val all = completer.list("", feet)
+        assertEquals(listOf("m", "ft", "in", "cm"), all.take(4).map { it.name })
+        assertTrue(all.map { it.name }.containsAll(feet.names) && all.all { it.compatible })
+        assertEquals(all.size, all.distinctBy { it.name }.size)
+
+        val yar = completer.list("yar", feet)
+        assertEquals("yard", yar.first().name)
+        assertTrue(yar.first { it.name == "irishyard" }.compatible) // contains it
+        assertTrue(!yar.first { it.name == "yarncut" }.compatible)
+        assertEquals(yar.sortedByDescending { it.compatible }, yar)
+        assertEquals(yar.size, yar.distinctBy { it.name }.size)
+        // Real names come before made-up prefixed ones, which are still there for "kilosec".
+        assertTrue(yar.indexOfFirst { it.name == "irishyard" } < yar.indexOfFirst { it.definition.startsWith("y- ") })
+        assertEquals("kilosecond", completer.list("kilosec", null).first().name)
+        assertEquals("cm", completer.list("cm", feet).first().name)
+
+        // "You have" has nothing to fit.
+        assertEquals("fortnight", completer.list("fortn", null).first().name)
+        assertTrue(completer.list("gallon", null).any { it.name == "usgallon" })
+        assertTrue(completer.list("m", null).size <= 100)
+        assertTrue(completer.list("", null).isEmpty())
+    }
+
     @Test fun compatibleUnitsNeedAValidExpression() {
         assertNull(units.compatible("3 ft +"))
         assertTrue("furlong" in units.compatible("3 ft")!!.names)

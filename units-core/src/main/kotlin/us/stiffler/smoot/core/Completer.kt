@@ -67,6 +67,35 @@ class Completer(private val db: Database) {
         return (fitting + complete(prefix, limit).filter { it.name !in seen }).take(limit)
     }
 
+    /**
+     * Everything worth choosing from for [prefix], for a scrolling list: names starting with it
+     * as [complete] ranks them, then those only containing it (GNU units' `search`), then units
+     * with a prefix (`kilosec`). Names in [compatible] come before all others, of which there are
+     * at most [maxOthers]. An empty prefix lists every compatible name, everyday ones first.
+     */
+    fun list(prefix: String, compatible: Compatible?, maxOthers: Int = 100): List<Suggestion> {
+        val names = compatible?.names.orEmpty()
+        val everyday = compatible?.everyday.orEmpty().filter { it.startsWith(prefix) }.sortedByDescending { it == prefix }
+        if (prefix.isEmpty()) {
+            val rest = names.filter { it !in everyday }
+                .sortedWith(compareBy<String> { isDimensionName(it) }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+            return (everyday + rest).map { suggestion(it).copy(compatible = true) }
+        }
+        val lower = prefix.lowercase()
+        val ranked = entries.filter { it.lower.contains(lower) }.sortedWith(
+            compareBy<Entry> { if (it.lower.startsWith(lower)) 0 else 1 }
+                .thenBy { if (it.name.startsWith(prefix)) 0 else 1 }
+                .thenBy { if (it.name == prefix) 0 else 1 }
+                .thenByDescending { it.uses }.thenBy { it.name.length }.thenBy { it.name },
+        )
+        val (fitting, others) = ranked.partition { it.name in names }
+        // A made-up "yarabicfeet" (yocto-arabicfeet) is less likely meant than any real name.
+        fun prefixed(accept: (String) -> Boolean) = complete(prefix, 8, accept).filter { it.name !in byName }
+        val fits = (everyday.map(::suggestion) + fitting.map(::suggestion) + prefixed { it in names }).distinctBy { it.name }
+        return fits.map { it.copy(compatible = true) } +
+            (others.take(maxOthers).map(::suggestion) + prefixed { it !in names }).take(maxOthers)
+    }
+
     /** `LENGTH`, `AREA`, ...: names the data files give to dimensions, for use in definitions. */
     private fun isDimensionName(name: String) = name.length >= 4 && name.all { it in 'A'..'Z' || it == '_' }
 

@@ -2,12 +2,8 @@ package us.stiffler.smoot
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -18,7 +14,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -47,8 +45,33 @@ class UnitsScreenTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
-    private fun haveField() = rule.onNode(hasText("You have"))
-    private fun wantField() = rule.onNode(hasText("You want"))
+    /** "You have" or "You want": a button on the main screen that opens a page to type in. */
+    private inner class Field(val label: String) {
+        val button get() = rule.onNode(hasContentDescription(label, substring = true) and hasClickAction() and !hasSetTextAction())
+        val editor get() = rule.onNode(hasContentDescription(label) and hasSetTextAction())
+
+        fun open() {
+            button.performClick()
+            rule.waitUntilAtLeastOneExists(hasContentDescription(label) and hasSetTextAction(), 10_000)
+        }
+
+        /** Types on the page and goes back. */
+        fun performTextInput(text: String) { open(); editor.performTextInput(text); back() }
+        fun performTextReplacement(text: String) { open(); editor.performTextReplacement(text); back() }
+        fun performImeAction() { open(); editor.performImeAction(); rule.waitForIdle() }
+        fun fetchSemanticsNode() = button.fetchSemanticsNode()
+    }
+
+    private fun haveField() = Field("You have")
+    private fun wantField() = Field("You want")
+
+    private fun back() {
+        rule.onNode(hasContentDescription("Back")).performClick()
+        rule.waitForIdle()
+    }
+
+    /** A main screen field holding exactly [text]. */
+    private fun shows(text: String) = hasContentDescription("You have: $text") or hasContentDescription("You want: $text")
 
     @Test
     fun convertsAndRecordsHistory() {
@@ -61,7 +84,6 @@ class UnitsScreenTest {
         rule.onNode(hasText("(1 / 0.010936133) cm")).assertExists()
         wantField().performImeAction()
         rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
-        rule.onNode(suggestion("cm", "centi- m")).assertExists() // recording the query keeps the compatible units
         rule.onRoot().captureRoboImage("screenshots/02_conversion.png")
 
         haveField().performTextReplacement("tempF(75)")
@@ -87,13 +109,12 @@ class UnitsScreenTest {
 
         haveField().performTextReplacement("furlong")
         wantField().performTextReplacement("")
-        rule.waitUntilAtLeastOneExists(hasText("Compatible with furlong"), 10_000)
-        rule.onNode(hasContentDescription("compatible units", substring = true)).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("Units compatible with furlong"), 10_000)
-        rule.onNode(hasText("Filter")).performTextInput("parsec")
-        rule.waitUntilAtLeastOneExists(hasText("parsec"), 10_000)
+        wantField().open()
+        rule.waitUntilAtLeastOneExists(hasText("Compatible with furlong (595)"), 10_000)
+        wantField().editor.performTextInput("parsec")
+        rule.waitUntilAtLeastOneExists(suggestion("parsec", "au / tan(arcsec)"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/06_compatible_units.png")
-        rule.onNode(hasText("au / tan(arcsec)")).performClick()
+        rule.onNode(suggestion("parsec", "au / tan(arcsec)")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("6.5194109e-15 parsec", substring = true), 10_000)
 
         // An error appears under the field without changing its height or moving what follows.
@@ -116,7 +137,7 @@ class UnitsScreenTest {
     private fun restart() {
         rule.activityRule.scenario.onActivity { it.viewModelStore.clear() }
         rule.activityRule.scenario.recreate()
-        rule.waitUntilAtLeastOneExists(hasText("You have"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasContentDescription("You have", substring = true), 10_000)
     }
 
     /** Fills in sample history and variables, and captures the chips, a chip's menu and both sheets. */
@@ -181,28 +202,33 @@ class UnitsScreenTest {
     fun historyRecordsAQueryWhenYouMoveOnFromIt() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("3 ft")
-        wantField().performTextInput("cm")
-        rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
-        // Nothing is recorded while the query is being typed or edited.
-        wantField().performTextInput("^2")
-        rule.waitUntilAtLeastOneExists(hasText("Conformability error", substring = true), 10_000)
-        wantField().performTextReplacement("cm + mm")
-        wantField().performTextReplacement("cm")
-        rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
+        // Nothing is recorded for "You have" alone, nor while the query is being typed or edited.
+        rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
         rule.onNode(chip("_")).assertDoesNotExist()
+        wantField().open()
+        val want = wantField().editor
+        want.performTextInput("cm")
+        rule.waitUntilAtLeastOneExists(hasText("= 91.44 cm"), 10_000)
+        want.performTextInput("^2")
+        rule.waitUntilAtLeastOneExists(hasText("Conformability error", substring = true), 10_000)
+        want.performTextReplacement("cm + mm")
+        want.performTextReplacement("cm")
+        rule.waitUntilAtLeastOneExists(hasText("= 91.44 cm"), 10_000)
+        rule.runOnUiThread { assertTrue(vm().history.isEmpty()) }
 
-        // Emptying a field starts a new query: the old one is recorded and becomes _.
-        rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
+        // Leaving the page finishes the query: it is recorded and becomes _.
+        back()
         rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
         // The chip row has a heading; the History and Variables buttons are icons, so it is the only text.
         val heading = rule.onNode(hasText("Variables")).fetchSemanticsNode().boundsInRoot
         assertTrue(heading.bottom <= rule.onNode(chip("_")).fetchSemanticsNode().boundsInRoot.top)
 
         // _ is that query's "You have" value, as in GNU units.
+        rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
         haveField().performTextReplacement("2 _")
         wantField().performTextReplacement("in")
         rule.waitUntilAtLeastOneExists(hasText("72 in"), 10_000)
-        // Done hides the keyboard and records the query; doing it again records nothing more.
+        // Leaving the page recorded the query; Done on it unchanged records nothing more.
         wantField().performImeAction()
         rule.waitUntilAtLeastOneExists(previousChip("1.8288 m"), 10_000)
         wantField().performImeAction()
@@ -233,8 +259,8 @@ class UnitsScreenTest {
         // A row puts its query back into the fields and closes the sheet.
         rule.onNode(hasText("3 ft → cm")).performClick()
         waitGone("tempF(75) → tempC")
-        rule.onNode(hasSetTextAction() and hasText("3 ft")).assertExists()
-        rule.onNode(hasSetTextAction() and hasText("cm")).assertExists()
+        rule.onNode(shows("3 ft")).assertExists()
+        rule.onNode(shows("cm")).assertExists()
 
         // Swipe deletes a row; Clear all empties the history after confirming.
         rule.onNode(hasContentDescription("History")).performClick()
@@ -284,7 +310,7 @@ class UnitsScreenTest {
         // Tapping a chip inserts the name at the cursor of the field being typed in.
         haveField().performTextReplacement("c /")
         rule.onNode(chip("_lambda")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("c / _lambda"), 10_000)
+        rule.waitUntilAtLeastOneExists(shows("c / _lambda"), 10_000)
         wantField().performTextReplacement("THz")
         rule.waitUntilAtLeastOneExists(hasText("473.75546 THz"), 10_000)
 
@@ -314,7 +340,7 @@ class UnitsScreenTest {
         assertTrue(lambda.top < nu.top)
         rule.onNode(hasText("_lambda = 454.6 nm")).performClick()
         waitGone("_lambda = 454.6 nm")
-        rule.onNode(hasSetTextAction() and hasText("THz _lambda")).assertExists()
+        rule.onNode(shows("THz _lambda")).assertExists()
 
         // Variables are kept across restarts.
         restart()
@@ -357,108 +383,69 @@ class UnitsScreenTest {
         rule.onNode(chip("_len")).assertDoesNotExist()
     }
 
-    @Test
-    fun searchFillsTheFieldUsedLastOrTheOnePicked() {
-        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        haveField().performTextInput("2 brgallon")
-
-        // It is aimed at the field typed in last; the switch changes that.
-        rule.onNode(hasContentDescription("Search units")).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("Unit name contains"), 10_000)
-        rule.onNode(target("You have")).assertIsSelected()
-        rule.onNode(target("You want")).performClick().assertIsSelected()
-        rule.onNode(hasText("Unit name contains")).performTextInput("gallon")
-        rule.waitUntilAtLeastOneExists(hasText("usgallon") and hasText("231 in^3"), 10_000)
-        rule.onNode(hasText("brgallon") and hasText("4.54609 l")).assertExists() // name and definition
-        rule.onRoot().captureRoboImage("screenshots/07_search.png")
-
-        rule.onNode(hasText("usgallon") and hasText("231 in^3")).performClick()
-        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Unit name contains")).fetchSemanticsNodes().isEmpty() }
-        rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
-        rule.onNode(hasSetTextAction() and hasText("2 brgallon")).assertExists()
-        rule.waitUntilAtLeastOneExists(hasText("2.4018999 usgallon"), 10_000)
-
-        // Without the switch the pick replaces the field used last, here "You have".
-        haveField().performClick()
-        rule.onNode(hasContentDescription("Search units")).performClick()
-        rule.onNode(target("You have")).assertIsSelected()
-        rule.onNode(hasText("Unit name contains")).performTextInput("fortnight")
-        rule.waitUntilAtLeastOneExists(hasText("fortnight") and hasText("14 day"), 10_000)
-        rule.onNode(hasText("fortnight") and hasText("14 day")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("fortnight"), 10_000)
-        rule.onNode(hasSetTextAction() and hasText("usgallon")).assertExists()
-    }
-
-    /** The page fills the screen from the start, and typing on neither moves it nor empties the list. */
-    @Test
-    fun searchStaysSteadyWhileTyping() {
-        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        haveField().performTextInput("3 ft")
-        rule.onNode(hasContentDescription("Search units")).performClick()
-        val field = rule.onNode(hasText("Unit name contains"))
-        val before = field.fetchSemanticsNode().boundsInRoot
-        rule.onRoot().captureRoboImage("screenshots/22_search_empty.png")
-        field.performTextInput("gall")
-        rule.waitUntilAtLeastOneExists(hasText(" matches", substring = true), 10_000)
-        assertEquals(before, field.fetchSemanticsNode().boundsInRoot)
-
-        // Right after a keystroke, before the new search has run, the old results are still there.
-        val old = vm().searchResults
-        rule.runOnUiThread {
-            vm().onSearchQueryChange("gallo")
-            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        }
-        rule.waitUntil(10_000) {
-            val now = vm().searchResults
-            assertTrue("results vanished while typing", now != null && now.entries.isNotEmpty())
-            now != old
-        }
-        assertEquals("gallo", vm().searchResults!!.query)
-        assertEquals(before, field.fetchSemanticsNode().boundsInRoot)
-
-        // Back leaves both fields as they were.
-        rule.activity.onBackPressedDispatcher.onBackPressed()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("3 ft"), 10_000)
-        rule.onNode(hasText("Unit name contains")).assertDoesNotExist()
-    }
-
-    /** One side of the search page's "You have / You want" switch. */
-    private fun target(label: String) = hasText(label) and isSelectable()
-
     private fun suggestion(name: String, definition: String) = hasText(name) and hasText(definition) and hasClickAction()
 
     @Test
-    fun suggestsCompatibleUnitsForYouWant() {
+    fun listsCompatibleUnitsForYouWant() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        haveField().performTextInput("3 ft")
-        // Focusing the empty field is enough to see everyday units that fit.
-        wantField().performClick()
-        rule.waitUntilAtLeastOneExists(hasText("Compatible with 3 ft"), 10_000)
+        // Next goes straight on to "You want", which lists everything that fits, everyday units first.
+        haveField().open()
+        haveField().editor.performTextInput("3 ft")
+        haveField().editor.performImeAction()
+        rule.waitUntilAtLeastOneExists(hasText("Compatible with 3 ft (595)"), 10_000)
         rule.onNode(suggestion("km", "kilo- m")).assertExists()
-        rule.onRoot().captureRoboImage("screenshots/20_compatible_suggestions.png")
+        val place = wantField().editor.fetchSemanticsNode().boundsInRoot
+        rule.onRoot().captureRoboImage("screenshots/20_compatible_units.png")
 
-        // While typing they come first, with the rest below.
-        wantField().performTextInput("y")
-        rule.waitUntilAtLeastOneExists(hasText("Other units"), 10_000)
-        val yard = rule.onNode(suggestion("yd", "yard")).fetchSemanticsNode().boundsInRoot
-        val other = rule.onNode(hasText("Other units")).fetchSemanticsNode().boundsInRoot
-        val year = rule.onNode(suggestion("year", "tropicalyear")).fetchSemanticsNode().boundsInRoot
-        assertTrue(yard.bottom <= other.top && other.bottom <= year.top)
+        // Typing searches: names that fit come first, also those only containing the text.
+        wantField().editor.performTextInput("yar")
+        rule.waitUntilAtLeastOneExists(suggestion("irishyard", "3 irishfeet"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/21_compatible_first.png")
-        rule.onNode(suggestion("yd", "yard")).performClick()
-        rule.waitUntilAtLeastOneExists(hasText("1 yd"), 10_000)
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(suggestion("yarncut", "300 yard/pound"))
+        val other = rule.onNode(hasText("Other units")).fetchSemanticsNode().boundsInRoot
+        val yarn = rule.onNode(suggestion("yarncut", "300 yard/pound")).fetchSemanticsNode().boundsInRoot
+        assertTrue(other.bottom <= yarn.top)
+        assertEquals(place, wantField().editor.fetchSemanticsNode().boundsInRoot) // nothing moves
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(suggestion("yard", "3 ft"))
 
-        // Within an expression a name need not fit "You have" by itself.
-        wantField().performTextReplacement("m/y")
+        // Picking a unit is all there is to do, so the page closes.
+        rule.onNode(suggestion("yard", "3 ft")).performClick()
+        rule.waitUntilAtLeastOneExists(shows("yard"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("1 yard"), 10_000)
+
+        // Within an expression a name need not fit "You have" by itself, and the page stays open.
+        wantField().open()
+        wantField().editor.performTextReplacement("m/ye")
         rule.waitUntilAtLeastOneExists(suggestion("year", "tropicalyear"), 10_000)
         rule.onNode(hasText("Compatible with 3 ft")).assertDoesNotExist()
+        rule.onNode(suggestion("year", "tropicalyear")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("m/year"), 10_000)
+
+        // System Back returns too, keeping the text.
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntilAtLeastOneExists(shows("m/year"), 10_000)
 
         // Without a valid "You have" nothing is known to fit.
         wantField().performTextReplacement("")
         haveField().performTextReplacement("3 ft +")
-        wantField().performClick()
         rule.waitUntilAtLeastOneExists(hasText("Parse error", substring = true), 10_000)
+        wantField().open()
+        rule.waitForIdle()
         rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
+    }
+
+    /** Variables can be put into an expression without leaving the page. */
+    @Test
+    fun insertsVariablesWhileTyping() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        rule.runOnUiThread { vm().saveVariable("_lambda", "632.8 nm") }
+        rule.waitUntilAtLeastOneExists(chip("_lambda"), 10_000)
+        haveField().open()
+        haveField().editor.performTextInput("c / ")
+        rule.onNode(chip("_lambda")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("c / _lambda"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("= 4.737554", substring = true), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/22_have_page.png")
     }
 
     @Test
@@ -696,71 +683,69 @@ class UnitsScreenTest {
     @Test
     fun suggestsNamesWhileTypingAndReplacesOnlyTheWord() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        haveField().performTextInput("3 fortn")
-        rule.waitUntilAtLeastOneExists(hasText("fortnight") and hasText("14 day"), 10_000)
+        haveField().open()
+        haveField().editor.performTextInput("3 fortn")
+        rule.waitUntilAtLeastOneExists(suggestion("fortnight", "14 day"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/12_suggestions.png")
-        rule.onNode(hasText("fortnight") and hasText("14 day")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("3 fortnight"), 10_000)
-        rule.onNode(hasText("14 day")).assertDoesNotExist() // the menu closes: nothing more to complete
+        rule.onNode(suggestion("fortnight", "14 day")).performClick()
+        rule.waitUntilAtLeastOneExists(shows("3 fortnight"), 10_000)
 
-        // Prefixes and functions are suggested too, with their kind.
-        wantField().performTextInput("kil")
+        // Prefixes and functions are suggested too, with their kind. A prefix needs a unit, so the page stays.
+        wantField().open()
+        val want = wantField().editor
+        want.performTextInput("kilo")
         rule.waitUntilAtLeastOneExists(hasText("kilo-") and hasText("prefix"), 10_000)
         rule.onNode(hasText("kilo-") and hasText("prefix")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("kilo"), 10_000)
-        wantField().performTextInput("sec")
-        rule.waitUntilAtLeastOneExists(hasText("kilosecond"), 10_000)
-        rule.onNode(hasText("kilosecond")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("kilosecond"), 10_000)
+        want.performTextInput("sec")
+        rule.waitUntilAtLeastOneExists(hasText("kilosecond") and hasClickAction(), 10_000)
+        rule.onNode(hasText("kilosecond") and hasClickAction()).performClick()
+        rule.waitUntilAtLeastOneExists(shows("kilosecond"), 10_000)
         rule.waitUntilAtLeastOneExists(hasText("3628.8 kilosecond"), 10_000)
     }
 
     @Test
-    fun suggestionsCloseAfterAPickAndWorkInsideExpressions() {
+    fun suggestionsWorkInsideExpressions() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        // "foot" is a prefix of other names (footcandle, ...): the menu must still close on a pick.
-        haveField().performTextInput("3 foo")
-        rule.waitUntilAtLeastOneExists(hasText("foot") and hasText("12 inch"), 10_000)
-        rule.onNode(hasText("foot") and hasText("12 inch")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("3 foot"), 10_000)
-        rule.waitForIdle()
-        rule.onNode(hasText("12 inch")).assertDoesNotExist()
-
-        // A number written against a unit: "2lbf" completes "lbf".
-        wantField().performTextInput("2lb")
-        rule.waitUntilAtLeastOneExists(hasText("lbf") and hasText("lb force"), 10_000)
-        rule.onNode(hasText("lbf") and hasText("lb force")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("2lbf"), 10_000)
-        // ... and after an operator.
-        wantField().performTextInput("*f")
-        rule.waitUntilAtLeastOneExists(hasText("ft") and hasText("foot"), 10_000)
-        rule.onNode(hasText("ft") and hasText("foot")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("2lbf*ft"), 10_000)
+        haveField().open()
+        val have = haveField().editor
+        // After an operator, and for a number written against a unit: "2lbf" completes "lbf".
+        have.performTextInput("ft*2lb")
+        rule.waitUntilAtLeastOneExists(suggestion("lbf", "lb force"), 10_000)
+        rule.onNode(suggestion("lbf", "lb force")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("ft*2lbf"), 10_000)
+        have.performTextInput("*f")
+        rule.waitUntilAtLeastOneExists(suggestion("ft", "foot"), 10_000)
+        rule.onNode(suggestion("ft", "foot")).performClick()
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("ft*2lbf*ft"), 10_000)
     }
 
-    /** Swapping isn't typing: the focused field's new text must not open its menu (#27). */
+    /** A recorded query's result is kept, not worked out again, but only while it is on screen. */
+    @Test
+    fun resultFollowsTheFieldsAfterRecording() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        wantField().performTextInput("cm")
+        rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
+        haveField().performTextReplacement("")
+        waitGone("91.44 cm")
+        haveField().performTextInput("3 ft")
+        rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
+        haveField().performTextReplacement("6 ft")
+        rule.waitUntilAtLeastOneExists(hasText("182.88 cm"), 10_000)
+        haveField().performTextReplacement("3 ft")
+        rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
+    }
+
+    /** Swapping isn't typing: it exchanges the fields and opens nothing (#27). */
     @Test
     fun swapDoesNotOpenSuggestions() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        val ftSuggestion = hasText("ft") and hasText("foot")
         haveField().performTextInput("3 ft")
-        // Leave the cursor in "You want" with its menu closed by a pick.
-        wantField().performTextInput("lb")
-        rule.waitUntilAtLeastOneExists(hasText("lbf") and hasText("lb force"), 10_000)
-        rule.onNode(hasText("lbf") and hasText("lb force")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("lbf"), 10_000)
-        rule.waitForIdle()
-        rule.onNode(ftSuggestion).assertDoesNotExist()
-
+        wantField().performTextInput("cm")
         rule.onNode(hasContentDescription("Swap")).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("You want") and hasText("3 ft"), 10_000)
-        haveField().assert(hasText("lbf"))
-        wantField().assertIsFocused()
-        rule.waitForIdle()
-        rule.onNode(ftSuggestion).assertDoesNotExist()
-
-        // Typing after the swap still suggests names.
-        wantField().performTextInput("*f")
-        rule.waitUntilAtLeastOneExists(ftSuggestion, 10_000)
+        rule.waitUntilAtLeastOneExists(hasContentDescription("You have: cm"), 10_000)
+        rule.onNode(hasContentDescription("You want: 3 ft")).assertExists()
+        rule.onNode(suggestion("ft", "foot")).assertDoesNotExist()
+        rule.onNode(hasContentDescription("Back")).assertDoesNotExist()
     }
 }
