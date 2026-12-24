@@ -200,7 +200,7 @@ class AccessibilityTest {
         described("Settings").performClick()
         rule.waitForIdle()
         assertEquals(ToggleableState.Off, rule.onNode(hasText("Show inverse")).property(SemanticsProperties.ToggleableState))
-        for (title in listOf("Result style", "Significant digits", "Online data")) {
+        for (title in listOf("Result style", "Numbers", "Precision", "Online data")) {
             rule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         }
 

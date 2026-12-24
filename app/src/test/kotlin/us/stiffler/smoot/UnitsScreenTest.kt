@@ -40,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import us.stiffler.smoot.core.CpiUpdater
+import us.stiffler.smoot.core.NumberFormat
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -894,7 +895,7 @@ class UnitsScreenTest {
         rule.onNode(hasContentDescription("Significant digits")).performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
         reset.assertIsEnabled()
         assertEquals(sliderBefore, rule.onNode(hasContentDescription("Significant digits")).fetchSemanticsNode().boundsInRoot)
-        rule.waitUntilAtLeastOneExists(hasText("π = 3.142    1/3 = 0.3333"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("123456.789 → 1.235e+05"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/08_settings.png")
         rule.onNode(hasContentDescription("Back")).performClick()
 
@@ -905,10 +906,56 @@ class UnitsScreenTest {
 
         rule.onNode(hasContentDescription("Settings")).performClick()
         rule.onNode(hasContentDescription("Significant digits")).performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
-        rule.waitUntilAtLeastOneExists(hasText("15 (max)"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("15 significant digits (max)"), 10_000)
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntilAtLeastOneExists(hasText("(1 / 0.0109361329833771) cm"), 10_000)
         assertEquals(15, AppSettings(rule.activity).digits)
+    }
+
+    /** Picks a number format on the Settings screen, which must be open. */
+    private fun chooseFormat(name: String) {
+        rule.onNode(hasText("Format") and hasClickAction()).performScrollTo().performClick()
+        rule.waitUntilAtLeastOneExists(hasText(name) and hasClickAction() and !hasText("Format"), 10_000)
+        rule.onNode(hasText(name) and hasClickAction() and !hasText("Format")).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun numberFormatSettingChangesResultsAndPersists() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("1234567.891 m")
+        wantField().performTextInput("ft")
+        rule.waitUntilAtLeastOneExists(hasText("4050419.6 ft"), 10_000)
+
+        fun check(format: String, sample: String, result: String, inverse: String) {
+            rule.onNode(hasContentDescription("Settings")).performClick()
+            chooseFormat(format)
+            rule.onNode(hasText("0.000012345678 → $sample")).performScrollTo()
+            rule.onRoot().captureRoboImage("screenshots/08_format_${format.lowercase()}.png")
+            rule.onNode(hasContentDescription("Back")).performClick()
+            rule.waitUntilAtLeastOneExists(hasText("(1 / $inverse) ft"), 10_000)
+            rule.onAllNodes(hasText(result)).onFirst().assertExists()
+        }
+        // Same as units -v with -e and with -o %.3f.
+        check("Scientific", "1.2345678e-05", "4.0504196e+06 ft", "2.4688800e-07")
+        check("Engineering", "12.345678e-06", "4.0504196e+06 ft", "246.88800e-09")
+        check("Fixed", "0.000", "4050419.590 ft", "0.000")
+
+        // Fixed has a precision of its own, in decimal places, so Float gets its digits back.
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("3 decimal places")).assertExists()
+        rule.onNode(hasContentDescription("Decimal places")).performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        rule.waitUntilAtLeastOneExists(hasText("0 decimal places"), 10_000)
+        rule.onNode(hasText("123456.789 → 123457")).assertExists()
+        AppSettings(rule.activity).let {
+            assertEquals(NumberFormat.FIXED, it.numberFormat)
+            assertEquals(0, it.decimals)
+            assertEquals(8, it.digits)
+        }
+        chooseFormat("Float")
+        rule.onNode(hasText("8 significant digits")).assertExists()
+        rule.onNode(hasContentDescription("Back")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("4050419.6 ft"), 10_000)
     }
 
     @Test

@@ -50,8 +50,27 @@
     <string name="back">Back</string>
     <string name="reset_default">Reset to %1$d</string>
     <string name="digits_title">Significant digits</string>
-    <string name="digits_value_max">%1$d (max)</string>
-    <string name="digits_summary">Digits shown in results and unit lists. 15 is the full precision of a double.</string>
+    <string name="digits_value_max">%1$d significant digits (max)</string>
+    <plurals name="digits_value">
+        <item quantity="one">%1$d significant digit</item>
+        <item quantity="other">%1$d significant digits</item>
+    </plurals>
+    <string name="decimals_title">Decimal places</string>
+    <plurals name="decimals_value">
+        <item quantity="one">%1$d decimal place</item>
+        <item quantity="other">%1$d decimal places</item>
+    </plurals>
+    <string name="numbers_title">Numbers</string>
+    <string name="format_title">Format</string>
+    <string name="format_float">Float</string>
+    <string name="format_float_desc">Plain numbers, or scientific when very large or small</string>
+    <string name="format_fixed">Fixed</string>
+    <string name="format_fixed_desc">Always the same number of decimal places</string>
+    <string name="format_scientific">Scientific</string>
+    <string name="format_scientific_desc">One digit before the point, and an exponent</string>
+    <string name="format_engineering">Engineering</string>
+    <string name="format_engineering_desc">Like scientific, with exponents in steps of three</string>
+    <string name="precision_title">Precision</string>
     <string name="round_lists">Round unit lists</string>
     <string name="round_lists_summary">Rounds the last unit to a whole number: 170 cm → ft;in gives 5 ft + 7 in. Other conversions are not rounded.</string>
     <string name="style_title">Result style</string>
