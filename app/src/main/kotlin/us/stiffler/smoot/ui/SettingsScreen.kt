@@ -12,10 +12,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,7 +43,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.Check
@@ -84,11 +91,7 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
+                navigationIcon = { BackButton(onBack) },
             )
         },
     ) { padding ->
@@ -107,7 +110,7 @@ fun SettingsScreen(
 @Composable
 internal fun SettingSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
         content()
     }
 }
@@ -142,6 +145,7 @@ private fun UnitSystemSetting(settings: AppSettings) {
                             expanded = false
                         },
                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                        modifier = Modifier.semantics { selected = system == current },
                     )
                 }
             }
@@ -182,7 +186,7 @@ private fun ResultStyleSetting(settings: AppSettings) {
             trailingContent = { Switch(checked = full && settings.showInverse, onCheckedChange = null, enabled = full) },
             colors = transparent,
             modifier = Modifier.toggleable(
-                value = settings.showInverse,
+                value = full && settings.showInverse, // as the switch shows it
                 enabled = full,
                 role = Role.Switch,
                 onValueChange = settings::updateShowInverse,
@@ -191,6 +195,7 @@ private fun ResultStyleSetting(settings: AppSettings) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DigitsSetting(settings: AppSettings) {
     val digits = settings.digits
@@ -211,12 +216,21 @@ private fun DigitsSetting(settings: AppSettings) {
             }
         }
         val label = stringResource(R.string.digits_title)
+        val interactions = remember { MutableInteractionSource() }
         Slider(
             value = digits.toFloat(),
             onValueChange = { settings.updateDigits(it.roundToInt()) },
             valueRange = 1f..AppSettings.MAX_DIGITS.toFloat(),
             steps = AppSettings.MAX_DIGITS - 2,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            interactionSource = interactions,
+            // The slider is as high as its thumb, 44 dp, but should be at least 48 dp to touch.
+            thumb = {
+                Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { SliderDefaults.Thumb(interactions) }
+            },
+            modifier = Modifier.fillMaxWidth().semantics {
+                contentDescription = label
+                stateDescription = digits.toString() // instead of "8.0"
+            },
         )
         Text(
             "π = " + CNumbers.formatG(Math.PI, digits) + "    1/3 = " + CNumbers.formatG(1.0 / 3, digits),
@@ -306,7 +320,17 @@ private fun OnlineDataSetting(status: DatabaseStatus, refresh: CurrencyRefresh, 
             linkUrl = "https://www.bls.gov/cpi/",
         )
 
-        FilledTonalButton(onClick = onRefresh, enabled = refresh != CurrencyRefresh.Running) {
+        // The results show above, one for each source. The button, which was just tapped, has
+        // screen readers read out how it went as a whole.
+        val outcome = refreshOutcome(refresh)
+        FilledTonalButton(
+            onClick = onRefresh,
+            enabled = refresh != CurrencyRefresh.Running,
+            modifier = Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                outcome?.let { stateDescription = it }
+            },
+        ) {
             if (refresh == CurrencyRefresh.Running) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             } else {
@@ -320,6 +344,23 @@ private fun OnlineDataSetting(status: DatabaseStatus, refresh: CurrencyRefresh, 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** How "Update all" is going or went, naming the sources that failed, or null before it is used. */
+@Composable
+private fun refreshOutcome(refresh: CurrencyRefresh): String? = when (refresh) {
+    CurrencyRefresh.Idle -> null
+    CurrencyRefresh.Running -> stringResource(R.string.data_updating)
+    is CurrencyRefresh.Finished -> {
+        val failed = listOfNotNull(
+            R.string.rates_title.takeIf { refresh.outcome.rates is CurrencyRepository.Step.Failed },
+            R.string.crypto_title.takeIf { refresh.outcome.crypto is CurrencyRepository.Step.Failed },
+            R.string.metals_title.takeIf { refresh.outcome.metals is CurrencyRepository.Step.Failed },
+            R.string.cpi_title.takeIf { refresh.cpi is CpiRepository.Outcome.Failed },
+        ).map { stringResource(it) }
+        if (failed.isEmpty()) stringResource(R.string.data_current)
+        else stringResource(R.string.data_failed_sources, failed.joinToString())
     }
 }
 

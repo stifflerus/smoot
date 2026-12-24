@@ -5,7 +5,7 @@
     <string name="you_want">You want</string>
     <string name="you_want_hint">Leave blank to see the definition</string>
     <string name="swap">Swap</string>
-    <string name="clear">Clear</string>
+    <string name="clear_field">Clear “%1$s”</string>
     <string name="clear_both">Clear both fields</string>
     <string name="history">History</string>
     <string name="clear_history_confirm">Clear all history?</string>
@@ -87,6 +87,9 @@
     <string name="system_hartree_desc">Atomic units: mₑ = ħ = e = 1/(4πε0) = bohr radius = 1</string>
     <string name="data_title">Online data</string>
     <string name="data_refresh">Update all</string>
+    <string name="data_updating">Updating…</string>
+    <string name="data_current">Up to date</string>
+    <string name="data_failed_sources">Could not update: %1$s</string>
     <string name="data_updated">Updated.</string>
     <string name="data_failed">Could not update: %1$s. Using the data above.</string>
     <string name="rates_title">Currency exchange rates</string>
@@ -118,7 +121,7 @@
     <string name="help_button_clear">Clear both fields starts over. It appears when both fields have text.</string>
     <string name="help_button_copy">Copy puts the result on the clipboard.</string>
     <string name="help_finding">Finding units</string>
-    <string name="help_finding_typing">As you type, a list shows the units that match. Tap one to insert it.</string>
+    <string name="help_finding_typing">As you type, a list shows the units that match. Tap one to insert it. Functions such as sqrt and sin are listed too, and come with parentheses for their input.</string>
     <string name="help_finding_compatible">Not sure what to convert to? Fill in “You have”, then open “You want” and leave it empty. It lists every unit that fits, everyday ones first.</string>
     <string name="help_finding_names">Most units have a short and a long name, singular or plural: ft, foot and feet are the same. Capitals matter: mW is a milliwatt and MW is a megawatt. Prefixes such as kilo and micro go directly before a unit, as in kilometer or km.</string>
     <string name="help_temperature">Temperatures</string>

@@ -14,7 +14,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
@@ -79,11 +78,7 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.variables)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
+                navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (vm.variables.isNotEmpty()) {
                         TooltipIconButton(Icons.Filled.ClearAll, stringResource(R.string.clear_all)) { confirmClear = true }
@@ -102,8 +97,8 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 88.dp)) {
             if (vm.variables.isEmpty()) item(key = "empty") { EmptyListText(R.string.variables_empty) }
             items(vm.variables, key = { it.name }) { v ->
-                SwipeToDelete(onDelete = { vm.removeVariable(v.name) }) {
-                    NameRow(v.name, v.expression, null) { editing = v.name }
+                SwipeToDelete(onDelete = { vm.removeVariable(v.name) }) { action ->
+                    NameRow(v.name, v.expression, null, action) { editing = v.name }
                 }
             }
         }
@@ -208,11 +203,11 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                 textStyle = textStyle,
                 keyboardOptions = keyboard.copy(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(onNext = { valueFocus.requestFocus() }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(nameFocus),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(nameFocus).errorMessage(nameError),
             )
             OutlinedTextField(
                 value = value,
-                onValueChange = { if (!replacing) value = it },
+                onValueChange = { if (!replacing) value = typed(value, it) },
                 label = { Text(stringResource(R.string.variable_value)) },
                 placeholder = { Text(stringResource(R.string.variable_value_hint)) },
                 singleLine = true,
@@ -222,7 +217,7 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                 keyboardOptions = keyboard.copy(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(valueFocus)
-                    .onFocusChanged { valueFocused = it.isFocused },
+                    .onFocusChanged { valueFocused = it.isFocused }.errorMessage(valueError),
             )
             if (canKeep) {
                 ListItem(

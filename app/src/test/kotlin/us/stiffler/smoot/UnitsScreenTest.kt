@@ -56,7 +56,9 @@ class UnitsScreenTest {
 
     /** "You have" or "You want": a button on the main screen that opens a page to type in. */
     private inner class Field(val label: String) {
-        val button get() = rule.onNode(hasContentDescription(label, substring = true) and hasClickAction() and !hasSetTextAction())
+        val button get() = rule.onNode(
+            (hasContentDescription(label) or hasContentDescription("$label: ", substring = true)) and hasClickAction() and !hasSetTextAction(),
+        )
         val editor get() = rule.onNode(hasContentDescription(label) and hasSetTextAction())
 
         fun open() {
@@ -247,7 +249,7 @@ class UnitsScreenTest {
         waitForPrevious("0.9144 m")
         rule.onNode(hasText("Variables")).assertDoesNotExist() // the main screen has only their button
         // _ is that query's "You have" value, as in GNU units.
-        rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
+        rule.onNode(hasContentDescription("Clear “You want”")).performClick()
         haveField().performTextReplacement("2 _")
         wantField().performTextReplacement("in")
         rule.waitUntilAtLeastOneExists(hasText("72 in"), 10_000)
@@ -333,7 +335,7 @@ class UnitsScreenTest {
     @Test
     fun clearingYouWantOnTheMainScreenShowsAndRecordsTheDefinition() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
-        fun clearWant() = rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
+        fun clearWant() = rule.onNode(hasContentDescription("Clear “You want”")).performClick()
         val conversion = HistoryEntry("3 ft", "cm", "91.44 cm")
         haveField().performTextInput("3 ft")
         wantField().performTextInput("cm")
@@ -818,6 +820,23 @@ class UnitsScreenTest {
         wantField().open()
         rule.waitForIdle()
         rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
+    }
+
+    /** A built-in function comes with parentheses, and typing the closing one doesn't double it. */
+    @Test
+    fun insertsBuiltInFunctionsWithParentheses() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().open()
+        haveField().editor.performTextInput("sqr")
+        rule.waitUntilAtLeastOneExists(suggestion("sqrt", "square root"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/46_builtin_function.png")
+        rule.onNode(suggestion("sqrt", "square root")).performClick()
+        waitForEditor("sqrt()")
+        haveField().editor.performTextInput("9 m^2")
+        waitForEditor("sqrt(9 m^2)")
+        haveField().editor.performTextInput(")")
+        haveField().editor.performTextInput(" + 1 m")
+        waitForEditor("sqrt(9 m^2) + 1 m")
     }
 
     /** Variables can be put into an expression without leaving the page. */
