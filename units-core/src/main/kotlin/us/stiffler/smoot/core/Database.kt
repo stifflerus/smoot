@@ -422,6 +422,11 @@ class Database private constructor() {
         return ok
     }
 
+    /** Removes a run-time variable defined with [defineVariable]. */
+    fun removeVariable(name: String) {
+        if (name.startsWith("_")) units.remove(name)
+    }
+
     // ---------------------------------------------------------------- lookup
 
     /** Longest prefix that begins [s] (plookup). */

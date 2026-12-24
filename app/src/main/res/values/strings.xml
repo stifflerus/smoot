@@ -10,7 +10,23 @@
     <string name="conformable_title">Units compatible with %1$s</string>
     <string name="conformable_none">No compatible units</string>
     <string name="history">History</string>
-    <string name="clear_history">Clear history</string>
+    <string name="clear_history_confirm">Clear all history?</string>
+    <string name="clear_all">Clear all</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="variables">Variables</string>
+    <string name="variables_empty">No variables yet. Save one with the bookmark button on a result. GNU units calls these runtime variables.</string>
+    <string name="history_empty">No history yet. A query is recorded when you move on from it.</string>
+    <string name="clear_variables">Clear variables</string>
+    <string name="clear_variables_confirm">Clear all variables?</string>
+    <string name="save_variable">Save as variable</string>
+    <string name="save_variable_name">Name</string>
+    <string name="save">Save</string>
+    <string name="replace">Replace</string>
+    <string name="variable_replaces">Replaces %1$s = %2$s</string>
+    <string name="variable_hint">Use it in either field by name. It is kept as text and worked out again each time, like GNU units\' variables.</string>
+    <string name="variable_typed">To define a variable, enter its value and tap Save as variable</string>
+    <string name="variable_saved">Saved %1$s</string>
     <string name="loading">Loading %1$s…</string>
     <string name="loaded">%1$d units, %2$d prefixes, %3$d nonlinear units</string>
     <string name="search_units">Filter</string>
@@ -43,7 +59,7 @@
     <string name="show_reciprocal_summary">The second line, e.g. (1 / 0.010936133) cm. Off is units -1.</string>
     <string name="show_reciprocal_disabled">Not shown with Number only</string>
     <string name="system_title">Unit system</string>
-    <string name="system_summary">Changes how electromagnetic and fundamental units are defined, like units -u. Changing it reloads the database and clears _ and any _variables.</string>
+    <string name="system_summary">Changes how electromagnetic and fundamental units are defined, like units -u. Changing it reloads the database and clears your variables.</string>
     <string name="system_active">%1$s units</string>
     <string name="system_si">SI</string>
     <string name="system_si_desc">International System of Units (default)</string>

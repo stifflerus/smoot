@@ -23,10 +23,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Locale
-
-/** A submitted query and its result, shown in the history list. */
-data class HistoryEntry(val have: String, val want: String, val result: ResultView)
 
 /**
  * Holds the "You have" / "You want" fields and runs the GNU units engine.
@@ -39,6 +38,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     val settings = AppSettings(app)
     private val currency = CurrencyRepository(app)
     private val cpi = CpiRepository(app)
+    private val store = QueryStore(app)
+    private val storeLock = Mutex()
 
     /** Bumped when downloaded data changes, to reload the database. */
     private var dataVersion by mutableIntStateOf(0)
@@ -66,7 +67,48 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     var status by mutableStateOf<DatabaseStatus>(DatabaseStatus.Loading)
         private set
 
+    /**
+     * Recorded queries, newest first. A query is recorded ("frozen") when the user moves on
+     * from it: see [freeze]. The newest entry is the previous result `_`.
+     */
     val history = mutableStateListOf<HistoryEntry>()
+
+    /** The current query with its latest valid result: what [freeze] records if nothing newer is valid. */
+    private var live by mutableStateOf<HistoryEntry?>(null)
+
+    /** `_` as text (see [Units.previous]), kept across restarts and database reloads. */
+    private var previous: String? = null
+
+    /**
+     * The value `_` holds, as GNU units prints its definition (e.g. "0.9144 m" after
+     * `3 ft` → `cm`, "23.888889" after `tempF(75)` → `tempC`), or null if `_` isn't set.
+     * Like GNU units, `_` is the previous *result*, not the "You have" text.
+     */
+    var previousValue by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * The fields (trimmed) as they were last frozen, while they are unchanged: they are not
+     * recorded again until edited, so `2 _` isn't doubled by repeated freezes.
+     */
+    private var frozenFor: Pair<String, String>?
+        get() = saved.get<String>(KEY_FROZEN_HAVE)?.let { it to saved.get<String>(KEY_FROZEN_WANT).orEmpty() }
+        set(value) {
+            saved[KEY_FROZEN_HAVE] = value?.first
+            saved[KEY_FROZEN_WANT] = value?.second
+        }
+
+    /** Run-time variables `_name = expression`, most recently defined or inserted first. */
+    val variables = mutableStateListOf<Variable>()
+
+    /** Bumped when a variable changes, to re-run the live result. */
+    private var variablesVersion by mutableIntStateOf(0)
+
+    /**
+     * The unit system the saved variables belong to. Loading the database in another system
+     * clears them, since their expressions may mean something else there.
+     */
+    private var storedSystem: String? = null
 
     /** Units compatible with "You have", once requested. */
     var conformable by mutableStateOf<List<SearchEntry>?>(null)
@@ -83,6 +125,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         private set
 
     init {
+        val h = store.loadHistory()
+        history.addAll(h.entries)
+        previous = h.previous
+        val v = store.loadVariables()
+        variables.addAll(v.variables)
+        storedSystem = v.system
         viewModelScope.launch {
             snapshotFlow { searchQuery }
                 .collectLatest { q ->
@@ -122,6 +170,19 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     names = Completer(db)
                     Units(db, verbose = 2)
                 }
+                if (variables.isNotEmpty() && storedSystem != system.value) {
+                    variables.clear()
+                    variablesVersion++
+                }
+                storedSystem = system.value
+                saveVariables()
+                val vars = variables.toList()
+                val prev = previous
+                withContext(engineDispatcher) {
+                    for (variable in vars) loaded.restoreVariable(variable.name, variable.expression)
+                    loaded.previous = prev
+                }
+                previousValue = withContext(engineDispatcher) { describePrevious(loaded) }
                 units = loaded
                 completer = names
                 status = DatabaseStatus.Ready(
@@ -135,58 +196,186 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 // delays act as a debounce. Errors wait longer: a half-typed expression is usually
                 // invalid, and the last good result stays up until the user pauses.
                 // Reading settings here re-runs the preview when a setting changes.
-                snapshotFlow { Triple(have, want, EngineOptions.from(settings)) }
+                snapshotFlow { Triple(have, want, EngineOptions.from(settings) to variablesVersion) }
                     .collectLatest { (h, w, _) ->
                         if (h.isBlank()) {
                             result = null
                             return@collectLatest
                         }
                         delay(PREVIEW_DELAY_MS)
-                        val r = evaluate(h, w, commit = false)
+                        val r = evaluate(h, w)
                         if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
                         result = r
+                        // The live row keeps the last valid result while the query is being edited.
+                        if (r != null && !r.isError && (h.trim() to w.trim()) != frozenFor) {
+                            live = HistoryEntry(h.trim(), w.trim(), r.headline)
+                        }
                     }
             }
         }
     }
 
     fun onHaveChange(value: String) {
+        if (startsNewQuery(have, value)) freeze(current = false)
         have = value
         saved[KEY_HAVE] = value
+        fieldsChanged()
     }
 
     fun onWantChange(value: String) {
+        if (startsNewQuery(want, value)) freeze(current = false)
         want = value
         saved[KEY_WANT] = value
+        fieldsChanged()
+    }
+
+    private fun fieldsChanged() {
+        if (frozenFor != null && (have.trim() to want.trim()) != frozenFor) frozenFor = null
     }
 
     fun swap() {
+        freeze()
         val h = have
         onHaveChange(want)
         onWantChange(h)
     }
 
-    /** Runs the query as if Enter were pressed in GNU units: records it and sets `_`. */
-    fun submit() {
+    /**
+     * Records the current query in the history and makes it the previous result `_`: called
+     * when the user moves on from it (a field emptied or replaced, swap, keyboard hidden,
+     * app left, result copied or saved, a history row restored).
+     *
+     * With [current], the fields as they are now are evaluated and recorded if valid;
+     * otherwise (or if they aren't valid) the live row's last valid result is.
+     */
+    fun freeze(current: Boolean = true) {
+        val fallback = live
+        live = null
         val h = have
         val w = want
-        if (h.isBlank()) return
+        val key = h.trim() to w.trim()
+        val evaluateNow = current && h.isNotBlank() && key != frozenFor
+        if (!evaluateNow && fallback == null) return
+        if (evaluateNow) frozenFor = key
         viewModelScope.launch {
-            val r = evaluate(h, w, commit = true) ?: return@launch
-            result = r
-            if (!r.isError) {
-                history.add(0, HistoryEntry(h.trim(), w.trim(), r))
-                if (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
-            }
+            val now = if (evaluateNow) evaluate(h, w)?.takeUnless { it.isError } else null
+            record(now?.let { HistoryEntry(key.first, key.second, it.headline) } ?: fallback ?: return@launch)
         }
     }
 
+    private suspend fun record(entry: HistoryEntry) {
+        val u = units ?: return
+        val options = EngineOptions.from(settings)
+        // Running the query as committed sets `_` exactly as GNU units does after Enter.
+        val (prev, value) = withContext(engineDispatcher) {
+            options.applyTo(u)
+            if (entry.have.contains('=') || u.convert(entry.have, entry.want, commit = true).isError) null
+            else u.previous to describePrevious(u)
+        } ?: return
+        previous = prev
+        previousValue = value
+        if (history.firstOrNull() != entry) {
+            history.add(0, entry)
+            if (history.size > MAX_HISTORY) history.removeRange(MAX_HISTORY, history.size)
+        }
+        saveHistory()
+    }
+
+    /** Puts a recorded query back into the fields, like recalling a line in GNU units. */
     fun restore(entry: HistoryEntry) {
+        freeze()
         onHaveChange(entry.have)
         onWantChange(entry.want)
     }
 
-    fun clearHistory() = history.clear()
+    fun removeHistory(entry: HistoryEntry) {
+        history.remove(entry)
+        viewModelScope.launch { saveHistory() }
+    }
+
+    /** Clears the history and `_` with it. */
+    fun clearHistory() {
+        history.clear()
+        live = null
+        previous = null
+        previousValue = null
+        viewModelScope.launch {
+            units?.let { u -> withContext(engineDispatcher) { u.previous = null } }
+            saveHistory()
+        }
+    }
+
+    /** `_`'s value as `units` (default verbosity) prints its definition. Runs on the engine thread. */
+    private fun describePrevious(u: Units): String? {
+        if (u.previous == null) return null
+        val saved = Triple(u.verbose, u.oneLine, u.strict)
+        u.verbose = 1
+        return try {
+            val a = u.convert("_", "", commit = false)
+            if (a.isError) null else a.text.trim().removePrefix("Definition:").trim()
+        } finally {
+            u.verbose = saved.first; u.oneLine = saved.second; u.strict = saved.third
+        }
+    }
+
+    /** Why [expression] can't be saved as `_[name]`, or null if it can. */
+    suspend fun variableError(name: String, expression: String): String? {
+        val u = units ?: return null
+        return withContext(engineDispatcher) { u.variableError(name, expression) }
+    }
+
+    /** Defines the variable [name] (with its underscore) as the text [expression]. */
+    fun saveVariable(name: String, expression: String) {
+        freeze()
+        viewModelScope.launch {
+            val u = units ?: return@launch
+            val error = withContext(engineDispatcher) { u.defineVariable(name, expression.trim()) }
+            if (error != null) return@launch
+            variables.removeAll { it.name == name }
+            variables.add(0, Variable(name, expression.trim()))
+            variablesVersion++
+            saveVariables()
+        }
+    }
+
+    /** Moves a variable to the front after its name was inserted, so recent ones come first. */
+    fun useVariable(name: String) {
+        val i = variables.indexOfFirst { it.name == name }
+        if (i <= 0) return
+        variables.add(0, variables.removeAt(i))
+        viewModelScope.launch { saveVariables() }
+    }
+
+    fun removeVariable(name: String) {
+        variables.removeAll { it.name == name }
+        variablesVersion++
+        viewModelScope.launch {
+            units?.let { u -> withContext(engineDispatcher) { u.removeVariable(name) } }
+            saveVariables()
+        }
+    }
+
+    fun clearVariables() {
+        val names = variables.map { it.name }
+        variables.clear()
+        variablesVersion++
+        viewModelScope.launch {
+            units?.let { u -> withContext(engineDispatcher) { names.forEach(u::removeVariable) } }
+            saveVariables()
+        }
+    }
+
+    private suspend fun saveHistory() {
+        val entries = history.toList()
+        val prev = previous
+        storeLock.withLock { withContext(Dispatchers.IO) { store.saveHistory(entries, prev) } }
+    }
+
+    private suspend fun saveVariables() {
+        val system = storedSystem ?: settings.unitSystem.value
+        val vars = variables.toList()
+        storeLock.withLock { withContext(Dispatchers.IO) { store.saveVariables(system, vars) } }
+    }
 
     fun loadConformable() {
         val h = have
@@ -245,14 +434,20 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         searchQuery = ""
     }
 
-    private suspend fun evaluate(h: String, w: String, commit: Boolean): ResultView? {
+    private suspend fun evaluate(h: String, w: String): ResultView? {
         val u = units ?: return null
         if (h.isBlank()) return null
+        // GNU units' typed `_name = expression` needs an explicit Enter; here variables are
+        // defined with the save-as-variable button instead.
+        if (h.contains('=')) {
+            val msg = getApplication<Application>().getString(R.string.variable_typed)
+            return ResultView(Answer.Kind.ERROR, msg, emptyList(), null, msg, Answer.Field.HAVE, -1)
+        }
         // Settings are Compose state, read on the main thread and handed to the engine thread.
         val options = EngineOptions.from(settings)
         return withContext(engineDispatcher) {
             options.applyTo(u)
-            val answer: Answer = u.convert(h, w, commit)
+            val answer: Answer = u.convert(h, w, commit = false)
             ResultView.from(h.trim(), answer)
         }
     }
@@ -260,7 +455,9 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     private companion object {
         const val KEY_HAVE = "have"
         const val KEY_WANT = "want"
-        const val MAX_HISTORY = 100
+        const val KEY_FROZEN_HAVE = "frozen_have"
+        const val KEY_FROZEN_WANT = "frozen_want"
+        const val MAX_HISTORY = 1000
         const val PREVIEW_DELAY_MS = 500L
         const val ERROR_DELAY_MS = 1200L
         const val SEARCH_DELAY_MS = 150L
@@ -305,4 +502,15 @@ sealed interface DatabaseStatus {
         /** When the bitcoin and metal prices were fetched. */
         val pricesDate: java.time.LocalDate? = null,
     ) : DatabaseStatus
+}
+
+/**
+ * True if changing a field from [old] to [new] starts a new query rather than editing the
+ * current one: the field was emptied, or its whole text replaced (select all and type, or
+ * paste), leaving nothing of the old text at either end.
+ */
+internal fun startsNewQuery(old: String, new: String): Boolean {
+    if (old.isBlank() || old == new) return false
+    if (new.isBlank()) return true
+    return old.commonPrefixWith(new).isEmpty() && old.commonSuffixWith(new).isEmpty()
 }

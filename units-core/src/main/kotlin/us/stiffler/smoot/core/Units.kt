@@ -120,6 +120,58 @@ class Units(
         return Answer(kind, out.finish())
     }
 
+    // ------------------------------------------------------------ run-time variables
+
+    /**
+     * Why `_name = expression` would be refused, in GNU units' words, or null if it is fine.
+     * [name] includes the leading underscore.
+     */
+    fun variableError(name: String, expression: String): String? {
+        val valid = name.length > 1 && name.startsWith("_") && !name.endsWith("_") &&
+            name.none { it.isWhitespace() || it in INVALID_NAME_CHARS } &&
+            (".,23456789".indexOf(name.last()) < 0 || Database.hasSubscript(name))
+        if (!valid) return "Invalid variable name: $name"
+        if (expression.isBlank()) return "No value"
+        val out = StringBuilder()
+        val saved = context.lastUnit
+        try {
+            if (processUnitValue(clean(expression), out, Answer.Field.HAVE) == null) return lastError!!.text
+        } finally {
+            context.lastUnit = saved
+        }
+        return null
+    }
+
+    /**
+     * Defines the run-time variable [name] (with its underscore) as the text [expression],
+     * like `_name = expression` at GNU units' prompt: the text is evaluated anew on each use.
+     * Returns the reason it was refused, or null.
+     */
+    fun defineVariable(name: String, expression: String): String? {
+        variableError(name, expression)?.let { return it }
+        return if (db.defineVariable(name, clean(expression))) null else "Invalid variable name: $name"
+    }
+
+    /** Defines a variable saved earlier without checking its expression, which may refer to others. */
+    fun restoreVariable(name: String, expression: String): Boolean = db.defineVariable(name, clean(expression))
+
+    fun removeVariable(name: String) = db.removeVariable(name)
+
+    /**
+     * The previous result `_` as an expression that evaluates to it (e.g. "0.9144 m"), or
+     * null if unset. Setting it evaluates the text; a text that fails leaves `_` unset.
+     */
+    var previous: String?
+        get() = context.lastUnit?.let { q ->
+            val sb = StringBuilder(q.factor.toString())
+            for (n in q.numerator) if (n.isNotEmpty()) sb.append(' ').append(n)
+            for (n in q.denominator) if (n.isNotEmpty()) sb.append(" / ").append(n)
+            sb.toString()
+        }
+        set(value) {
+            context.lastUnit = value?.let { try { db.evaluate(it, EvalContext(context.flags)) } catch (e: UnitsException) { null } }
+        }
+
     /**
      * Units conformable with [haveIn], like typing `?` at the "You want" prompt.
      * Returns null if [haveIn] is not a valid unit expression.
@@ -541,5 +593,7 @@ class Units(
     companion object {
         const val DEFTEXT = "        Definition: "
         private const val DIGITS = "0123456789.,"
+        /** Characters an expression gives a meaning, which can't be part of a variable name. */
+        private const val INVALID_NAME_CHARS = "~;+-*/|^()=#\"'"
     }
 }
