@@ -13,7 +13,8 @@ digits is left out for the default of 8. flags is "1" for -1 (one line), "t" for
 recorded as verbose 0), "r" for -r (round unit lists), "e" for
 -e (scientific), "f" for -o %.<digits>f (fixed decimals),
 "G" for UNITS_ENGLISH=GB,
-"S" for -S (show factor), several of them, or empty. system is the -u unit system, left out for the default.
+"S" for -S (show factor),
+"s" for -s (strict), "c1" for --compact -1 (terse, but with reciprocal conversions), several of them, or empty. system is the -u unit system, left out for the default.
 """
 import concurrent.futures
 import os
@@ -72,6 +73,12 @@ def run(verbose, have, want, digits=None, flags="", system=None):
         args.append("-1")
     if "t" in flags:
         args.append("-t")  # --compact --strict --one-line --quiet
+    if "s" in flags:
+        args.append("-s")
+    if "c" in flags:
+        args.append("--compact")
+    if "1" in flags and flags != "1":
+        args.append("-1")
     if "r" in flags:
         args.append("-r")
     if "S" in flags:
@@ -138,6 +145,9 @@ for have, want in corpus:
     if "1|" in want:
         # -S matters with a number format only if that prints plain digits.
         queries += [(2, have, want, 8, "eS"), (2, have, want, 3, "fS"), (2, have, want, 0, "fS")]
+    for v in (1, 2):
+        queries.append((v, have, want, None, "s"))
+    queries.append((0, have, want, None, "c1"))
 for system in SYSTEMS:
     for have, want in SYSTEM_QUERIES:
         for v in (1, 2):

@@ -543,22 +543,26 @@ private data class EngineOptions(
     val showInverse: Boolean,
     val roundLists: Boolean,
     val showFactor: Boolean,
+    val reciprocal: Boolean,
 ) {
     fun applyTo(u: Units) {
         u.format = format
         u.precision = precision
         u.round = roundLists
         u.showFactor = showFactor
+        u.strict = !reciprocal
         when (style) {
-            ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showInverse; u.strict = false }
-            // units -t: --compact --strict --one-line
-            ResultStyle.NUMBER_ONLY -> { u.verbose = 0; u.oneLine = true; u.strict = true }
+            ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showInverse }
+            // units -t without its --strict, which is a setting of its own: --compact --one-line
+            ResultStyle.NUMBER_ONLY -> { u.verbose = 0; u.oneLine = true }
         }
     }
 
     companion object {
         fun from(s: AppSettings) =
-            EngineOptions(s.numberFormat, s.precision, s.resultStyle, s.showInverse, s.roundLists, s.showFactor)
+            EngineOptions(
+                s.numberFormat, s.precision, s.resultStyle, s.showInverse, s.roundLists, s.showFactor, s.reciprocal,
+            )
     }
 }
 

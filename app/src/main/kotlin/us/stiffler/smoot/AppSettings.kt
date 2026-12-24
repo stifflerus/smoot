@@ -15,7 +15,7 @@ enum class ResultStyle {
     /** `units -v`: "91.44 cm" with its inverse under it. */
     FULL,
 
-    /** `units -t`: just the number, e.g. "91.44"; no reciprocal conversions. */
+    /** `units -t`: just the number, e.g. "91.44". Unlike -t, [AppSettings.reciprocal] still applies. */
     NUMBER_ONLY,
 }
 
@@ -111,6 +111,15 @@ class AppSettings(context: Context) {
     var showInverse by mutableStateOf(prefs.getBoolean(KEY_INVERSE, true))
         private set
 
+    /** Convert between units that are each other's inverse, as 20 mph to sec/mile (off is `units -s`). Any style. */
+    var reciprocal by mutableStateOf(prefs.getBoolean(KEY_RECIPROCAL, true))
+        private set
+
+    fun updateReciprocal(value: Boolean) {
+        reciprocal = value
+        prefs.edit { putBoolean(KEY_RECIPROCAL, value) }
+    }
+
     fun updateResultStyle(value: ResultStyle) {
         resultStyle = value
         prefs.edit { putString(KEY_STYLE, value.name) }
@@ -169,6 +178,7 @@ class AppSettings(context: Context) {
         private const val KEY_STYLE = "result_style"
         private const val KEY_INVERSE = "show_reciprocal"
         private const val KEY_ENGLISH = "english_units"
+        private const val KEY_RECIPROCAL = "reciprocal_conversions"
         private const val KEY_SYSTEM = "unit_system"
     }
 }

@@ -36,7 +36,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 ## Fidelity testing
 
 `units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.27 binary for
-22,927 queries:
+24,298 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
@@ -45,6 +45,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
   everything rounds to zero
 - and in scientific notation (`-e`) and with fixed decimals (`-o %.3f`), at several precisions, with and
   without `-t` and `-r`
+- and with `-s` (no reciprocal conversions) and `--compact -1` (terse, but with them)
 - and with `-S` (show the factor before a fraction), alone and with `-t`, `-r` and the number formats
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
 - units that differ between the US and Britain, with `UNITS_ENGLISH=GB`
@@ -103,7 +104,7 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
   Planck, Hartree; a banner above the fields names a non-SI system), US or
   British units (by default as in the phone's region; history and variables are shared), result style (Full, optionally
-  without the inverse; or Number only, where copy gives just the number), number
+  without the inverse; or Number only, where copy gives just the number), whether to do reciprocal conversions, number
   format (float, fixed decimals, scientific or engineering) with its precision (1 to 15 significant digits,
   or 0 to 15 decimal places), rounding the last unit of a unit list,
   writing several of a fraction as `3 * 1|2 cup` instead of `3|2 cup`, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint

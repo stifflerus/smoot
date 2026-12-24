@@ -1047,14 +1047,40 @@ class UnitsScreenTest {
         val clip = rule.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!
         assertEquals("91.44", clip.getItemAt(0).text.toString())
 
-        // Terse mode is strict: no reciprocal conversions, as with units -t.
-        haveField().performTextReplacement("Hz")
-        wantField().performTextReplacement("s")
-        rule.waitUntilAtLeastOneExists(hasText("1 / s vs s"), 10_000)
+        // A reciprocal conversion says that it is one, as with units --compact -1.
+        haveField().performTextReplacement("20 mph")
+        wantField().performTextReplacement("sec/mile")
+        rule.waitUntilAtLeastOneExists(hasText("180"), 10_000)
+        rule.onNode(hasText("Reciprocal conversion")).assertExists()
 
         val saved = AppSettings(rule.activity)
         assertEquals(ResultStyle.NUMBER_ONLY, saved.resultStyle)
         assertEquals(false, saved.showInverse)
+    }
+
+    @Test
+    fun reciprocalConversionsCanBeTurnedOff() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("20 mph")
+        wantField().performTextInput("sec/mile")
+        rule.waitUntilAtLeastOneExists(hasText("180 sec/mile"), 10_000)
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Reciprocal conversions")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/28_reciprocal.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // As with units -s, in either style. Ordinary conversions still show their inverse.
+        rule.waitUntilAtLeastOneExists(hasText("m / s vs s / m"), 10_000)
+        rule.runOnUiThread { vm().settings.updateResultStyle(ResultStyle.NUMBER_ONLY) }
+        rule.waitForIdle()
+        rule.waitUntilAtLeastOneExists(hasText("m / s vs s / m"), 10_000)
+        rule.runOnUiThread { vm().settings.updateResultStyle(ResultStyle.FULL) }
+        haveField().performTextReplacement("3 ft")
+        wantField().performTextReplacement("cm")
+        rule.waitUntilAtLeastOneExists(hasText("(1 / 0.010936133) cm"), 10_000)
+        assertEquals(false, AppSettings(rule.activity).reciprocal)
     }
 
     @Test
