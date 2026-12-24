@@ -75,6 +75,7 @@ import us.stiffler.smoot.core.Completer
 import us.stiffler.smoot.core.CustomCheck
 import us.stiffler.smoot.core.CustomCheck.Field
 import us.stiffler.smoot.core.CustomUnit
+import us.stiffler.smoot.core.Database
 import us.stiffler.smoot.core.UnitCatalog.Kind
 import us.stiffler.smoot.core.cleaned
 import us.stiffler.smoot.customUnit
@@ -101,8 +102,9 @@ private class CustomForm(unit: CustomUnit) {
     val name = FormField(unit.name)
     val definition = FormField(unit.definition)
     val note = FormField(unit.note)
-    val parameter = FormField(unit.parameter)
-    val inputUnit = FormField(unit.inputUnit)
+    val inputs = mutableStateListOf<Pair<FormField, FormField>>().apply {
+        for ((name, unit) in unit.inputs) add(FormField(name) to FormField(unit))
+    }
     val resultUnit = FormField(unit.resultUnit)
     val inverse = FormField(unit.inverse)
     val list = mutableStateListOf<String>().apply { addAll(unit.list) }
@@ -116,7 +118,9 @@ private class CustomForm(unit: CustomUnit) {
 
     fun unit() = CustomUnit(
         kind, name.text, definition.text, note.text, (list + nextInList.text.trim()).filter { it.isNotEmpty() },
-        parameter.text, inputUnit.text, resultUnit.text, inverse.text, points.map { (x, y) -> x.text to y.text },
+        inputs.map { (name, unit) -> name.text to unit.text }, resultUnit.text,
+        // Its field is there for one input only. The text is kept in case the others are removed.
+        if (inputs.size == 1) inverse.text else "", points.map { (x, y) -> x.text to y.text },
     )
 
     companion object {
@@ -141,6 +145,7 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
     // The unit that was last checked, so Save never acts on an outdated check.
     var checked by remember { mutableStateOf<Pair<CustomUnit, CustomCheck>?>(null) }
     var errors by remember { mutableStateOf<Map<Field, String>>(emptyMap()) }
+    var errorInput by remember { mutableStateOf(-1) }
     LaunchedEffect(unit, ready) {
         val check = vm.checkCustom(unit, editing) ?: return@LaunchedEffect
         checked = unit to check
@@ -148,6 +153,7 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
         // Half-typed text is usually wrong, so its error waits for a pause.
         delay(ERROR_DELAY_MS)
         errors = check.errors
+        errorInput = check.errorInput
     }
     val check = checked?.second
     val canSave = ready && check?.complete == true && checked?.first == unit
@@ -187,7 +193,7 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
                         hint = stringResource(if (kind == Kind.UNIT) R.string.custom_definition_hint else R.string.custom_prefix_hint),
                     )
                     Kind.UNIT_LIST -> ListFields(vm, form, errors[Field.LIST], onFocus)
-                    Kind.FUNCTION -> FunctionFields(form, errors, onFocus)
+                    Kind.FUNCTION -> FunctionFields(form, errors, errorInput, onFocus)
                     else -> TableFields(form, errors, onFocus)
                 }
                 OutlinedTextField(
@@ -339,26 +345,57 @@ private fun ColumnScope.ListFields(vm: UnitsViewModel, form: CustomForm, error: 
 }
 
 @Composable
-private fun ColumnScope.FunctionFields(form: CustomForm, errors: Map<Field, String>, onFocus: (FormField, Boolean) -> Unit) {
-    val fields = listOf<@Composable (Modifier) -> Unit>(
-        { ExpressionField(form.parameter, stringResource(R.string.custom_input), errors[Field.PARAMETER], { _, _ -> }, it, message = false) },
-        { ExpressionField(form.inputUnit, stringResource(R.string.custom_input_unit), errors[Field.INPUT_UNIT], onFocus, it, message = false) },
-        { ExpressionField(form.resultUnit, stringResource(R.string.custom_result_unit), errors[Field.RESULT_UNIT], onFocus, it, message = false) },
-    )
+private fun ColumnScope.FunctionFields(form: CustomForm, errors: Map<Field, String>, errorInput: Int, onFocus: (FormField, Boolean) -> Unit) {
     // Side by side there is no room for large text.
-    if (LocalDensity.current.fontScale > 1.3f) fields.forEach { it(Modifier.fillMaxWidth()) }
-    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { fields.forEach { it(Modifier.weight(1f)) } }
-    val error = listOf(Field.PARAMETER, Field.INPUT_UNIT, Field.RESULT_UNIT).firstNotNullOfOrNull { errors[it] }
-    FieldsMessage(error, stringResource(R.string.custom_units_empty))
-    val input = form.parameter.text.trim().ifEmpty { "x" }
+    val large = LocalDensity.current.fontScale > 1.3f
+    val several = form.inputs.size > 1
+    form.inputs.forEachIndexed { i, input ->
+        key(input) {
+            val nameLabel = if (several) stringResource(R.string.custom_input_n, i + 1) else stringResource(R.string.custom_input)
+            val unitLabel = if (several) stringResource(R.string.custom_input_n_unit, i + 1) else stringResource(R.string.custom_input_unit)
+            val name = @Composable { m: Modifier ->
+                ExpressionField(input.first, nameLabel, errors[Field.INPUT].takeIf { i == errorInput }, { _, _ -> }, m, message = false)
+            }
+            val unit = @Composable { m: Modifier ->
+                ExpressionField(input.second, unitLabel, errors[Field.INPUT_UNIT].takeIf { i == errorInput }, onFocus, m, message = false)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (large) {
+                    Column(Modifier.weight(1f)) { name(Modifier.fillMaxWidth()); unit(Modifier.fillMaxWidth()) }
+                } else {
+                    name(Modifier.weight(1f))
+                    unit(Modifier.weight(1f))
+                }
+                if (several) TooltipIconButton(Icons.Filled.Close, stringResource(R.string.custom_input_remove, i + 1)) { form.inputs.remove(input) }
+            }
+        }
+    }
+    FieldsMessage(errors[Field.INPUT] ?: errors[Field.INPUT_UNIT], stringResource(R.string.custom_units_empty_any))
+    if (form.inputs.size < Database.MAX_FUNC_PARAMS) {
+        AddButton(R.string.custom_input_add) {
+            val taken = form.inputs.map { it.first.text.trim() }
+            form.inputs.add(FormField(listOf("x", "y", "z").firstOrNull { it !in taken }.orEmpty()) to FormField(""))
+        }
+    }
+    ExpressionField(form.resultUnit, stringResource(R.string.custom_result_unit), errors[Field.RESULT_UNIT], onFocus)
+    val first = form.inputs.first().first.text.trim().ifEmpty { "x" }
     ExpressionField(
-        form.definition, stringResource(R.string.custom_formula), errors[Field.DEFINITION], onFocus, hint = stringResource(R.string.custom_formula_hint, input),
+        form.definition, stringResource(R.string.custom_formula), errors[Field.DEFINITION], onFocus, hint = stringResource(R.string.custom_formula_hint, first),
     )
+    if (several) return FieldsMessage(null, stringResource(R.string.custom_inverse_none))
     val name = form.name.text.trim()
     ExpressionField(
         form.inverse, stringResource(R.string.custom_inverse), errors[Field.INVERSE], onFocus,
         below = if (name.isEmpty()) stringResource(R.string.custom_inverse_unnamed) else stringResource(R.string.custom_inverse_desc, name),
     )
+}
+
+@Composable
+private fun AddButton(@StringRes label: Int, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(end = 8.dp).size(18.dp))
+        Text(stringResource(label))
+    }
 }
 
 /** A message for several fields at once, laid out as if it were below one. */
@@ -402,10 +439,7 @@ private fun ColumnScope.TableFields(form: CustomForm, errors: Map<Field, String>
             }
         }
     }
-    TextButton(onClick = add) {
-        Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(end = 8.dp).size(18.dp))
-        Text(stringResource(R.string.custom_table_add))
-    }
+    AddButton(R.string.custom_table_add, add)
     FieldsMessage(errors[Field.POINTS], stringResource(R.string.custom_table_rows))
 }
 

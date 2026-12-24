@@ -522,8 +522,10 @@ class Database private constructor() {
         UnitCatalog.Kind.PREFIX -> c.definition.isNotEmpty() && newPrefix(c.name, c.definition, 0, CUSTOM)
         UnitCatalog.Kind.UNIT_LIST -> newAlias(c.name, c.list.joinToString(";"), 0, CUSTOM)
         UnitCatalog.Kind.FUNCTION -> newFunction(
-            "${c.name}(${c.parameter})",
-            "units=[${c.inputUnit.ifEmpty { "1" }};${c.resultUnit.ifEmpty { "1" }}] ${c.definition}" + if (c.inverse.isEmpty()) "" else " ; ${c.inverse}",
+            "${c.name}(${c.inputs.joinToString(",") { it.first }})",
+            // Only one input can have a unit for the result with it, which is for the inverse.
+            "units=[${c.inputs.joinToString(",") { (_, unit) -> unit.ifEmpty { "1" } }}" +
+                (if (c.inputs.size == 1) ";${c.resultUnit.ifEmpty { "1" }}" else "") + "] ${c.definition}" + if (c.inverse.isEmpty()) "" else " ; ${c.inverse}",
             0, CUSTOM,
         )
         UnitCatalog.Kind.TABLE -> newTable(

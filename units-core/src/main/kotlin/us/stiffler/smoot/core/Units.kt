@@ -227,7 +227,7 @@ class Units(
         processUnitValue(clean(expression), StringBuilder(), Answer.Field.HAVE)?.let(::asExpression)
 
     /** [q] as text that evaluates to exactly the same quantity, e.g. "9.80665 m / s^2". */
-    private fun asExpression(q: Quantity): String {
+    internal fun asExpression(q: Quantity): String {
         fun product(names: List<String>) = names.filter { it.isNotEmpty() }.groupingBy { it }.eachCount()
             .entries.joinToString("") { (name, n) -> if (n > 1) " $name^$n" else " $name" }
         val denominator = product(q.denominator)

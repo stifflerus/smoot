@@ -202,6 +202,12 @@
     <string name="custom_remove">Remove %1$s</string>
     <string name="custom_input">Input</string>
     <string name="custom_input_unit">Input unit</string>
+    <string name="custom_input_n">Input %1$d</string>
+    <string name="custom_input_n_unit">Unit of input %1$d</string>
+    <string name="custom_input_add">Add input</string>
+    <string name="custom_input_remove">Remove input %1$d</string>
+    <string name="custom_units_empty_any">Leave a unit empty for plain numbers, or enter * for any unit.</string>
+    <string name="custom_inverse_none">A function with several inputs has no inverse, so it can’t be converted to.</string>
     <string name="custom_result_unit">Result unit</string>
     <string name="custom_units_empty">Leave a unit empty for plain numbers.</string>
     <string name="custom_formula">Formula</string>
@@ -263,7 +269,7 @@
     <string name="help_variables_text">A variable can use other variables. When you change one, those that use it change too. It can also use _, the latest recorded result, and then follows each new one. To avoid either, turn on “Keep the current value” when you save it.</string>
     <string name="help_custom">Your own units</string>
     <string name="help_custom_intro">To add a unit of your own, open the units database with the book icon and tap +. Give it a name and a definition, such as mug and 350 ml. A preview shows what it does before you save it. To change or delete it later, tap it in the database.</string>
-    <string name="help_custom_kinds">You can also add a prefix, a unit list, a function with a formula, or a table of numbers, where the values in between are worked out. A function needs an inverse formula if you want to convert to it.</string>
+    <string name="help_custom_kinds">You can also add a prefix, a unit list, a function with a formula, or a table of numbers, where the values in between are worked out. A function can have several inputs, separated by commas when you use it, as in bmi(70 kg, 175 cm). With one input, it can also have an inverse formula, which you need to convert to it.</string>
     <string name="help_custom_base">To count something that can’t be measured in other units, such as people, use ! alone as the definition.</string>
     <string name="help_custom_replace">If you use the name of a built-in unit, yours takes its place everywhere, also in the definitions of other units. Deleting yours brings the built-in one back.</string>
     <string name="help_custom_shared">Your units are marked “custom” in lists. All unit systems share them, so they can’t use variables, which belong to one system.</string>

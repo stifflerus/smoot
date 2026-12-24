@@ -76,10 +76,21 @@ class QueryStoreTest {
         val units = listOf(
             CustomUnit(Kind.UNIT, "mug", "350 ml", "The blue one"),
             CustomUnit(Kind.UNIT_LIST, "trip", list = listOf("mile", "yd")),
-            CustomUnit(Kind.FUNCTION, "swimpace", "100 m / t", parameter = "t", inputUnit = "s", resultUnit = "m/s", inverse = "100 m / swimpace"),
+            CustomUnit(Kind.FUNCTION, "swimpace", "100 m / t", inputs = listOf("t" to "s"), resultUnit = "m/s", inverse = "100 m / swimpace"),
+            CustomUnit(Kind.FUNCTION, "area", "a b", inputs = listOf("a" to "m", "b" to "m"), resultUnit = "m^2"),
             CustomUnit(Kind.TABLE, "trainer", resultUnit = "W", points = listOf("0" to "0", "10" to "45")),
         )
         QueryStore(context).saveCustomUnits(units)
         assertEquals(units, QueryStore(context).loadCustomUnits())
+    }
+
+    /** As the first test version wrote them. */
+    @Test
+    fun aFunctionSavedWithItsOnlyInputApartIsRead() {
+        File(context.filesDir, "custom-units.json").writeText(
+            """{"units":[{"kind":"FUNCTION","name":"f","definition":"2 t","parameter":"t","inputUnit":"s","resultUnit":"s","inverse":"f/2"}]}""",
+        )
+        val f = CustomUnit(Kind.FUNCTION, "f", "2 t", inputs = listOf("t" to "s"), resultUnit = "s", inverse = "f/2")
+        assertEquals(listOf(f), QueryStore(context).loadCustomUnits())
     }
 }

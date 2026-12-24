@@ -17,7 +17,7 @@ class CustomUnitsTest {
     private fun prefix(name: String, definition: String) = CustomUnit(Kind.PREFIX, name, definition)
     private fun list(name: String, vararg of: String) = CustomUnit(Kind.UNIT_LIST, name, list = of.asList())
     private val swimpace = CustomUnit(
-        Kind.FUNCTION, "swimpace", "100 m / t", parameter = "t", inputUnit = "s", resultUnit = "m/s", inverse = "100 m / swimpace",
+        Kind.FUNCTION, "swimpace", "100 m / t", inputs = listOf("t" to "s"), resultUnit = "m/s", inverse = "100 m / swimpace",
     )
     private val trainer = CustomUnit(Kind.TABLE, "trainer", resultUnit = "W", points = listOf("0" to "0", "10" to "45", "20" to "160", "30" to "420"))
 
@@ -82,6 +82,31 @@ class CustomUnitsTest {
         assertEquals("Definition: 2.5 ft = 0.762 m", convert("pace"))
     }
 
+    @Test fun functionsCanHaveSeveralInputs() {
+        val bmi = CustomUnit(Kind.FUNCTION, "bmi", "mass / height^2", inputs = listOf("mass" to "kg", "height" to "m"), resultUnit = "kg/m^2")
+        val check = units.checkCustom(bmi)
+        assertTrue(check.complete, "${check.errors}")
+        assertEquals("bmi(1 kg, 2 m) = 0.25 kg/m^2", check.example)
+        assertNull(check.reverse)
+        add(bmi)
+        assertTrue("22.857143 kg/m^2" in convert("bmi(70 kg, 175 cm)", "kg/m^2"), convert("bmi(70 kg, 175 cm)", "kg/m^2"))
+        assertTrue(units.convert("bmi(70 kg)", "", commit = false).isError)
+        db.removeCustom("bmi")
+
+        assertEquals(Field.INVERSE, error(bmi.copy(inverse = "bmi")).first)
+        assertEquals(Field.INPUT to "Two inputs are called mass", error(bmi.copy(inputs = listOf("mass" to "kg", "mass" to "m"))))
+        assertEquals(Field.INPUT, error(bmi.copy(inputs = listOf("mass" to "kg", "" to "m"))).first)
+        assertEquals(Field.INPUT_UNIT, error(bmi.copy(inputs = listOf("mass" to "kg", "height" to "nosuch"))).first)
+        assertEquals(1, units.checkCustom(bmi.copy(inputs = listOf("mass" to "kg", "height" to "nosuch"))).errorInput)
+        // One that was added and left empty doesn't count.
+        assertTrue(units.checkCustom(bmi.copy(inputs = bmi.inputs + ("" to ""))).complete)
+        // Any unit will do.
+        val diagonal = CustomUnit(Kind.FUNCTION, "diag", "sqrt(a^2 + b^2)", inputs = listOf("a" to "*", "b" to "*"), resultUnit = "*")
+        assertEquals("diag(1, 2) = 2.236068", units.checkCustom(diagonal).example)
+        add(diagonal)
+        assertTrue("5 m" in convert("diag(3 m, 4 m)", "m"))
+    }
+
     @Test fun saysWhatIsWrongAndWhere() {
         assertEquals(Field.DEFINITION to "Unknown unit 'nosuch'", error(unit("mug", "350 nosuch")))
         assertEquals(Field.DEFINITION, error(unit("mug", "350 (ml")).first)
@@ -91,8 +116,8 @@ class CustomUnitsTest {
         assertEquals(Field.DEFINITION, error(unit("", "350 nosuch")).first)
         assertEquals(Field.DEFINITION, error(prefix("hella", "3 m")).first)
         assertEquals(Field.LIST to "s and mile measure different things", error(list("trip", "mile", "s")))
-        assertEquals(Field.PARAMETER, error(swimpace.copy(parameter = "2t")).first)
-        assertEquals(Field.INPUT_UNIT, error(swimpace.copy(inputUnit = "nosuch")).first)
+        assertEquals(Field.INPUT, error(swimpace.copy(inputs = listOf("2t" to "s"))).first)
+        assertEquals(Field.INPUT_UNIT, error(swimpace.copy(inputs = listOf("t" to "nosuch"))).first)
         assertEquals(Field.RESULT_UNIT to "The formula gives m / s", error(swimpace.copy(resultUnit = "kg", inverse = "")))
         assertEquals(Field.INVERSE to "Gives m s instead of s", error(swimpace.copy(inverse = "100 m^2 / swimpace")))
         assertEquals(Field.INVERSE, error(swimpace.copy(inverse = "100 m /")).first)

@@ -186,6 +186,31 @@ class CustomUnitsTest {
     }
 
     @Test
+    fun addsAFunctionOfTwoInputs() {
+        openBrowser()
+        new("Function")
+        field("Name").performTextInput("bmi")
+        fill("Input", "mass")
+        fill("Input unit", "kg")
+        button("Add input").performScrollTo().performClick()
+        fill("Input 2", "height")
+        fill("Unit of input 2", "nosuch")
+        fill("Result unit", "kg/m^2")
+        fill("Formula", "mass / height^2")
+        waitFor(hasText("Unknown unit 'nosuch'"))
+        fill("Unit of input 2", "m")
+        field("Inverse (optional)").assertDoesNotExist()
+        save("bmi(1 kg, 2 m) = 0.25 kg/m^2", "82_two_inputs")
+        rule.onNode(hasText("bmi(mass, height)")).assertExists()
+        // Changing it starts with both, and one can go.
+        icon("Edit").performClick()
+        waitFor(hasText("Edit function"))
+        icon("Remove input 1").performScrollTo().performClick()
+        field("Input").assertExists()
+        field("Inverse (optional)").assertExists()
+    }
+
+    @Test
     fun addsATable() {
         openBrowser()
         new("Table")

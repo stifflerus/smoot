@@ -140,19 +140,27 @@ class QueryStore(context: Context) {
 }
 
 internal fun CustomUnit.toJson(): JSONObject = JSONObject().put("kind", kind.name).put("name", name).put("definition", definition).put("note", note)
-    .put("list", JSONArray(list)).put("parameter", parameter).put("inputUnit", inputUnit).put("resultUnit", resultUnit).put("inverse", inverse)
-    .put("points", JSONArray(points.map { (x, y) -> JSONArray(listOf(x, y)) }))
+    .put("list", JSONArray(list)).put("inputs", pairs(inputs)).put("resultUnit", resultUnit).put("inverse", inverse)
+    .put("points", pairs(points))
+
+private fun pairs(list: List<Pair<String, String>>) = JSONArray(list.map { (a, b) -> JSONArray(listOf(a, b)) })
+
+private fun JSONObject.pairs(name: String): List<Pair<String, String>> {
+    val list = optJSONArray(name) ?: JSONArray()
+    return (0 until list.length()).mapNotNull { i -> list.optJSONArray(i)?.let { it.optString(0) to it.optString(1) } }
+}
 
 /** The unit that [toJson] wrote, or null if its kind is unknown. */
 internal fun customUnit(o: JSONObject): CustomUnit? {
     val kind = UnitCatalog.Kind.entries.firstOrNull { it.name == o.optString("kind") } ?: return null
     val list = o.optJSONArray("list") ?: JSONArray()
-    val points = o.optJSONArray("points") ?: JSONArray()
     return CustomUnit(
         kind, o.optString("name"), o.optString("definition"), o.optString("note"),
         list = (0 until list.length()).map(list::optString),
-        parameter = o.optString("parameter"), inputUnit = o.optString("inputUnit"), resultUnit = o.optString("resultUnit"),
+        // The first test version had room for one input only.
+        inputs = o.pairs("inputs").ifEmpty { listOf(o.optString("parameter", "x") to o.optString("inputUnit")) },
+        resultUnit = o.optString("resultUnit"),
         inverse = o.optString("inverse"),
-        points = (0 until points.length()).mapNotNull { i -> points.optJSONArray(i)?.let { it.optString(0) to it.optString(1) } },
+        points = o.pairs("points"),
     )
 }
