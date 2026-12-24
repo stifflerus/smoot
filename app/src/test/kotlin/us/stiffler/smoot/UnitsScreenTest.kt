@@ -393,6 +393,26 @@ class UnitsScreenTest {
         waitForPrevious("3.6576 m")
     }
 
+    /** The same through a variable, which otherwise follows the latest result. */
+    @Test
+    fun aVariableCanUseThePreviousResult() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 ft")
+        waitForPrevious("0.9144 m")
+        rule.runOnUiThread { vm().saveVariable("_p", "2 _") }
+        rule.waitUntil(10_000) { vm().variables.isNotEmpty() }
+        haveField().performTextReplacement("_p")
+        waitForPrevious("1.8288 m")
+        wantField().performTextInput("in")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("_p", "in", "72 in") }
+        waitForPrevious("1.8288 m")
+        haveField().performTextReplacement("5 m")
+        rule.waitUntil(10_000) { history().first().have == "5 m" }
+        haveField().performTextReplacement("_p")
+        wantField().performTextReplacement("m")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("_p", "m", "10 m") }
+    }
+
     @Test
     fun buttonsSitMidwayBetweenTheFields() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
@@ -518,6 +538,13 @@ class UnitsScreenTest {
         valueField.assertIsFocused()
         nameField.assertDoesNotExist() // shown, but it can't be typed in
         rule.onNode(chip("_lambda")).assertDoesNotExist() // it can't use itself
+        for (loop in listOf("2 _lambda", "c / _nu")) {
+            valueField.performTextReplacement(loop)
+            rule.waitUntilAtLeastOneExists(hasText("Circular unit definition"), 10_000)
+            button("Save").assertIsNotEnabled()
+            valueField.performTextReplacement("454.6 nm")
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Circular unit definition").fetchSemanticsNodes().isEmpty() }
+        }
         valueField.performTextReplacement("454.6 nm")
         rule.onRoot().captureRoboImage("screenshots/18a_edit_variable.png")
         save()
