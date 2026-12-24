@@ -69,25 +69,35 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     var status by mutableStateOf<DatabaseStatus>(DatabaseStatus.Loading)
         private set
 
+    /** The history and variables of every unit system used so far, read from [store] when first needed. */
+    private val recordsBySystem = mutableMapOf<UnitSystem, Records>()
+
+    private fun recordsOf(system: UnitSystem) = recordsBySystem.getOrPut(system) {
+        val h = store.loadHistory(system)
+        Records(system, h.entries, h.previous, store.loadVariables(system))
+    }
+
+    /**
+     * The records of the current unit system. Work that suspends holds on to the one it started
+     * with, so a query recorded just before a switch still goes to the system it was made in.
+     */
+    private var records by mutableStateOf(store.migrate(settings.unitSystem).let { recordsOf(settings.unitSystem) })
+
     /**
      * Recorded queries, newest first. A query is recorded ("frozen") when the user moves on
      * from it: see [freeze]. The newest entry is the previous result `_`.
      */
-    val history = mutableStateListOf<HistoryEntry>()
+    val history: List<HistoryEntry> get() = records.history
 
     /** The current query with its latest valid result: what [freeze] records if nothing newer is valid. */
     private var live by mutableStateOf<HistoryEntry?>(null)
-
-    /** `_` as text (see [Units.previous]), kept across restarts and database reloads. */
-    private var previous: String? = null
 
     /**
      * The value `_` holds, as GNU units prints its definition (e.g. "0.9144 m" after
      * `3 ft` → `cm`, "23.888889" after `tempF(75)` → `tempC`), or null if `_` isn't set.
      * Like GNU units, `_` is the previous *result*, not the "You have" text.
      */
-    var previousValue by mutableStateOf<String?>(null)
-        private set
+    val previousValue: String? get() = records.previousValue
 
     /**
      * The fields (trimmed) as they were last frozen, while they are unchanged: they are not
@@ -101,16 +111,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
 
     /** Run-time variables `_name = expression`, most recently defined or inserted first. */
-    val variables = mutableStateListOf<Variable>()
+    val variables: List<Variable> get() = records.variables
 
     /** Bumped when a variable changes, to re-run the live result. */
     private var variablesVersion by mutableIntStateOf(0)
-
-    /**
-     * The unit system the saved variables belong to. Loading the database in another system
-     * clears them, since their expressions may mean something else there.
-     */
-    private var storedSystem: String? = null
 
     /**
      * Units compatible with "You have" (GNU units' `?`), for the "You want" list. Null while "You have" is blank, invalid or still being worked out.
@@ -127,17 +131,19 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var matching: Job? = null
 
     init {
-        val h = store.loadHistory()
-        history.addAll(h.entries)
-        previous = h.previous
-        val v = store.loadVariables()
-        variables.addAll(v.variables)
-        storedSystem = v.system
         viewModelScope.launch {
             // Changing the unit system reloads the database; collectLatest cancels the
             // previous preview loop below and starts a new one with the new engine.
             snapshotFlow { settings.unitSystem to dataVersion }.collectLatest { (system, _) ->
                 units = null
+                if (records.system != system) {
+                    // Opening Settings has already recorded the query in the system it was made in.
+                    // In this one the fields are a new query, with its own result.
+                    live = null
+                    frozenFor = null
+                    records = recordsOf(system)
+                }
+                val r = records
                 completer = null
                 compatible = null
                 status = DatabaseStatus.Loading
@@ -160,19 +166,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     names = Completer(db)
                     Units(db, verbose = 2)
                 }
-                if (variables.isNotEmpty() && storedSystem != system.value) {
-                    variables.clear()
-                    variablesVersion++
-                }
-                storedSystem = system.value
-                saveVariables()
-                val vars = variables.toList()
-                val prev = previous
+                val vars = r.variables.toList()
+                val prev = r.previous
                 withContext(engineDispatcher) {
                     for (variable in vars) loaded.restoreVariable(variable.name, variable.expression)
                     loaded.previous = prev
                 }
-                previousValue = withContext(engineDispatcher) { describePrevious(loaded) }
+                r.previousValue = withContext(engineDispatcher) { describePrevious(loaded) }
                 units = loaded
                 completer = names
                 status = DatabaseStatus.Ready(
@@ -197,7 +197,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                             }
                             delay(PREVIEW_DELAY_MS)
                             if (shown == previewKey(h, w)) return@collectLatest
-                            val r = evaluate(h, w)
+                            val r = evaluate(loaded, h, w)
                             if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
                             result = r
                             shown = null
@@ -252,6 +252,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
      * otherwise (or if they aren't valid) the live row's last valid result is.
      */
     fun freeze(current: Boolean = true) {
+        val u = units ?: return // still loading: the query stays unrecorded until the next time
         val fallback = live
         live = null
         val h = have
@@ -261,15 +262,16 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (!evaluateNow && fallback == null) return
         if (evaluateNow) frozenFor = key
         val preview = previewKey(h, w)
+        val r = records
         viewModelScope.launch {
-            val now = if (evaluateNow) evaluate(h, w)?.takeUnless { it.isError } else null
+            val now = if (evaluateNow) evaluate(u, h, w)?.takeUnless { it.isError } else null
             // Recording changes `_`, so a query using it must be shown as it was evaluated here,
             // not again by the preview still waiting to run.
             if (now != null && preview == previewKey(have, want)) {
                 result = now
                 shown = preview
             }
-            record(now?.let { HistoryEntry(key.first, key.second, it.headline) } ?: fallback ?: return@launch)
+            record(u, r, now?.let { HistoryEntry(key.first, key.second, it.headline) } ?: fallback ?: return@launch)
         }
     }
 
@@ -279,8 +281,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** The [previewKey] whose result [freeze] has already put in [result]. */
     private var shown: List<Any?>? = null
 
-    private suspend fun record(entry: HistoryEntry) {
-        val u = units ?: return
+    private suspend fun record(u: Units, r: Records, entry: HistoryEntry) {
         val options = EngineOptions.from(settings)
         // Running the query as committed sets `_` exactly as GNU units does after Enter.
         val (prev, value) = withContext(engineDispatcher) {
@@ -288,13 +289,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             if (entry.have.contains('=') || u.convert(entry.have, entry.want, commit = true).isError) null
             else u.previous to describePrevious(u)
         } ?: return
-        previous = prev
-        previousValue = value
-        if (history.firstOrNull() != entry) {
-            history.add(0, entry)
-            if (history.size > MAX_HISTORY) history.removeRange(MAX_HISTORY, history.size)
+        r.previous = prev
+        r.previousValue = value
+        if (r.history.firstOrNull() != entry) {
+            r.history.add(0, entry)
+            if (r.history.size > MAX_HISTORY) r.history.removeRange(MAX_HISTORY, r.history.size)
         }
-        saveHistory()
+        saveHistory(r)
     }
 
     /** Puts a recorded query back into the fields, like recalling a line in GNU units. */
@@ -305,19 +306,21 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     fun removeHistory(entry: HistoryEntry) {
-        history.remove(entry)
-        viewModelScope.launch { saveHistory() }
+        val r = records
+        r.history.remove(entry)
+        viewModelScope.launch { saveHistory(r) }
     }
 
     /** Clears the history and `_` with it. */
     fun clearHistory() {
-        history.clear()
+        val r = records
+        r.history.clear()
         live = null
-        previous = null
-        previousValue = null
+        r.previous = null
+        r.previousValue = null
         viewModelScope.launch {
             units?.let { u -> withContext(engineDispatcher) { u.previous = null } }
-            saveHistory()
+            saveHistory(r)
         }
     }
 
@@ -345,52 +348,55 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         freeze()
         viewModelScope.launch {
             val u = units ?: return@launch
+            val r = records
             val error = withContext(engineDispatcher) { u.defineVariable(name, expression.trim()) }
             if (error != null) return@launch
-            variables.removeAll { it.name == name }
-            variables.add(0, Variable(name, expression.trim()))
+            r.variables.removeAll { it.name == name }
+            r.variables.add(0, Variable(name, expression.trim()))
             variablesVersion++
-            saveVariables()
+            saveVariables(r)
         }
     }
 
     /** Moves a variable to the front after its name was inserted, so recent ones come first. */
     fun useVariable(name: String) {
-        val i = variables.indexOfFirst { it.name == name }
+        val r = records
+        val i = r.variables.indexOfFirst { it.name == name }
         if (i <= 0) return
-        variables.add(0, variables.removeAt(i))
-        viewModelScope.launch { saveVariables() }
+        r.variables.add(0, r.variables.removeAt(i))
+        viewModelScope.launch { saveVariables(r) }
     }
 
     fun removeVariable(name: String) {
-        variables.removeAll { it.name == name }
+        val r = records
+        r.variables.removeAll { it.name == name }
         variablesVersion++
         viewModelScope.launch {
             units?.let { u -> withContext(engineDispatcher) { u.removeVariable(name) } }
-            saveVariables()
+            saveVariables(r)
         }
     }
 
     fun clearVariables() {
-        val names = variables.map { it.name }
-        variables.clear()
+        val r = records
+        val names = r.variables.map { it.name }
+        r.variables.clear()
         variablesVersion++
         viewModelScope.launch {
             units?.let { u -> withContext(engineDispatcher) { names.forEach(u::removeVariable) } }
-            saveVariables()
+            saveVariables(r)
         }
     }
 
-    private suspend fun saveHistory() {
-        val entries = history.toList()
-        val prev = previous
-        storeLock.withLock { withContext(Dispatchers.IO) { store.saveHistory(entries, prev) } }
+    private suspend fun saveHistory(r: Records) {
+        val entries = r.history.toList()
+        val prev = r.previous
+        storeLock.withLock { withContext(Dispatchers.IO) { store.saveHistory(r.system, entries, prev) } }
     }
 
-    private suspend fun saveVariables() {
-        val system = storedSystem ?: settings.unitSystem.value
-        val vars = variables.toList()
-        storeLock.withLock { withContext(Dispatchers.IO) { store.saveVariables(system, vars) } }
+    private suspend fun saveVariables(r: Records) {
+        val vars = r.variables.toList()
+        storeLock.withLock { withContext(Dispatchers.IO) { store.saveVariables(r.system, vars) } }
     }
 
     /** Keeps [compatible] up to date, once per "You have" value rather than per keystroke in "You want". */
@@ -434,8 +440,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         matches = emptyList()
     }
 
-    private suspend fun evaluate(h: String, w: String): ResultView? {
-        val u = units ?: return null
+    private suspend fun evaluate(u: Units, h: String, w: String): ResultView? {
         if (h.isBlank()) return null
         // GNU units' typed `_name = expression` needs an explicit Enter; here variables are
         // defined with the save-as-variable button instead.
@@ -462,6 +467,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         const val ERROR_DELAY_MS = 1200L
         const val COMPATIBLE_DELAY_MS = 200L
     }
+}
+
+/** One unit system's history, previous result `_` and variables: expressions can mean something else in another system. */
+private class Records(val system: UnitSystem, history: List<HistoryEntry>, var previous: String?, variables: List<Variable>) {
+    val history = mutableStateListOf<HistoryEntry>().apply { addAll(history) }
+    val variables = mutableStateListOf<Variable>().apply { addAll(variables) }
+    var previousValue by mutableStateOf<String?>(null)
 }
 
 /** A snapshot of the settings that change engine output, applied on the engine thread. */

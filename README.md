@@ -68,12 +68,13 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   copied or saved, a query restored). Edits within a query don't create entries. The newest
   recorded query is `_`, GNU units' previous result. The History button (between the fields)
   opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
-  restarts (up to 1000 queries) and when the unit system changes.
+  restarts (up to 1000 queries per unit system).
 - **Variables**: the bookmark button on the result saves "You have" as a run-time variable
   (`_name`), replacing GNU units' typed `_name = expr`. As in GNU units, a variable is kept as
   text and evaluated again on each use, so variables that refer to others follow them. The
-  Variables button opens the full list. Kept across restarts; cleared when the unit system
-  changes.
+  Variables button opens the full list. Kept across restarts.
+- **Each unit system** has its own history, `_` and variables, since the same expression can mean
+  something else in another system. Changing the system switches to that system's; none are lost.
 - **Chips** under the result: `_` (with the value it holds: the previous *result*, e.g. `0.9144 m` after `3 ft` → `cm` or `23.888889` after `tempF(75)` → `tempC`, as GNU units has it) and then the variables, most recently used
   first, in one scrolling line. Tap a chip to insert its name at the cursor; hold it to see its
   value, copy or delete it.
