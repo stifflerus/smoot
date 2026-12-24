@@ -81,6 +81,9 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   refer to others follow them, and one that uses `_` follows the latest result, unless "Keep the current
   value" is on when saving (`:=` in GNU units). A value that leads back to the variable itself is refused.
   Kept across restarts.
+- **Comments**: everything after a `#` is ignored in both fields and in a variable's value, but stays in
+  the text, also in the history and variables. A field with only a comment counts as empty. Adding a
+  comment to the query just recorded adds it to that history entry.
 - **Each unit system** has its own history, `_` and variables, since the same expression can mean
   something else in another system. Changing the system switches to that system's; none are lost.
 - **Inserting variables**: while typing, variables whose name starts with the word at the cursor, with or

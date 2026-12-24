@@ -175,8 +175,8 @@ class Units(
 
     /** The part of [variableError] about [expression]; [name] may be invalid or unfinished. */
     fun variableValueError(name: String, expression: String): String? {
-        if (expression.isBlank()) return "No value"
         val value = clean(expression)
+        if (value.isEmpty()) return "No value"
         return (if (processUnitValue(value, StringBuilder(), Answer.Field.HAVE) == null) lastError else redefinitionError(name, value))?.text
     }
 
@@ -308,7 +308,8 @@ class Units(
 
     private fun StringBuilder.finish() = toString().trimEnd('\n')
 
-    private fun clean(s: String) = Database.replaceOperators(Database.replaceControlChars(s)).trim(' ')
+    /** An input line as GNU units reads it at its prompts, without any `# comment`. */
+    private fun clean(s: String) = Database.withoutComment(Database.replaceOperators(Database.replaceControlChars(s))).trim(' ')
 
     private fun tight(s: String) = s.replace(Regex(" {2,}"), " ")
 

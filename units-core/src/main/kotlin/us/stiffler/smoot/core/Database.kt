@@ -101,8 +101,7 @@ class Database private constructor() {
             }
             var line = sb.toString()
             if (startLine == 1 && line.startsWith("\uFEFF")) line = " " + line.substring(1)
-            val hash = line.indexOf('#')
-            if (hash >= 0) line = line.substring(0, hash)
+            line = withoutComment(line)
             line = replaceControlChars(line)
             line = replaceOperators(line)
 
@@ -687,6 +686,9 @@ class Database private constructor() {
             }
             return false
         }
+
+        /** strip_comment(): [s] up to its first `#`, which starts a comment. */
+        fun withoutComment(s: String): String = s.substringBefore('#')
 
         fun replaceControlChars(s: String): String =
             if (s.none { it.isISOControl() }) s else buildString { for (c in s) append(if (c.isISOControl()) ' ' else c) }

@@ -144,6 +144,16 @@ class CompleterTest {
         assertTrue(Completer.isWholeUnit("ft;in", 1))
         for (text in listOf("m/s", "kg m", "2 (ft", "ft + in")) assertTrue(!Completer.isWholeUnit(text, text.length), text)
         assertTrue(!Completer.isWholeUnit("m/s", 1))
+        assertTrue(Completer.isWholeUnit("cm # m/s", 2))
+    }
+
+    @Test
+    fun commentsHoldNoNames() {
+        assertNull(Completer.prefixAt("3 ft # fort", 11))
+        assertNull(Completer.prefixAt("#", 1))
+        for (text in listOf("cm # in", "# in", "#")) assertTrue(!Completer.isWholeUnit(text, text.length), text)
+        assertEquals("ft", Completer.prefixAt("3 ft#rope", 4))
+        assertEquals("3 foot#rope" to 6, Completer.replaceWord("3 ft#rope", 4, "foot"))
     }
 
     @Test fun isFast() {

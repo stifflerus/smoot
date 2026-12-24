@@ -20,6 +20,30 @@ class QueryRulesTest {
     }
 
     @Test
+    fun aCommentIsAddedToTheSameQueryOnly() {
+        val query = HistoryEntry("3 ft", "cm", "91.44 cm")
+        val noted = HistoryEntry("3 ft # rope", "cm", "91.44 cm")
+        assertTrue(addsComment(query, noted))
+        assertTrue(addsComment(query, HistoryEntry("3 ft", "cm # rope", "91.44 cm")))
+        // Nothing noted earlier is lost.
+        assertFalse(addsComment(noted, query))
+        assertFalse(addsComment(noted, HistoryEntry("3 ft # cable", "cm", "91.44 cm")))
+        assertFalse(addsComment(query, query))
+        assertFalse(addsComment(query, HistoryEntry("4 ft # rope", "cm", "121.92 cm")))
+        // `_` stood for something else.
+        assertFalse(addsComment(HistoryEntry("2 _", "", "6 m"), HistoryEntry("2 _ # x", "", "12 m")))
+    }
+
+    @Test
+    fun commentsUseNoVariables() {
+        assertFalse(usesPrevious("3 ft # _"))
+        assertFalse(usesVariables("3 ft # _x"))
+        assertFalse(usesPrevious("3 ft # _p", listOf(Variable("_p", "_"))))
+        assertFalse(usesPrevious("_k", listOf(Variable("_k", "3 m # not _"))))
+        assertTrue(usesPrevious("2 _ # x"))
+    }
+
+    @Test
     fun findsThePreviousResultInAnExpression() {
         for (e in listOf("_", "2 _", "2_", "(_)", "_ ft", "_^2", "_2")) assertTrue(e, usesPrevious(e))
         for (e in listOf("", "3 ft", "_x", "2 _x", "_2x", "US_foot", "m_")) assertFalse(e, usesPrevious(e))

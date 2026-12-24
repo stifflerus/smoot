@@ -159,7 +159,10 @@ class Completer(private val db: Database) {
 
     companion object {
         /** Characters that end a name in an expression (GNU units' operators and grouping). */
-        private const val DELIMITERS = " \t*/+-^|()[],;=~:!"
+        private const val DELIMITERS = " \t*/+-^|()[],;=~:!#"
+
+        /** True if [cursor] is in a `# comment`, where nothing is a name. */
+        fun inComment(text: String, cursor: Int) = '#' in text.take(cursor)
 
         private val TOKEN = Regex("""[^\s*/+\-^|()\[\],;=~:!0-9.][^\s*/+\-^|()\[\],;=~:!]*""")
 
@@ -168,10 +171,11 @@ class Completer(private val db: Database) {
 
         /**
          * The name containing the cursor (start inclusive, end exclusive), or null. A number
-         * written against a unit is not part of it: in "2lbf" the name is "lbf".
+         * written against a unit is not part of it: in "2lbf" the name is "lbf". A comment has no names.
          */
         fun wordAt(text: String, cursor: Int): IntRange? {
             val c = cursor.coerceIn(0, text.length)
+            if (inComment(text, c)) return null
             var start = c
             while (start > 0 && text[start - 1] !in DELIMITERS) start--
             var end = c
@@ -197,9 +201,11 @@ class Completer(private val db: Database) {
          * where it need not have the dimensions of the whole.
          */
         fun isWholeUnit(text: String, cursor: Int): Boolean {
-            val word = wordAt(text, cursor) ?: return text.isBlank()
-            val before = text.substring(0, word.first).substringAfterLast(';')
-            val after = text.substring(word.last + 1).substringBefore(';')
+            if (inComment(text, cursor)) return false
+            val expression = Database.withoutComment(text)
+            val word = wordAt(expression, cursor) ?: return expression.isBlank()
+            val before = expression.substring(0, word.first).substringAfterLast(';')
+            val after = expression.substring(word.last + 1).substringBefore(';')
             return after.isBlank() && LEADING_NUMBER.replace(before.trim(), "").isEmpty()
         }
 

@@ -145,6 +145,9 @@
     <string name="help_variables_use">Then use the name like any unit. For example, with the size of a desk saved, you can find the area of two:</string>
     <string name="help_variables_insert">While you type in either field, your variables are listed with the units. They also appear in a row when the field is empty or after a space. Tap one to insert it, or hold it in the row to see its value.</string>
     <string name="help_variables_text">A variable can use other variables. When you change one, those that use it change too. It can also use _, the latest recorded result, and then follows each new one. To avoid either, turn on “Keep the current value” when you save it.</string>
+    <string name="help_notes">Notes</string>
+    <string name="help_notes_comment">Anything after a # is a note to yourself and doesn’t change the result. You can add one in either field and in a variable’s value.</string>
+    <string name="help_notes_kept">Your history and variables keep the notes. If you add a note to the query you just made, its history entry gets the note.</string>
     <string name="help_history">History</string>
     <string name="help_history_recorded">Smoot saves a query when you finish typing it and return to the main screen, with Enter or the back arrow. If “You want” is empty, the definition is saved, and filling in “You want” next replaces it with the conversion. Swapping the fields or clearing “You want” on the main screen saves the new query too.</string>
     <string name="help_button_history">Between the fields, this lists your past queries. Tap one to use it again, or swipe it away to delete it.</string>

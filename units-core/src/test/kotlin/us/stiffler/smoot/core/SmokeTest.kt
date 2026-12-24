@@ -27,6 +27,30 @@ class SmokeTest {
         assertEquals("0;+", u.convert("0.4 in", "ft;in").text)
     }
 
+    /**
+     * As GNU units 2.27 answers the same lines at its prompts. The golden test can't cover them,
+     * since comments aren't recognized in command line arguments.
+     */
+    @Test fun commentsAreIgnored() {
+        val u = Units(Database.loadBundled(locale = "C"), verbose = 2)
+        fun check(expected: String, have: String, want: String = "") = assertEquals(expected, u.convert(have, want).text, "$have -> $want")
+        check("\t3 ft = 91.44 cm\n\t3 ft = (1 / 0.010936133) cm", "3 ft # hi", "cm # there")
+        check("\t3 ft = 91.44 cm\n\t3 ft = (1 / 0.010936133) cm", "3 ft#x", "cm#y")
+        check("        Definition: 0.9144 m", "3 ft", "# only")
+        check("        Definition: 3", "3 # ; a")
+        check("\ttempF(75) = tempC(23.888889)", "tempF(75) # a;b", "tempC # c")
+        check("\t170 cm = 5 ft + 6.9291339 in", "170 cm", "ft;in # z")
+        assertEquals("Unknown unit 'foo'", u.convert("3 foo # x").text)
+        // A comment isn't part of a variable's value.
+        u.convert("_a = 3 ft # v")
+        check("        Definition: 3 ft = 0.9144 m", "_a")
+        u.convert("_c := 2 _a # now")
+        check("        Definition: 1.8288 m", "_c")
+        assertEquals(null, u.defineVariable("_d", "4 ft # desk = wide"))
+        check("        Definition: 4 ft = 1.2192 m", "_d")
+        assertEquals("No value", u.variableError("_e", "# x"))
+    }
+
     @Test fun formatG() {
         assertEquals("0.010936133", CNumbers.formatG(1 / 91.44))
         assertEquals("1e+20", CNumbers.formatG(1e20))

@@ -132,6 +132,12 @@ internal val HelpTopics = listOf(
         HelpItem.Paragraph(R.string.help_history_previous),
     ),
     HelpTopic(
+        R.string.help_notes,
+        HelpItem.Paragraph(R.string.help_notes_comment),
+        HelpItem.Example("632.8 nm # laser wavelength", "inch", "2.4913386e-05 inch"),
+        HelpItem.Paragraph(R.string.help_notes_kept),
+    ),
+    HelpTopic(
         R.string.help_systems,
         HelpItem.Paragraph(R.string.help_systems_what),
         HelpItem.Paragraph(R.string.help_systems_records),

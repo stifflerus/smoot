@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.HistoryEntry
+import us.stiffler.smoot.expressionIn
 import us.stiffler.smoot.Variable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -423,7 +424,7 @@ internal fun NameList(
     }
 
     LazyColumn(modifier, state = listState) {
-        if (word == null && (vm.previousValue != null || variables.isNotEmpty())) {
+        if (word == null && !Completer.inComment(value.text, cursor) && (vm.previousValue != null || variables.isNotEmpty())) {
             item(key = "variables") {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     ReferenceChips(
@@ -449,7 +450,7 @@ internal fun NameList(
         if (fits > 0) {
             item(key = "compatible") {
                 val count = vm.compatible?.entries?.size ?: 0
-                val have = vm.have.trim()
+                val have = expressionIn(vm.have)
                 ListHeading(
                     if (word == null) stringResource(R.string.compatible_with_count, have, count)
                     else stringResource(R.string.compatible_with, have),

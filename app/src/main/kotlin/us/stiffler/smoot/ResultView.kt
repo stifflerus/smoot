@@ -1,6 +1,7 @@
 package us.stiffler.smoot
 
 import us.stiffler.smoot.core.Answer
+import us.stiffler.smoot.core.Database
 
 /**
  * An [Answer] arranged for display. Every result has the same parts, from top to bottom: its
@@ -29,7 +30,9 @@ data class ResultView(
         private val ROUNDED = Regex(""" \((rounded (?:up|down) to nearest .*)\)$""")
         private val PRECISION_LIMIT = Regex(""" \((at 15-digit precision limit)\)""")
 
-        fun from(have: String, a: Answer): ResultView {
+        /** [a] as the answer for the "You have" text [haveIn], whose comment the engine leaves out. */
+        fun from(haveIn: String, a: Answer): ResultView {
+            val have = Database.withoutComment(haveIn).trim()
             val lines = a.text.lines().map { it.trim() }.filter { it.isNotEmpty() }
             fun afterEquals(line: String): String {
                 for (prefix in listOf("$have = ", "1 / $have = ", "1 / ($have) = ")) {

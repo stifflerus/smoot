@@ -395,6 +395,61 @@ class UnitsScreenTest {
         waitForPrevious("3.6576 m")
     }
 
+    @Test
+    fun commentsAreKeptInTheTextButDoNotChangeTheResult() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        // Only a comment is as good as empty.
+        haveField().performTextInput("# a = b")
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        rule.runOnUiThread { assertEquals(null, vm().result) }
+        assertEquals(emptyList<HistoryEntry>(), history())
+
+        haveField().performTextReplacement("3 ft")
+        waitForPrevious("0.9144 m")
+        haveField().performTextReplacement("2 _")
+        waitForPrevious("1.8288 m")
+        // Adding a comment goes on with the same query: `2 _` doesn't double again.
+        haveField().performTextReplacement("2 _ # rope; a = b")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _ # rope; a = b", "", "1.8288 m") }
+        wantField().performTextInput("in # cut")
+        rule.waitUntil(10_000) { history().first() == HistoryEntry("2 _ # rope; a = b", "in # cut", "72 in") }
+        assertEquals(listOf("2 _ # rope; a = b", "3 ft"), history().map { it.have })
+        rule.waitUntilAtLeastOneExists(hasText("72 in"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/44_comments.png")
+        rule.onNode(hasContentDescription("History")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("2 _ # rope; a = b → in # cut"), 10_000)
+    }
+
+    /** Units are listed for the expression, but not while typing a comment. */
+    @Test
+    fun commentsGetNoSuggestions() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().open()
+        haveField().editor.performTextInput("3 fortn")
+        rule.waitUntilAtLeastOneExists(suggestion("fortnight", "14 day"), 10_000)
+        haveField().editor.performTextReplacement("3 day # fortn")
+        rule.waitUntil(10_000) { rule.onAllNodes(suggestion("fortnight", "14 day")).fetchSemanticsNodes().isEmpty() }
+        back()
+        waitForPrevious("259200 s")
+        wantField().open()
+        rule.waitUntilAtLeastOneExists(hasText("compatible with 3 day", substring = true, ignoreCase = true), 10_000)
+        rule.onNode(hasText("# fortn", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aVariableKeepsItsComment() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        rule.runOnUiThread { vm().saveVariable("_a", "3 ft # desk") }
+        openVariables()
+        rule.waitUntilAtLeastOneExists(variable("_a", "3 ft # desk"), 10_000)
+        rule.runOnUiThread { vm().saveVariable("_b", "2 _a # two desks", present = true) }
+        rule.waitUntilAtLeastOneExists(variable("_b", "1.8288 m # two desks"), 10_000)
+        back()
+        haveField().performTextInput("_a + _b")
+        waitForPrevious("2.7432 m")
+    }
+
     /** The same through a variable, which otherwise follows the latest result. */
     @Test
     fun aVariableCanUseThePreviousResult() {

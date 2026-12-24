@@ -108,7 +108,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
 
     /**
-     * What `_` stood for in "You have" when the query was recorded, while that text is unchanged.
+     * What `_` stood for in "You have" when the query was recorded, while that text is unchanged
+     * apart from its comment.
      * Recording a query changes `_`, but filling in or changing "You want" afterwards goes on with
      * the same query: `2 _` must not double again. Null if "You have" doesn't use `_`, itself or
      * through a variable.
@@ -200,7 +201,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     // Reading settings here re-runs the preview when a setting changes.
                     snapshotFlow { Triple(have, want, EngineOptions.from(settings) to variablesVersion) }
                         .collectLatest { (h, w, _) ->
-                            if (h.isBlank()) {
+                            if (expressionIn(h).isEmpty()) {
                                 result = null
                                 shown = null
                                 return@collectLatest
@@ -231,7 +232,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     private fun fieldsChanged() {
         if (frozenFor != null && (have.trim() to want.trim()) != frozenFor) frozenFor = null
-        if (pinned != null && have.trim() != pinned?.have) pinned = null
+        if (pinned != null && expressionIn(have) != pinned?.have) pinned = null
     }
 
     /** Exchanges the fields, and records the query that makes. */
@@ -274,11 +275,11 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             freezeWhenLoaded = key
             return
         }
-        if (h.isBlank() || key == frozenFor) return
+        if (expressionIn(h).isEmpty() || key == frozenFor) return
         frozenFor = key
         val preview = previewKey(h, w)
         val r = records
-        if (pinned == null && usesPrevious(h, r.variables)) pinned = PinnedPrevious(key.first, r.previous)
+        if (pinned == null && usesPrevious(h, r.variables)) pinned = PinnedPrevious(expressionIn(h), r.previous)
         val pin = pinned
         viewModelScope.launch {
             val now = evaluate(u, h, w, pin) ?: return@launch
@@ -313,7 +314,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         r.previous = prev
         r.previousValue = value
         val newest = r.history.firstOrNull()
-        if (newest != null && completesDefinition(newest, entry)) {
+        if (newest != null && (completesDefinition(newest, entry) || addsComment(newest, entry))) {
             r.history[0] = entry
         } else if (newest != entry) {
             r.history.add(0, entry)
@@ -391,7 +392,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             val u = units ?: return@launch
             val r = records
             val text = withContext(engineDispatcher) {
-                val text = (if (present) u.presentValue(expression) else expression.trim()) ?: return@withContext null
+                val text = (if (present) u.presentValue(expression)?.let { withCommentOf(expression, it) } else expression.trim())
+                    ?: return@withContext null
                 if (u.defineVariable(name, text) == null) text else null
             } ?: return@launch
             r.variables.removeAll { it.name == name }
@@ -445,9 +447,9 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** Keeps [compatible] up to date, once per "You have" value rather than per keystroke in "You want". */
     private suspend fun followCompatible(u: Units) {
         // `_` and the variables can change what the same text means.
-        snapshotFlow { have to if ('_' in have) variablesVersion to previousValue else null }.collectLatest { (h, _) ->
+        snapshotFlow { expressionIn(have).let { it to if ('_' in it) variablesVersion to previousValue else null } }.collectLatest { (h, _) ->
             compatible = null
-            if (h.isBlank() || h.contains('=')) return@collectLatest
+            if (h.isEmpty() || h.contains('=')) return@collectLatest
             delay(COMPATIBLE_DELAY_MS)
             val pin = pinned
             compatible = withContext(engineDispatcher) { u.withPrevious(pin) { u.compatible(h) } }
@@ -485,10 +487,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     private suspend fun evaluate(u: Units, h: String, w: String, pin: PinnedPrevious? = pinned): ResultView? {
-        if (h.isBlank()) return null
+        if (expressionIn(h).isEmpty()) return null
         // GNU units' typed `_name = expression` needs an explicit Enter; here variables are
         // defined on their own screen instead.
-        if (h.contains('=')) {
+        if ('=' in expressionIn(h)) {
             val msg = getApplication<Application>().getString(R.string.variable_typed)
             return ResultView(Answer.Kind.ERROR, msg, null, emptyList(), msg, Answer.Field.HAVE, -1)
         }
@@ -497,7 +499,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         return withContext(engineDispatcher) {
             options.applyTo(u)
             val answer: Answer = u.withPrevious(pin) { u.convert(h, w, commit = false) }
-            ResultView.from(h.trim(), answer)
+            ResultView.from(h, answer)
         }
     }
 
@@ -564,7 +566,7 @@ sealed interface DatabaseStatus {
     ) : DatabaseStatus
 }
 
-/** The value [previous] that `_` keeps for the "You have" text [have]. */
+/** The value [previous] that `_` keeps for the "You have" expression [have]. */
 private class PinnedPrevious(val have: String, val previous: String?)
 
 /** Runs [block] with `_` as [pin] has it, if given. Runs on the engine thread. */
@@ -575,15 +577,22 @@ private inline fun <T> Units.withPrevious(pin: PinnedPrevious?, block: () -> T):
     return try { block() } finally { previous = current }
 }
 
+/** What [text], a field or a variable's value, says apart from its `# comment`. Empty if it is only a comment. */
+internal fun expressionIn(text: String) = Database.withoutComment(text).trim()
+
+/** [value] with the comment of [text], if it has one. */
+internal fun withCommentOf(text: String, value: String) =
+    if ('#' in text) "$value #" + text.substringAfter('#').trimEnd() else value
+
 private val PreviousName = Regex("""(?<![A-Za-z_])_[2-9]?(?!\w)""")
 
 /** True if [expression] refers to a variable such as `_x`, or to the previous result `_`, so its value can change. */
-internal fun usesVariables(expression: String) = VariableName.containsMatchIn(expression)
+internal fun usesVariables(expression: String) = VariableName.containsMatchIn(expressionIn(expression))
 
 private val VariableName = Regex("""(?<![^\s\d.,;~*/+\-^|()])_""")
 
 /** True if [expression] refers to the previous result `_`, not just to a variable such as `_x`. */
-internal fun usesPrevious(expression: String) = PreviousName.containsMatchIn(expression)
+internal fun usesPrevious(expression: String) = PreviousName.containsMatchIn(expressionIn(expression))
 
 /**
  * True if [expression] refers to `_` itself or through [variables]. A variable counts as used if its
@@ -591,7 +600,7 @@ internal fun usesPrevious(expression: String) = PreviousName.containsMatchIn(exp
  */
 internal fun usesPrevious(expression: String, variables: List<Variable>): Boolean {
     if (usesPrevious(expression)) return true
-    val (used, others) = variables.partition { it.name in expression }
+    val (used, others) = variables.partition { it.name in expressionIn(expression) }
     return used.any { usesPrevious(it.expression, others) }
 }
 
@@ -601,3 +610,11 @@ internal fun usesPrevious(expression: String, variables: List<Variable>): Boolea
  */
 internal fun completesDefinition(newest: HistoryEntry, entry: HistoryEntry) =
     newest.want.isEmpty() && entry.want.isNotEmpty() && newest.have == entry.have
+
+/**
+ * True if [entry] is the query of [newest], which has no comment, with one added. It takes the
+ * other's place in the history too: a comment is a note on a query, not a new one.
+ */
+internal fun addsComment(newest: HistoryEntry, entry: HistoryEntry) =
+    '#' !in newest.have + newest.want && '#' in entry.have + entry.want &&
+        newest == HistoryEntry(expressionIn(entry.have), expressionIn(entry.want), entry.result)
