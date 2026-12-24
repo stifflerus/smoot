@@ -12,6 +12,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import us.stiffler.smoot.core.Answer
 import us.stiffler.smoot.core.Completer
+import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
 import us.stiffler.smoot.core.Database
 import us.stiffler.smoot.core.SearchEntry
@@ -37,6 +38,7 @@ data class HistoryEntry(val have: String, val want: String, val result: ResultVi
 class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     val settings = AppSettings(app)
     private val currency = CurrencyRepository(app)
+    private val cpi = CpiRepository(app)
 
     /** Bumped when downloaded data changes, to reload the database. */
     private var dataVersion by mutableIntStateOf(0)
@@ -102,10 +104,20 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 completer = null
                 status = DatabaseStatus.Loading
                 var names: Completer? = null
+                var cpiMonth: java.time.YearMonth? = null
+                var pricesDate: java.time.LocalDate? = null
                 val loaded = withContext(engineDispatcher) {
                     val l = Locale.getDefault()
                     val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
-                    val overrides = currency.downloadedFile()?.let { mapOf("currency.units" to it) } ?: emptyMap()
+                    val cpiFile = cpi.downloadedFile()
+                    cpiMonth = CpiUpdater.lastMonth(cpiFile ?: Database.bundledFile("cpi.units").orEmpty())
+                    // Prices downloaded with the rates, or else those units_cur wrote with the bundled rates.
+                    pricesDate = currency.pricesDate() ?: Regex("""rates from .* on (\d{4}-\d\d-\d\d)""")
+                        .find(Database.bundledFile("currency.units").orEmpty())?.let { java.time.LocalDate.parse(it.groupValues[1]) }
+                    val overrides = buildMap {
+                        currency.downloadedFile()?.let { put("currency.units", it) }
+                        cpiFile?.let { put("cpi.units", it) }
+                    }
                     val db = Database.loadBundled(locale = "${l.language}_${l.country}", env = env, overrides = overrides)
                     names = Completer(db)
                     Units(db, verbose = 2)
@@ -115,6 +127,9 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 status = DatabaseStatus.Ready(
                     loaded.db.unitCount, loaded.db.prefixCount, loaded.db.functionCount, system,
                     CurrencyUpdater.ratesMessage(loaded.db),
+                    CpiUpdater.message(loaded.db),
+                    cpiMonth,
+                    pricesDate,
                 )
                 // collectLatest cancels the pending evaluation whenever a field changes, so the
                 // delays act as a debounce. Errors wait longer: a half-typed expression is usually
@@ -190,14 +205,19 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         conformable = null
     }
 
-    /** Downloads current exchange rates and reloads the database with them. */
+    /**
+     * Updates the online data, as one units_cur run does: exchange rates, bitcoin and metal
+     * prices, and (when BLS has published a new month) the consumer price index. Then reloads
+     * the database with them.
+     */
     fun refreshCurrency() {
         if (currencyRefresh == CurrencyRefresh.Running) return
         currencyRefresh = CurrencyRefresh.Running
         viewModelScope.launch {
             val outcome = currency.refresh()
-            if (outcome == CurrencyRepository.Outcome.Updated) dataVersion++
-            currencyRefresh = CurrencyRefresh.Finished(outcome)
+            val cpiOutcome = cpi.refresh()
+            if (outcome.updated || cpiOutcome == CpiRepository.Outcome.Updated) dataVersion++
+            currencyRefresh = CurrencyRefresh.Finished(outcome, cpiOutcome)
         }
     }
 
@@ -266,7 +286,7 @@ private data class EngineOptions(val digits: Int, val style: ResultStyle, val sh
 sealed interface CurrencyRefresh {
     data object Idle : CurrencyRefresh
     data object Running : CurrencyRefresh
-    data class Finished(val outcome: CurrencyRepository.Outcome) : CurrencyRefresh
+    data class Finished(val outcome: CurrencyRepository.Outcome, val cpi: CpiRepository.Outcome? = null) : CurrencyRefresh
 }
 
 sealed interface DatabaseStatus {
@@ -278,5 +298,11 @@ sealed interface DatabaseStatus {
         val system: UnitSystem = UnitSystem.DEFAULT,
         /** e.g. "Currency exchange rates from exchangerate-api.com (USD base) on 2024-02-18". */
         val currencyMessage: String? = null,
+        /** e.g. "Consumer price index data from US BLS, 2024-02-18". */
+        val cpiMessage: String? = null,
+        /** The newest month in the consumer price index data. */
+        val cpiMonth: java.time.YearMonth? = null,
+        /** When the bitcoin and metal prices were fetched. */
+        val pricesDate: java.time.LocalDate? = null,
     ) : DatabaseStatus
 }

@@ -65,13 +65,23 @@
     <string name="system_planck_red_desc">Rationalized, reduced Planck units: ħ = c = k = ε0 = 8πG = 1</string>
     <string name="system_hartree">Hartree</string>
     <string name="system_hartree_desc">Atomic units: mₑ = ħ = e = 1/(4πε0) = bohr radius = 1</string>
-    <string name="currency_title">Currency rates</string>
-    <string name="currency_refresh">Update rates</string>
-    <string name="currency_updated">Rates updated.</string>
-    <string name="currency_current">Already the latest rates. The server updates once a day; next update %1$s.</string>
-    <string name="currency_failed">Could not update: %1$s. Using the rates above.</string>
+    <string name="data_title">Online data</string>
+    <string name="data_refresh">Update all</string>
+    <string name="data_updated">Updated.</string>
+    <string name="data_failed">Could not update: %1$s. Using the data above.</string>
+    <string name="rates_title">Currency exchange rates</string>
+    <string name="rates_status">From %1$s, %2$s</string>
+    <string name="rates_current">Already the latest. The server updates once a day; next update %1$s.</string>
     <string name="currency_attribution">Rates By Exchange Rate API</string>
-    <string name="currency_summary">Downloads current exchange rates and rewrites currency.units, like GNU units\' units_cur. Without a download, or offline, the rates bundled with the app are used. Bitcoin and precious metal prices and US consumer price index data (cpi.units) stay as bundled.</string>
+    <string name="prices_title">Commodity prices</string>
+    <string name="prices_status">Bitcoin, gold, silver and platinum, %1$s</string>
+    <string name="prices_partial">Partly updated (%1$s); the rest kept their previous prices.</string>
+    <string name="prices_source">Prices from Packetizer</string>
+    <string name="cpi_title">Inflation</string>
+    <string name="cpi_status">US consumer price index, %1$s, through %2$s</string>
+    <string name="cpi_not_due">Already the latest. The BLS publishes monthly; checked again from %1$s.</string>
+    <string name="cpi_source">Data from the US Bureau of Labor Statistics</string>
+    <string name="data_summary">Updates the same data as GNU units\' units_cur. Exchange rates and commodity prices are written to currency.units; inflation to cpi.units, used by USdollars_in(date) and USinflation_since(date). Without a download, or offline, the data bundled with the app is used.</string>
     <string name="kind_prefix">prefix</string>
     <string name="kind_function">function</string>
     <string name="kind_unit_list">unit list</string>

@@ -61,6 +61,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import androidx.compose.ui.unit.dp
 import us.stiffler.smoot.AppSettings
+import us.stiffler.smoot.CpiRepository
 import us.stiffler.smoot.CurrencyRefresh
 import us.stiffler.smoot.CurrencyRepository
 import us.stiffler.smoot.DatabaseStatus
@@ -98,7 +99,7 @@ fun SettingsScreen(
             UnitSystemSetting(settings)
             ResultStyleSetting(settings)
             DigitsSetting(settings)
-            CurrencySetting(status, currencyRefresh, onRefreshCurrency)
+            OnlineDataSetting(status, currencyRefresh, onRefreshCurrency)
         }
     }
 }
@@ -230,51 +231,108 @@ private fun DigitsSetting(settings: AppSettings) {
     }
 }
 
+private fun formatTime(instant: java.time.Instant): String =
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(instant.atZone(ZoneId.systemDefault()))
+
+private fun formatDate(date: java.time.LocalDate): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(date)
+
+/** The ISO date at the end of a data file's message, e.g. "… on 2024-02-18" or "…, 2024-02-18". */
+private fun messageDate(message: String?): java.time.LocalDate? =
+    message?.let { Regex("""(\d{4}-\d\d-\d\d)$""").find(it) }?.let { java.time.LocalDate.parse(it.groupValues[1]) }
+
+/**
+ * The online data, as GNU units' units_cur updates it: three sources, one button. Exchange
+ * rates and commodity prices are written to currency.units, inflation to cpi.units.
+ */
 @Composable
-private fun CurrencySetting(status: DatabaseStatus, refresh: CurrencyRefresh, onRefresh: () -> Unit) {
-    SettingSection(stringResource(R.string.currency_title)) {
-        val message = (status as? DatabaseStatus.Ready)?.currencyMessage
-        Text(message?.let { "$it." } ?: "", style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = onRefresh, enabled = refresh != CurrencyRefresh.Running) {
-                if (refresh == CurrencyRefresh.Running) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Filled.Refresh, contentDescription = null, Modifier.size(18.dp))
-                }
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.currency_refresh))
+private fun OnlineDataSetting(status: DatabaseStatus, refresh: CurrencyRefresh, onRefresh: () -> Unit) {
+    SettingSection(stringResource(R.string.data_title)) {
+        val ready = status as? DatabaseStatus.Ready
+        val finished = refresh as? CurrencyRefresh.Finished
+
+        DataItem(
+            title = stringResource(R.string.rates_title),
+            status = ready?.currencyMessage?.let { msg ->
+                val source = Regex("""rates from (.*) on """).find(msg)?.groupValues?.get(1) ?: ""
+                messageDate(msg)?.let { stringResource(R.string.rates_status, source, formatDate(it)) }
+            },
+            result = finished?.outcome?.rates?.let { stepText(it) },
+            failed = finished?.outcome?.rates is CurrencyRepository.Step.Failed,
+            linkText = stringResource(R.string.currency_attribution),
+            // exchangerate-api.com's terms for the open endpoint ask for this attribution link.
+            linkUrl = "https://www.exchangerate-api.com",
+        )
+        DataItem(
+            title = stringResource(R.string.prices_title),
+            status = ready?.pricesDate?.let { stringResource(R.string.prices_status, formatDate(it)) },
+            result = finished?.outcome?.prices?.let { stepText(it) },
+            failed = finished?.outcome?.prices.let { it is CurrencyRepository.Step.Failed || (it as? CurrencyRepository.Step.Updated)?.problem != null },
+            linkText = stringResource(R.string.prices_source),
+            linkUrl = "https://services.packetizer.com/spotprices/",
+        )
+        DataItem(
+            title = stringResource(R.string.cpi_title),
+            status = messageDate(ready?.cpiMessage)?.let { date ->
+                val month = ready?.cpiMonth?.let { DateTimeFormatter.ofPattern("LLLL yyyy").format(it) }
+                if (month != null) stringResource(R.string.cpi_status, formatDate(date), month) else formatDate(date)
+            },
+            result = when (val cpi = finished?.cpi) {
+                null -> null
+                CpiRepository.Outcome.Updated -> stringResource(R.string.data_updated)
+                is CpiRepository.Outcome.NotDue -> stringResource(R.string.cpi_not_due, formatDate(cpi.nextDue))
+                is CpiRepository.Outcome.Failed -> stringResource(R.string.data_failed, cpi.message)
+            },
+            failed = finished?.cpi is CpiRepository.Outcome.Failed,
+            linkText = stringResource(R.string.cpi_source),
+            linkUrl = "https://www.bls.gov/cpi/",
+        )
+
+        FilledTonalButton(onClick = onRefresh, enabled = refresh != CurrencyRefresh.Running) {
+            if (refresh == CurrencyRefresh.Running) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.Refresh, contentDescription = null, Modifier.size(18.dp))
             }
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.data_refresh))
         }
-        val outcome = (refresh as? CurrencyRefresh.Finished)?.outcome
-        if (outcome != null) {
+        Text(
+            stringResource(R.string.data_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun stepText(step: CurrencyRepository.Step): String = when (step) {
+    is CurrencyRepository.Step.Updated ->
+        step.problem?.let { stringResource(R.string.prices_partial, it) } ?: stringResource(R.string.data_updated)
+    is CurrencyRepository.Step.Current -> stringResource(R.string.rates_current, formatTime(step.next))
+    is CurrencyRepository.Step.Failed -> stringResource(R.string.data_failed, step.message)
+}
+
+/** One data source: what it is, how current the data is, the last update's result, and its source link. */
+@Composable
+private fun DataItem(title: String, status: String?, result: String?, failed: Boolean, linkText: String, linkUrl: String) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(status ?: "", style = MaterialTheme.typography.bodyMedium)
+        if (result != null) {
             Text(
-                when (outcome) {
-                    CurrencyRepository.Outcome.Updated -> stringResource(R.string.currency_updated)
-                    is CurrencyRepository.Outcome.AlreadyCurrent -> stringResource(
-                        R.string.currency_current,
-                        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(outcome.nextUpdate.atZone(ZoneId.systemDefault())),
-                    )
-                    is CurrencyRepository.Outcome.Failed -> stringResource(R.string.currency_failed, outcome.message)
-                },
+                result,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (outcome is CurrencyRepository.Outcome.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // exchangerate-api.com's terms for the open endpoint ask for this attribution link.
         val linkColor = MaterialTheme.colorScheme.primary
         Text(
             buildAnnotatedString {
-                withLink(LinkAnnotation.Url("https://www.exchangerate-api.com", TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
-                    append(stringResource(R.string.currency_attribution))
+                withLink(LinkAnnotation.Url(linkUrl, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
+                    append(linkText)
                 }
             },
             style = MaterialTheme.typography.bodySmall,
-        )
-        Text(
-            stringResource(R.string.currency_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
