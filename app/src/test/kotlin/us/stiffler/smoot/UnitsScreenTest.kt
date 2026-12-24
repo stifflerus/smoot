@@ -252,8 +252,8 @@ class UnitsScreenTest {
             CurrencyRepository.fetch = { url ->
                 when (url) {
                     "https://open.er-api.com/v6/latest/USD" -> rates
-                    "https://services.packetizer.com/spotprices?f=json" -> """{"date":"2025-12-22","gold":"2650.40","silver":"30.12","platinum":"1001.50"}"""
-                    "https://services.packetizer.com/btc?f=json" -> """{"usd":"98765.43"}"""
+                    "https://services.packetizer.com/spotprices/?f=json" -> """{"date":"2025-12-22","gold":"2650.40","silver":"30.12","platinum":"1001.50"}"""
+                    "https://services.packetizer.com/btc/?f=json" -> """{"usd":"98765.43"}"""
                     else -> error("unexpected $url")
                 }
             }
@@ -269,8 +269,8 @@ class UnitsScreenTest {
             // again, but prices are. A bitcoin failure keeps the previous bitcoin price.
             CurrencyRepository.fetch = { url ->
                 when (url) {
-                    "https://services.packetizer.com/spotprices?f=json" -> """{"gold":"2700","silver":"31","platinum":"1010"}"""
-                    "https://services.packetizer.com/btc?f=json" -> throw java.io.IOException("offline")
+                    "https://services.packetizer.com/spotprices/?f=json" -> """{"gold":"2700","silver":"31","platinum":"1010"}"""
+                    "https://services.packetizer.com/btc/?f=json" -> throw java.io.IOException("offline")
                     else -> error("should not download $url")
                 }
             }
@@ -280,10 +280,10 @@ class UnitsScreenTest {
 
             // With every price failing too, nothing changes.
             CurrencyRepository.fetch = { url ->
-                if ("packetizer" in url) throw java.io.IOException("offline") else error("should not download $url")
+                if ("packetizer" in url) throw java.io.IOException("HTTP 404") else error("should not download $url")
             }
             rule.onNode(hasText("Update rates")).performClick()
-            rule.waitUntilAtLeastOneExists(hasText("Could not update: no connection to Packetizer", substring = true), 10_000)
+            rule.waitUntilAtLeastOneExists(hasText("Could not update: Packetizer: HTTP 404", substring = true), 10_000)
 
             rule.activity.onBackPressedDispatcher.onBackPressed()
             rule.waitUntilAtLeastOneExists(hasText("40 uaedirham"), 10_000)

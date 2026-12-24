@@ -17,8 +17,10 @@ package us.stiffler.smoot.core
 object CurrencyUpdater {
     const val SOURCE_URL = "https://open.er-api.com/v6/latest/USD"
     const val SOURCE_NAME = "exchangerate-api.com (USD base)"
-    const val SPOT_PRICES_URL = "https://services.packetizer.com/spotprices?f=json"
-    const val BITCOIN_URL = "https://services.packetizer.com/btc?f=json"
+    // units_cur 2.23 asks for /spotprices and /btc; Packetizer now answers those with 404 and
+    // serves the same data with a trailing slash (the fix packagers apply to units_cur 2.25).
+    const val SPOT_PRICES_URL = "https://services.packetizer.com/spotprices/?f=json"
+    const val BITCOIN_URL = "https://services.packetizer.com/btc/?f=json"
 
     /** The metals `units_cur` takes from the spot prices, in the order it writes them. */
     val METALS = listOf("silver", "gold", "platinum")

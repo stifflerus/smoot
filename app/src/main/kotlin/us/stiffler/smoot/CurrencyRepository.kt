@@ -62,7 +62,7 @@ class CurrencyRepository(context: Context) {
                 problems += e.message ?: "unexpected reply"
                 null
             } catch (e: java.io.IOException) {
-                problems += "no connection to Packetizer (${e.javaClass.simpleName})"
+                problems += "Packetizer: ${e.message ?: e.javaClass.simpleName}"
                 null
             }
             val metals = price(CurrencyUpdater.SPOT_PRICES_URL, CurrencyUpdater::parseSpotPrices)
@@ -90,7 +90,7 @@ class CurrencyRepository(context: Context) {
         } catch (e: CurrencyUpdater.FormatException) {
             Outcome.Failed(e.message ?: "Unexpected reply")
         } catch (e: java.io.IOException) {
-            Outcome.Failed("No connection to the rates server (${e.javaClass.simpleName})")
+            Outcome.Failed("rates server: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
