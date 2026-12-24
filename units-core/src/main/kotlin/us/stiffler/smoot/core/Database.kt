@@ -473,9 +473,18 @@ class Database private constructor() {
     internal var functionParameter: String? = null
     internal var parameterValue: Quantity? = null
 
+    /** The previous result `_` for the definitions of variables that use it, set by [evaluate]. */
+    private var lastUnit: Quantity? = null
+
+    /** How many definitions are being reduced inside one another, as `_a = 1 m + _b` nests `_b`. */
+    private var definitionDepth = 0
+
     /**
      * reduceproduct(): replaces each non-primitive name in the numerator (or denominator,
      * if [flip]) by its definition. Returns flag bits as in C.
+     *
+     * C says "Unit reduction error" for a loop through a sum or function (`_a = _a + 1 m`) and
+     * for a missing `_`, which it can't lose once set. Here both are reported as what they are.
      */
     private fun reduceProduct(unit: Quantity, flip: Boolean): Int {
         val product = if (flip) unit.denominator else unit.numerator
@@ -495,10 +504,16 @@ class Database private constructor() {
                 if (toAdd.contains('!')) break
                 didSomething = DIDREDUCTION
                 product[i] = Quantity.NULLUNIT
+                if (definitionDepth >= MAXDEFINITIONDEPTH) return CIRCULARDEF_FLAG
+                definitionDepth++
                 val newUnit = try {
-                    Evaluator(this, toAdd).parse()
+                    Evaluator(this, toAdd, EvalContext(lastUnit = lastUnit)).parse()
                 } catch (e: UnitsException) {
+                    if (e.code == UnitsError.CIRCULARDEF) return CIRCULARDEF_FLAG
+                    if (e.code == UnitsError.LASTUNSET) throw UnitsException(e.code)
                     return REDUCTIONERROR
+                } finally {
+                    definitionDepth--
                 }
                 try {
                     if (flip) unit.divide(newUnit) else unit.multiply(newUnit)
@@ -535,9 +550,14 @@ class Database private constructor() {
 
     /** Parses and fully reduces an expression; returns a new reduced quantity. */
     fun evaluate(expr: String, ctx: EvalContext = EvalContext()): Quantity {
-        val q = Evaluator(this, expr, ctx).parse()
-        completeReduce(q)
-        return q
+        lastUnit = ctx.lastUnit
+        try {
+            val q = Evaluator(this, expr, ctx).parse()
+            completeReduce(q)
+            return q
+        } finally {
+            lastUnit = null
+        }
     }
 
     /** True if [name] is defined as `!dimensionless` (radian, sr). */
@@ -581,6 +601,7 @@ class Database private constructor() {
         const val NOERROR_KEYWORD = "noerror "
         const val MAX_INCLUDE = 5
         private const val MAXPRODUCTREDUCTIONS = 1000
+        private const val MAXDEFINITIONDEPTH = 100
         private const val DIDREDUCTION = 1
         private const val NOREDUCTION = 2
         private const val REDUCTIONERROR = 4

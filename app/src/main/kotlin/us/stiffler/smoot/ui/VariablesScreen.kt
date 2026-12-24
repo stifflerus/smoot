@@ -138,9 +138,9 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
     var valueError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(fullName, expression, ready) {
         if (!ready) return@LaunchedEffect
-        // A number is a valid value, so this checks the name alone, and a plain name the value alone.
+        // A number is a valid value, so this checks the name alone.
         val badName = if (name.isBlank()) null else vm.variableError(fullName, "1")
-        val badValue = if (expression.isEmpty()) null else vm.variableError("_a", expression)
+        val badValue = if (expression.isEmpty()) null else vm.variableValueError(fullName, expression)
         if (badName == null) nameError = null
         if (badValue == null) valueError = null
         if (name.isNotBlank() && expression.isNotEmpty() && badName == null && badValue == null) valid = fullName to expression

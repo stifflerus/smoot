@@ -34,6 +34,47 @@ class VariablesTest {
         assertEquals("No value", units.variableError("_x", " "))
     }
 
+    /** Accepted and refused as by GNU units 2.27, which calls some of these "Unit reduction error". */
+    @Test
+    fun aVariableCannotBeDefinedInTermsOfItself() {
+        val circular = "Circular unit definition"
+        assertNull(units.defineVariable("_a", "3 m"))
+        assertNull(units.defineVariable("_b", "2 _a"))
+        assertNull(units.defineVariable("_c", "1 m + _b"))
+        for (value in listOf("2 _a", "_a", "_a + 1 m", "sqrt(_a^2)", "2 _b", "_c", "m^2 / _b")) {
+            assertEquals(circular, units.variableError("_a", value), value)
+            assertEquals(circular, units.defineVariable("_a", value), value)
+            assertEquals(circular, units.convert("_a = $value").text, value)
+            assertEquals("Definition: 3 m", definition("_a"))
+        }
+        assertEquals("Definition: 1 m + _b = 7 m", definition("_c"))
+        // A new variable has no old value to refer to.
+        assertEquals("Unknown unit '_new'", units.variableError("_new", "2 _new"))
+        // One saved in a loop by an earlier version can still be given a good value.
+        units.restoreVariable("_a", "2 _b")
+        assertEquals(circular, definition("_c").substringAfter("': "))
+        assertNull(units.defineVariable("_a", "4 m"))
+        assertEquals("Definition: 2 _a = 8 m", definition("_b"))
+    }
+
+    @Test
+    fun aVariableCanUseThePreviousResult() {
+        assertEquals("Error in '_': No previous result; '_' not set", units.variableError("_p", "_"))
+        units.convert("5 m")
+        assertNull(units.defineVariable("_p", "_"))
+        assertNull(units.defineVariable("_sum", "_p + 1 m"))
+        assertEquals("Definition: _ = 5 m", definition("_p"))
+        assertEquals("Definition: _p + 1 m = 6 m", definition("_sum"))
+        assertTrue(units.compatible("3 ft")!!.entries.any { it.name == "_p" })
+        // It follows the latest result, also its own.
+        units.convert("7 s")
+        assertEquals("Definition: _ = 7 s", definition("_p"))
+        units.convert("2 _p")
+        assertEquals("Definition: _ = 14 s", definition("_p"))
+        units.previous = null
+        assertEquals("No previous result; '_' not set", definition("_p"))
+    }
+
     @Test
     fun removedVariablesAreUnknown() {
         assertNull(units.defineVariable("_gone", "5 kg"))

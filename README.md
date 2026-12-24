@@ -76,7 +76,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - **Variables** (bookmark button between the fields) have a screen of their own, apart from queries and
   results. Add a run-time variable (`_name`) with a name and a value, tap one to edit its value, swipe
   to delete, Clear all. The value is kept as text and evaluated again on each use, so variables that
-  refer to others follow them. Kept across restarts.
+  refer to others follow them, and one that uses `_` follows the latest result. A value that leads back
+  to the variable itself is refused. Kept across restarts.
 - **Each unit system** has its own history, `_` and variables, since the same expression can mean
   something else in another system. Changing the system switches to that system's; none are lost.
 - **Inserting variables**: while typing, variables whose name starts with the word at the cursor, with or
