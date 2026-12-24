@@ -3,6 +3,7 @@ package us.stiffler.smoot.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,23 +23,37 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -81,6 +97,7 @@ import us.stiffler.smoot.core.UnitCatalog.Kind
 /** The kinds of definitions to narrow the list down to. */
 private enum class KindFilter(@param:StringRes val label: Int, vararg val kinds: Kind) {
     ALL(R.string.filter_all),
+    CUSTOM(R.string.filter_custom),
     UNITS(R.string.filter_units, Kind.UNIT),
     PREFIXES(R.string.filter_prefixes, Kind.PREFIX),
     UNIT_LISTS(R.string.filter_unit_lists, Kind.UNIT_LIST),
@@ -90,7 +107,7 @@ private enum class KindFilter(@param:StringRes val label: Int, vararg val kinds:
 
 /**
  * Everything in the units database, to search and read about. Tapping an entry opens its details,
- * from where [onUse] puts it in a field on the main screen.
+ * from where [onUse] puts it in a field on the main screen. The button adds the user's own.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,6 +115,8 @@ fun UnitBrowserScreen(vm: UnitsViewModel, onBack: () -> Unit, onUse: (UnitCatalo
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(KindFilter.ALL) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf<Kind?>(null) }
     var results by remember { mutableStateOf<List<UnitCatalog.Match>?>(null) }
     // What the list was last scrolled to the top for, so that it stays put on return from the details.
     var listed by rememberSaveable { mutableStateOf("") }
@@ -107,7 +126,7 @@ fun UnitBrowserScreen(vm: UnitsViewModel, onBack: () -> Unit, onUse: (UnitCatalo
     LaunchedEffect(vm.status) { vm.loadCatalog() }
     LaunchedEffect(catalog, query, filter) {
         if (catalog == null) return@LaunchedEffect
-        results = vm.searchCatalog(catalog, query, filter.kinds.toSet())
+        results = vm.searchCatalog(catalog, query, filter.kinds.toSet(), custom = filter == KindFilter.CUSTOM)
         val now = "$filter ${query.trim()}"
         if (listed.isNotEmpty() && listed != now) listState.requestScrollToItem(0)
         listed = now
@@ -118,8 +137,25 @@ fun UnitBrowserScreen(vm: UnitsViewModel, onBack: () -> Unit, onUse: (UnitCatalo
         return
     }
 
+    adding?.let { kind ->
+        CustomUnitEditor(
+            vm, kind, editing = null,
+            // The list then starts at the top, where the new unit is.
+            onSaved = { adding = null; open = it.key; query = ""; filter = KindFilter.ALL; listed = JUST_ADDED },
+            onClose = { adding = null },
+        )
+        return
+    }
+
     BackHandler(onBack = onBack)
+    if (choosing) KindSheet(onPick = { choosing = false; adding = it }, onDismiss = { choosing = false })
     Scaffold(
+        floatingActionButton = {
+            val name = stringResource(R.string.custom_add)
+            WithTooltip(name) {
+                FloatingActionButton(onClick = { choosing = true }) { Icon(Icons.Filled.Add, contentDescription = name) }
+            }
+        },
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.units)) }, navigationIcon = { BackButton(onBack) })
         },
@@ -137,19 +173,59 @@ fun UnitBrowserScreen(vm: UnitsViewModel, onBack: () -> Unit, onUse: (UnitCatalo
             val found = results
             when {
                 found == null -> Loading()
-                found.isEmpty() -> EmptyListText(R.string.units_none)
-                else -> LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
+                found.isEmpty() ->
+                    EmptyListText(if (filter == KindFilter.CUSTOM && vm.customUnits.isEmpty()) R.string.custom_none else R.string.units_none)
+                // Room at the end to scroll the last unit clear of the add button.
+                else -> LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
+                    // While nothing is searched for, the custom ones are apart at the top.
+                    val customs = if (query.isBlank() && filter != KindFilter.CUSTOM) found.count { it.entry.custom != null } else 0
                     val named = found.count { it.excerpt == null }
                     itemsIndexed(found, key = { _, m -> m.entry.name }) { i, match ->
                         Column {
+                            if (i == 0 && customs > 0) ListHeading(stringResource(R.string.filter_custom))
+                            if (i == customs && customs > 0) {
+                                HorizontalDivider(Modifier.padding(top = 4.dp))
+                                ListHeading(stringResource(R.string.built_in))
+                            }
                             if (i == named) ListHeading(stringResource(R.string.found_in_notes))
                             val description = match.excerpt?.let { highlighted(it, query.trim()) } ?: AnnotatedString(describe(match.entry))
-                            NameRow(match.entry.name, description, kindLabel(match.entry.kind)?.let { stringResource(it) }) {
-                                open = match.entry.name
-                            }
+                            val kind = kindLabel(match.entry.kind)?.let { stringResource(it) }
+                            NameRow(match.entry.name, description, kind, custom = match.entry.custom != null) { open = match.entry.name }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Stands for no list at all, so that the next one is scrolled to its top. */
+private const val JUST_ADDED = "added"
+
+/** Asks which of the five kinds of units to add. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KindSheet(onPick: (Kind) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Text(
+                stringResource(R.string.custom_choose), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
+            )
+            for ((kind, icon, description) in listOf(
+                Triple(Kind.UNIT, Icons.Filled.Straighten, R.string.custom_unit_desc),
+                Triple(Kind.PREFIX, Icons.Filled.TextFields, R.string.custom_prefix_desc),
+                Triple(Kind.UNIT_LIST, Icons.AutoMirrored.Filled.FormatListBulleted, R.string.custom_list_desc),
+                Triple(Kind.FUNCTION, Icons.Filled.Functions, R.string.custom_function_desc),
+                Triple(Kind.TABLE, Icons.Filled.TableChart, R.string.custom_table_desc),
+            )) {
+                ListItem(
+                    headlineContent = { Text(stringResource(kindName(kind))) },
+                    supportingContent = { Text(stringResource(description)) },
+                    leadingContent = { Icon(icon, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable(role = Role.Button) { onPick(kind) },
+                )
             }
         }
     }
@@ -183,7 +259,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 /**
  * All about the entry [name]: its definition, value and the notes in the database. Tapping a name in
  * the definition goes on to that one, and Back returns. [onUse] is null where there is no field to
- * put it in.
+ * put it in; a custom unit can't be changed there either.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -202,6 +278,27 @@ internal fun UnitDetailsScreen(
     val catalog = vm.catalog
     key(shown) {
         val details by produceState<UnitCatalog.Details?>(null, catalog) { value = catalog?.let { vm.unitDetails(it, shown) } }
+        val custom = if (onUse == null) null else details?.entry?.custom
+        var editing by rememberSaveable { mutableStateOf(false) }
+        var deleting by remember { mutableStateOf(false) }
+        if (editing) {
+            // The database may still be loading if the app was restarted here.
+            val unit = custom ?: vm.customUnits.firstOrNull { it.key == shown }
+            if (unit != null) {
+                CustomUnitEditor(
+                    vm, unit.kind, unit,
+                    onSaved = { editing = false; path = path.dropLast(1) + it.key }, onClose = { editing = false },
+                )
+                return
+            }
+        }
+        if (deleting && custom != null) {
+            ConfirmDialog(
+                stringResource(R.string.custom_delete_confirm, custom.key),
+                if (details?.replaced == null) null else stringResource(R.string.custom_delete_restores, custom.key), R.string.delete,
+                onConfirm = { deleting = false; vm.removeCustom(custom); back() }, onDismiss = { deleting = false },
+            )
+        }
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -209,6 +306,12 @@ internal fun UnitDetailsScreen(
                         Text(details?.title ?: shown, fontFamily = FontFamily.Monospace, modifier = Modifier.semantics { heading() })
                     },
                     navigationIcon = { BackButton(back) },
+                    actions = {
+                        if (custom != null) {
+                            TooltipIconButton(Icons.Filled.Edit, stringResource(R.string.edit)) { editing = true }
+                            TooltipIconButton(Icons.Filled.Delete, stringResource(R.string.delete)) { deleting = true }
+                        }
+                    },
                 )
             },
         ) { padding ->
@@ -259,8 +362,20 @@ private fun DetailsList(
         if (d.inverse.isNotEmpty()) item { Section(R.string.unit_inverse, apart) { Definition(d.inverse, onOpen) } }
         entry.note?.let { item { Section(R.string.unit_note, apart) { Text(it, style = MaterialTheme.typography.bodyMedium) } } }
         entry.group?.let { item { Section(R.string.unit_group, apart) { Text(it, style = MaterialTheme.typography.bodyMedium) } } }
+        d.replaced?.let { old ->
+            item {
+                Column(apart, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HorizontalDivider(Modifier.padding(bottom = 12.dp))
+                    SectionTitle(stringResource(R.string.custom_replaced, old.entry.name))
+                    if (old.definition.isEmpty()) Text(describe(old.entry), style = MaterialTheme.typography.bodyMedium)
+                    else Definition(old.definition, onOpen)
+                    old.value?.let { Text("= $it", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)) }
+                    old.entry.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
         if (d.points.isNotEmpty()) {
-            item { SectionTitle(R.string.unit_points, Modifier.padding(bottom = 6.dp)) }
+            item { SectionTitle(stringResource(R.string.unit_points), Modifier.padding(bottom = 6.dp)) }
             // The headings stay in view: some tables have hundreds of points.
             stickyHeader {
                 PointRow(
@@ -303,11 +418,14 @@ private fun PointRow(input: String, value: String, modifier: Modifier = Modifier
 private fun DefinitionCard(d: UnitCatalog.Details, onOpen: (String) -> Unit, modifier: Modifier) {
     ElevatedCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                stringResource(kindName(d.entry.kind)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(kindName(d.entry.kind)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (d.entry.custom != null) CustomMark()
+            }
             if (d.definition.isEmpty()) {
                 Text(describe(d.entry), style = MaterialTheme.typography.titleLarge)
             } else {
@@ -320,6 +438,7 @@ private fun DefinitionCard(d: UnitCatalog.Details, onOpen: (String) -> Unit, mod
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            d.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
         }
     }
 }
@@ -342,15 +461,15 @@ private fun Definition(pieces: List<UnitCatalog.Piece>, onOpen: (String) -> Unit
 @Composable
 private fun Section(@StringRes title: Int, modifier: Modifier, content: @Composable () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionTitle(title)
+        SectionTitle(stringResource(title))
         content()
     }
 }
 
 @Composable
-private fun SectionTitle(@StringRes title: Int, modifier: Modifier = Modifier) {
+internal fun SectionTitle(title: String, modifier: Modifier = Modifier) {
     Text(
-        stringResource(title),
+        title,
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = modifier.semantics { heading() },

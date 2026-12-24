@@ -227,7 +227,7 @@ class Units(
         processUnitValue(clean(expression), StringBuilder(), Answer.Field.HAVE)?.let(::asExpression)
 
     /** [q] as text that evaluates to exactly the same quantity, e.g. "9.80665 m / s^2". */
-    private fun asExpression(q: Quantity): String {
+    internal fun asExpression(q: Quantity): String {
         fun product(names: List<String>) = names.filter { it.isNotEmpty() }.groupingBy { it }.eachCount()
             .entries.joinToString("") { (name, n) -> if (n > 1) " $name^$n" else " $name" }
         val denominator = product(q.denominator)
@@ -303,10 +303,27 @@ class Units(
     fun reducedForm(expr: String): String? =
         processUnitValue(clean(expr), StringBuilder(), Answer.Field.HAVE)?.let { unitString(it) }
 
-    /** What the parameters of the function [name] accept, a line for each, such as "defined for x >= -459.67". */
-    fun parameterNotes(name: String): List<String> {
-        val f = db.function(name) ?: return emptyList()
+    /** What the parameters of [f] accept, a line for each, such as "defined for x >= -459.67". */
+    internal fun parameterNotes(f: UnitFunction): List<String> {
         return f.forward.params.flatMap { p -> StringBuilder().also { showParameter(p, it) }.lines().map(String::trim).filter(String::isNotEmpty) }
+    }
+
+    /**
+     * What is right and wrong with [unit] while it is being entered, in place of [editing] if that
+     * is being changed. Leaves the database as it is.
+     */
+    fun checkCustom(unit: CustomUnit, editing: CustomUnit? = null): CustomCheck = CustomChecker(this, unit, editing).check()
+
+    /** [list] with the largest unit first, as a unit list needs it. What can't be compared goes last. */
+    fun largestFirst(list: List<String>): List<String> = list.sortedByDescending {
+        try { abs(db.evaluate(clean(it), EvalContext(context.flags)).factor) } catch (e: UnitsException) { Double.NEGATIVE_INFINITY }
+    }
+
+    /** Runs [block] with the wording of examples, whatever is set for results. */
+    internal fun <T> withStyle(block: Units.() -> T): T {
+        val saved = Triple(verbose, oneLine, round)
+        verbose = 2; oneLine = true; round = false
+        return try { block() } finally { verbose = saved.first; oneLine = saved.second; round = saved.third }
     }
 
     // ------------------------------------------------------------------ helpers

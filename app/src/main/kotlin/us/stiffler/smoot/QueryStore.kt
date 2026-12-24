@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
+import us.stiffler.smoot.core.CustomUnit
+import us.stiffler.smoot.core.UnitCatalog
 import java.io.File
 
 /** A query recorded in the history: both fields and the result as it was shown. */
@@ -21,7 +23,8 @@ data class Variable(val name: String, val expression: String)
 
 /**
  * Saves the history, the previous result `_` and the variables in the app's files, so they
- * survive restarts as GNU units' `~/.units_history` does. Each unit system has its own files.
+ * survive restarts as GNU units' `~/.units_history` does. Each unit system has its own files. The
+ * custom units, which GNU units has in `~/.units`, are shared by all.
  */
 class QueryStore(context: Context) {
     private val dir = context.filesDir
@@ -101,6 +104,17 @@ class QueryStore(context: Context) {
         write(variablesFile(system), JSONObject().put("variables", list))
     }
 
+    private val customFile = AtomicFile(File(dir, "custom-units.json"))
+
+    fun loadCustomUnits(): List<CustomUnit> {
+        val list = read(customFile)?.optJSONArray("units") ?: return emptyList()
+        return (0 until list.length()).mapNotNull { i -> list.optJSONObject(i)?.let(::customUnit) }
+    }
+
+    fun saveCustomUnits(units: List<CustomUnit>) {
+        write(customFile, JSONObject().put("units", JSONArray(units.map { it.toJson() })))
+    }
+
     private fun read(file: AtomicFile): JSONObject? = try {
         JSONObject(file.readFully().toString(Charsets.UTF_8))
     } catch (e: Exception) {
@@ -123,4 +137,30 @@ class QueryStore(context: Context) {
         /** A name as GNU units read it when it could contain commas. */
         val NAME_WITH_COMMA = Regex("""[^~;+\-*/|\s^(),\d.][^~;+\-*/|\s^()]*,[^~;+\-*/|\s^()]*""")
     }
+}
+
+internal fun CustomUnit.toJson(): JSONObject = JSONObject().put("kind", kind.name).put("name", name).put("definition", definition).put("note", note)
+    .put("list", JSONArray(list)).put("inputs", pairs(inputs)).put("resultUnit", resultUnit).put("inverse", inverse)
+    .put("points", pairs(points))
+
+private fun pairs(list: List<Pair<String, String>>) = JSONArray(list.map { (a, b) -> JSONArray(listOf(a, b)) })
+
+private fun JSONObject.pairs(name: String): List<Pair<String, String>> {
+    val list = optJSONArray(name) ?: JSONArray()
+    return (0 until list.length()).mapNotNull { i -> list.optJSONArray(i)?.let { it.optString(0) to it.optString(1) } }
+}
+
+/** The unit that [toJson] wrote, or null if its kind is unknown. */
+internal fun customUnit(o: JSONObject): CustomUnit? {
+    val kind = UnitCatalog.Kind.entries.firstOrNull { it.name == o.optString("kind") } ?: return null
+    val list = o.optJSONArray("list") ?: JSONArray()
+    return CustomUnit(
+        kind, o.optString("name"), o.optString("definition"), o.optString("note"),
+        list = (0 until list.length()).map(list::optString),
+        // The first test version had room for one input only.
+        inputs = o.pairs("inputs").ifEmpty { listOf(o.optString("parameter", "x") to o.optString("inputUnit")) },
+        resultUnit = o.optString("resultUnit"),
+        inverse = o.optString("inverse"),
+        points = o.pairs("points"),
+    )
 }

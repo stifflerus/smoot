@@ -32,23 +32,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import us.stiffler.smoot.DatabaseStatus
@@ -110,22 +107,16 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
 
 /**
  * Adds a variable, or edits the value of the variable [editing]. Both fields are checked while
- * typing. While the value is being typed, units and other variables to insert are listed below it,
- * as on the "You have" page.
+ * typing. The value is typed on a page of its own with units and other variables to insert, as for
+ * "You have".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(editing?.drop(1).orEmpty()) }
-    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        val text = vm.variables.firstOrNull { it.name == editing }?.expression.orEmpty()
-        mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+    val value = rememberSaveable(saver = Saver({ it.text }, ::FormField)) {
+        FormField(vm.variables.firstOrNull { it.name == editing }?.expression.orEmpty())
     }
-    // As on the entry pages: until the text field has taken over a picked name, the keyboard may
-    // still report its unfinished word, which would undo the pick.
-    var replacing by remember { mutableStateOf(false) }
-    if (replacing) SideEffect { replacing = false }
-    var valueFocused by remember { mutableStateOf(false) }
 
     val fullName = "_" + name.trim().removePrefix("_")
     val expression = value.text.trim()
@@ -157,9 +148,11 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
     val save = { if (canSave) { vm.saveVariable(fullName, expression, present = keep); onClose() } }
 
     val nameFocus = remember { FocusRequester() }
-    val valueFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { (if (editing == null) nameFocus else valueFocus).requestFocus() }
+    LaunchedEffect(Unit) { if (editing == null) nameFocus.requestFocus() }
     BackHandler(onBack = onClose)
+    val entry = Entry(value, stringResource(R.string.variable_value), hint = stringResource(R.string.variable_value_hint))
+    var typing by rememberSaveable { mutableStateOf(false) }
+    if (typing) return EntryPage(vm, entry, valueError, withVariables = true, exclude = fullName, onClose = { typing = false })
 
     Scaffold(
         topBar = {
@@ -202,35 +195,16 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                 },
                 textStyle = textStyle,
                 keyboardOptions = keyboard.copy(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { valueFocus.requestFocus() }),
+                keyboardActions = KeyboardActions(onNext = { typing = true }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(nameFocus).errorMessage(nameError),
             )
-            OutlinedTextField(
-                value = value,
-                onValueChange = { if (!replacing) value = typed(value, it) },
-                label = { Text(stringResource(R.string.variable_value)) },
-                placeholder = { Text(stringResource(R.string.variable_value_hint)) },
-                singleLine = true,
-                isError = valueError != null,
-                supportingText = { SupportingText(valueError) },
-                textStyle = textStyle,
-                keyboardOptions = keyboard.copy(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(valueFocus)
-                    .onFocusChanged { valueFocused = it.isFocused }.errorMessage(valueError),
-            )
+            ExpressionField(entry, valueError, onOpen = { typing = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             if (canKeep) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.variable_present)) },
                     supportingContent = { Text(stringResource(R.string.variable_present_desc)) },
                     trailingContent = { Switch(checked = keepOn, onCheckedChange = null) },
                     modifier = Modifier.toggleable(value = keepOn, role = Role.Switch, onValueChange = { keepOn = it }),
-                )
-            }
-            if (valueFocused) {
-                NameList(
-                    vm, value, fitting = false, onReplace = { replacing = true; value = it },
-                    Modifier.fillMaxWidth().weight(1f), exclude = fullName,
                 )
             }
         }

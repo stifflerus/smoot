@@ -129,6 +129,14 @@ internal val HelpTopics = listOf(
         HelpItem.Paragraph(R.string.help_variables_text),
     ),
     HelpTopic(
+        R.string.help_custom,
+        HelpItem.Paragraph(R.string.help_custom_intro),
+        HelpItem.Paragraph(R.string.help_custom_kinds),
+        HelpItem.Paragraph(R.string.help_custom_base),
+        HelpItem.Paragraph(R.string.help_custom_replace),
+        HelpItem.Paragraph(R.string.help_custom_shared),
+    ),
+    HelpTopic(
         R.string.help_history,
         HelpItem.Paragraph(R.string.help_history_recorded),
         HelpItem.Button(Icons.Filled.History, R.string.help_button_history),

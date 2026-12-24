@@ -15,6 +15,8 @@ import us.stiffler.smoot.core.Compatible
 import us.stiffler.smoot.core.Completer
 import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
+import us.stiffler.smoot.core.CustomCheck
+import us.stiffler.smoot.core.CustomUnit
 import us.stiffler.smoot.core.Database
 import us.stiffler.smoot.core.NumberFormat
 import us.stiffler.smoot.core.UnitCatalog
@@ -46,8 +48,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     private val store = QueryStore(app)
     private val storeLock = Mutex()
 
-    /** Bumped when downloaded data changes, to reload the database. */
+    /** Bumped when downloaded data or [customUnits] change, to reload the database. */
     private var dataVersion by mutableIntStateOf(0)
+
+    /** The user's own units, prefixes, unit lists, functions and tables. Every unit system has them. */
+    val customUnits: List<CustomUnit> get() = custom
+    private val custom = mutableStateListOf<CustomUnit>().apply { addAll(store.loadCustomUnits()) }
 
     /** State of a currency rate download started from Settings. */
     var currencyRefresh by mutableStateOf<CurrencyRefresh>(CurrencyRefresh.Idle)
@@ -167,6 +173,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 compatible = null
                 status = DatabaseStatus.Loading
                 var names: Completer? = null
+                val own = custom.toList()
                 var cpiMonth: java.time.YearMonth? = null
                 val loaded = withContext(engineDispatcher) {
                     val l = Locale.getDefault()
@@ -181,6 +188,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                         cpiFile?.let { put("cpi.units", it) }
                     }
                     val db = Database.loadBundled(locale = "${l.language}_${l.country}", env = env, overrides = overrides)
+                    own.forEach(db::addCustom)
                     names = Completer(db)
                     Units(db, verbose = 2)
                 }
@@ -506,8 +514,42 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (units === u) catalog = read
     }
 
-    suspend fun searchCatalog(from: UnitCatalog, text: String, kinds: Set<UnitCatalog.Kind>): List<UnitCatalog.Match> =
-        withContext(Dispatchers.Default) { from.search(text, kinds) }
+    suspend fun searchCatalog(from: UnitCatalog, text: String, kinds: Set<UnitCatalog.Kind>, custom: Boolean): List<UnitCatalog.Match> =
+        withContext(Dispatchers.Default) { from.search(text, kinds, custom) }
+
+    /** What is right and wrong with [unit], entered in place of [editing] if given. Null while the database is loading. */
+    suspend fun checkCustom(unit: CustomUnit, editing: CustomUnit?): CustomCheck? {
+        val options = EngineOptions.from(settings)
+        val u = units ?: return null
+        return withContext(engineDispatcher) {
+            options.applyTo(u)
+            u.checkCustom(unit, editing)
+        }
+    }
+
+    /** The units of a unit list in the order it needs. */
+    suspend fun largestFirst(list: List<String>): List<String> {
+        val u = units ?: return list
+        return withContext(engineDispatcher) { u.largestFirst(list) }
+    }
+
+    /** Adds [unit], which [checkCustom] has found complete, in place of [editing] if given. Reloads the database with it. */
+    fun saveCustom(unit: CustomUnit, editing: CustomUnit?) {
+        val i = custom.indexOfFirst { it.key == editing?.key }
+        if (i >= 0) custom[i] = unit else custom.add(unit)
+        customChanged()
+    }
+
+    fun removeCustom(unit: CustomUnit) {
+        custom.removeAll { it.key == unit.key }
+        customChanged()
+    }
+
+    private fun customChanged() {
+        dataVersion++
+        val all = custom.toList()
+        viewModelScope.launch { storeLock.withLock { withContext(Dispatchers.IO) { store.saveCustomUnits(all) } } }
+    }
 
     /** All about the [name] of a unit, prefix (with its dash), function or unit list, or null if there is none. */
     suspend fun unitDetails(from: UnitCatalog, name: String): UnitCatalog.Details? {

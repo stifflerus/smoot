@@ -467,6 +467,106 @@ class Database private constructor() {
         if (name.startsWith("_")) units.remove(name)
     }
 
+    // ---------------------------------------------------------------- custom units
+
+    /** All that a name stands for. A prefix is under its name with a dash. */
+    internal class Meaning(val unit: String?, val function: UnitFunction?, val alias: UnitListAlias?, val prefix: String?) {
+        val isEmpty get() = unit == null && function == null && alias == null && prefix == null
+    }
+
+    private val custom = LinkedHashMap<String, CustomUnit>()
+
+    /** The definitions added with [addCustom], by [CustomUnit.key]. */
+    internal val customUnits: Map<String, CustomUnit> get() = custom
+
+    /** What the custom names meant before, for those that meant something. */
+    internal val replaced = HashMap<String, Meaning>()
+
+    private fun meaning(key: String) =
+        if (key.endsWith("-")) Meaning(null, null, null, prefixes[key.dropLast(1)])
+        else Meaning(units[key], functions[key], aliases[key], null)
+
+    private fun setMeaning(key: String, m: Meaning?) {
+        fun <V> set(map: MutableMap<String, V>, name: String, value: V?) { if (value == null) map.remove(name) else map[name] = value }
+        if (key.endsWith("-")) return set(prefixes, key.dropLast(1), m?.prefix)
+        set(units, key, m?.unit)
+        set(functions, key, m?.function)
+        set(aliases, key, m?.alias)
+    }
+
+    /**
+     * Defines [unit], in place of anything of its name. Returns why it can't be, or null. Only its
+     * form is checked: it may use units that don't exist (see [Units.checkCustom]).
+     */
+    fun addCustom(unit: CustomUnit): String? {
+        val c = unit.cleaned()
+        if (c.name.isEmpty()) return "No name"
+        CustomChecker.nameError(c.name, c.kind)?.let { return it }
+        val key = c.key
+        val before = meaning(key)
+        setMeaning(key, null)
+        val known = loadErrors.size
+        val problem = if (define(c)) null else loadErrors.lastOrNull().orEmpty()
+        while (loadErrors.size > known) loadErrors.removeAt(loadErrors.size - 1)
+        if (problem != null) {
+            setMeaning(key, before)
+            return problem
+        }
+        if (key !in custom && !before.isEmpty) replaced[key] = before
+        custom[key] = c
+        return null
+    }
+
+    private fun define(c: CustomUnit): Boolean = when (c.kind) {
+        UnitCatalog.Kind.UNIT -> c.definition.isNotEmpty() && newUnit(c.name, c.definition, 0, CUSTOM, userUnit = false)
+        UnitCatalog.Kind.PREFIX -> c.definition.isNotEmpty() && newPrefix(c.name, c.definition, 0, CUSTOM)
+        UnitCatalog.Kind.UNIT_LIST -> newAlias(c.name, c.list.joinToString(";"), 0, CUSTOM)
+        UnitCatalog.Kind.FUNCTION -> newFunction(
+            "${c.name}(${c.inputs.joinToString(",") { it.first }})",
+            // Only one input can have a unit for the result with it, which is for the inverse.
+            "units=[${c.inputs.joinToString(",") { (_, unit) -> unit.ifEmpty { "1" } }}" +
+                (if (c.inputs.size == 1) ";${c.resultUnit.ifEmpty { "1" }}" else "") + "] ${c.definition}" + if (c.inverse.isEmpty()) "" else " ; ${c.inverse}",
+            0, CUSTOM,
+        )
+        UnitCatalog.Kind.TABLE -> newTable(
+            "${c.name}[${c.resultUnit.ifEmpty { "1" }}]", c.points.joinToString(", ") { (x, y) -> "$x $y" }, 0, CUSTOM,
+        )
+        UnitCatalog.Kind.BUILTIN_FUNCTION -> false
+    }
+
+    /** Removes the custom unit [key], which brings back what it replaced. */
+    fun removeCustom(key: String) {
+        if (custom.remove(key) != null) setMeaning(key, replaced.remove(key))
+    }
+
+    /** Runs [block] with [unit] defined in place of [instead], and then puts everything back. Calls [onError] if it can't be. */
+    internal fun <T> withCustom(unit: CustomUnit, instead: CustomUnit?, onError: (String) -> Nothing, block: () -> T): T {
+        val others = listOfNotNull(instead?.key, unit.key).distinct().mapNotNull { custom[it] }
+        others.forEach { removeCustom(it.key) }
+        try {
+            addCustom(unit)?.let { onError(it) }
+            return block()
+        } finally {
+            removeCustom(unit.key)
+            others.forEach { addCustom(it) }
+        }
+    }
+
+    /**
+     * What the name of [unit] means apart from custom units, on one line: a definition, or for a name
+     * such as `km` its prefix and unit. Null if it is new.
+     */
+    internal fun meaningWithoutCustom(unit: CustomUnit): String? {
+        val key = unit.key
+        val m = if (key in custom) replaced[key] else meaning(key)
+        if (m != null && !m.isEmpty) {
+            return m.unit?.let { if ('!' in it) "" else it.trim() } ?: m.prefix?.trim() ?: m.alias?.definition?.trim()
+                ?: m.function!!.let { f -> f.forward.def?.trim() ?: "table" }
+        }
+        if (unit.kind == UnitCatalog.Kind.PREFIX || key in custom || unit.name.isEmpty()) return null
+        return lookupUnit(key)?.trim()
+    }
+
     // ---------------------------------------------------------------- lookup
 
     /** Longest prefix that begins [s] (plookup). */
@@ -570,7 +670,10 @@ class Database private constructor() {
     private fun reduceUnit(unit: Quantity) {
         irreducible = null
         var ret = DIDREDUCTION
+        var passes = 0
         while (ret and DIDREDUCTION != 0) {
+            // Some loops take a step in each pass, which reduceProduct() doesn't count, and never end in C.
+            if (++passes > MAXPRODUCTREDUCTIONS) throw UnitsException(UnitsError.CIRCULARDEF)
             ret = reduceProduct(unit, false)
             if (ret and REDUCTIONERROR == 0) ret = ret or reduceProduct(unit, true)
             if (ret and REDUCTIONERROR != 0) {
@@ -637,6 +740,8 @@ class Database private constructor() {
     internal var evalDepth = 0
 
     companion object {
+        /** Where a custom unit is said to be, in messages. */
+        private const val CUSTOM = "custom units"
         const val NODIM = "!dimensionless"
         const val NOERROR_KEYWORD = "noerror "
         const val MAX_INCLUDE = 5
