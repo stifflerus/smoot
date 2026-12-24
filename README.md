@@ -23,7 +23,7 @@ engine instead of an FFI/NDK wrapper around the C code:
   (nonlinear units, domains and ranges, piecewise linear tables). The data structures and
   operation order match the C code, so factors round identically.
 - **Output:** `Units.kt` ports `showanswer`, `showdefinition`, `showfunc`, `showunitlist`,
-  conformability errors and `%.8g` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
+  conformability errors and `%.8g`, `%e` and `%f` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
   `-1` (one line), `-s` (strict), `-d` (digits) and `-r` (round unit lists).
 - **Data file directives:** `!locale`, `!var`/`!varnot`, `!set`, `!include`, `!utf8`,
   `!unitlist`, `!message`, `!prompt`. The device locale picks US or British definitions
@@ -36,13 +36,15 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 ## Fidelity testing
 
 `units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.27 binary for
-14,619 queries:
+20,864 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
 - the same corpus again with `-d 1`, `-d 4` and `-d 15` (significant digits), `-1` (one line)
   and `-t` (terse), and with `-r` (round unit lists) except where GNU units crashes because
   everything rounds to zero
+- and in scientific notation (`-e`) and with fixed decimals (`-o %.3f`), at several precisions, with and
+  without `-t` and `-r`
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
 - the definition of every unit, prefix and function name in the data files
 

@@ -7,16 +7,63 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 
+/** How results are written: the conversions of C's printf that GNU units is used with. */
+enum class NumberFormat {
+    /** `%g`, GNU units' default: plain or scientific, whichever is shorter, without trailing zeros. */
+    GENERAL,
+
+    /** `%e`, `units -e`: always scientific, e.g. 1.200e+01. */
+    SCIENTIFIC,
+
+    /** `%f`, `units -o %.3f`: a fixed number of decimals, e.g. 12.000. */
+    FIXED,
+}
+
 /** Number parsing and printing that behave like the C library calls GNU units relies on. */
 object CNumbers {
+
+    /**
+     * Formats [value] as GNU units does with [format]. [digits] counts significant digits, as
+     * `units -d` does, or decimals for [NumberFormat.FIXED].
+     */
+    fun format(value: Double, format: NumberFormat, digits: Int): String = when (format) {
+        NumberFormat.GENERAL -> formatG(value, digits)
+        NumberFormat.SCIENTIFIC -> formatE(value, digits - 1)
+        NumberFormat.FIXED -> formatF(value, digits)
+    }
+
+    /** "nan", "inf" or "-inf" as printf writes them, or null for a finite [value]. */
+    private fun nonFinite(value: Double): String? = when {
+        value.isNaN() -> "nan"
+        value.isInfinite() -> if (value > 0) "inf" else "-inf"
+        else -> null
+    }
+
+    /** Like printf, keeps the sign of a negative number that rounds to zero, and of -0. */
+    private fun sign(value: Double) = if (value < 0 || 1.0 / value < 0) "-" else ""
+
+    /** Formats like C's printf("%.<decimals>e"), rounding as [formatG] does. */
+    fun formatE(value: Double, decimals: Int): String {
+        nonFinite(value)?.let { return it }
+        val d = max(decimals, 0)
+        val bd = BigDecimal(abs(value)).round(MathContext(d + 1, RoundingMode.HALF_EVEN))
+        val zero = bd.signum() == 0
+        val exp = if (zero) 0 else bd.precision() - bd.scale() - 1
+        val digits = if (zero) "0".repeat(d + 1) else bd.unscaledValue().toString().padEnd(d + 1, '0')
+        val mantissa = if (d == 0) digits else digits[0] + "." + digits.substring(1)
+        return sign(value) + mantissa + (if (exp < 0) "e-" else "e+") + abs(exp).toString().padStart(2, '0')
+    }
+
+    /** Formats like C's printf("%.<decimals>f"), rounding as [formatG] does. */
+    fun formatF(value: Double, decimals: Int): String =
+        nonFinite(value) ?: (sign(value) + BigDecimal(abs(value)).setScale(max(decimals, 0), RoundingMode.HALF_EVEN).toPlainString())
 
     /**
      * Formats like C's printf("%.<precision>g"). Rounds the exact binary value half-even,
      * as glibc does.
      */
     fun formatG(value: Double, precision: Int = 8): String {
-        if (value.isNaN()) return "nan"
-        if (value.isInfinite()) return if (value > 0) "inf" else "-inf"
+        nonFinite(value)?.let { return it }
         val p = if (precision <= 0) 1 else precision
         if (value == 0.0) return if (1.0 / value < 0) "-0" else "0"
 
