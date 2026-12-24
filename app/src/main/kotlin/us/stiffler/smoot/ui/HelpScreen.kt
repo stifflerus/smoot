@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
@@ -73,6 +74,8 @@ internal val HelpTopics = listOf(
         HelpItem.Paragraph(R.string.help_finding_typing),
         HelpItem.Paragraph(R.string.help_finding_compatible),
         HelpItem.Paragraph(R.string.help_finding_names),
+        HelpItem.Button(Icons.AutoMirrored.Outlined.MenuBook, R.string.help_button_units),
+        HelpItem.Paragraph(R.string.help_finding_hold),
     ),
     HelpTopic(
         R.string.help_temperature,

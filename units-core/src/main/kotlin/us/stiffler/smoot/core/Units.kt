@@ -297,6 +297,12 @@ class Units(
     fun reducedForm(expr: String): String? =
         processUnitValue(clean(expr), StringBuilder(), Answer.Field.HAVE)?.let { unitString(it) }
 
+    /** What the parameters of the function [name] accept, a line for each, such as "defined for x >= -459.67". */
+    fun parameterNotes(name: String): List<String> {
+        val f = db.function(name) ?: return emptyList()
+        return f.forward.params.flatMap { p -> StringBuilder().also { showParameter(p, it) }.lines().map(String::trim).filter(String::isNotEmpty) }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private val fmtPrecision get() = precision
