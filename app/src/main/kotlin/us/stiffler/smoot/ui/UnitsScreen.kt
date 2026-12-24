@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.outlined.Bookmarks
@@ -313,19 +314,35 @@ private fun QueryFields(
             modifier = Modifier.fillMaxWidth().focusRequester(haveFocus),
         )
         // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
+        // Clear both sits at the end, in line with the fields' own clear buttons. The equal
+        // weights on either side keep Swap centered whether or not it is shown.
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
         ) {
+            Spacer(Modifier.weight(1f))
             FilledTonalIconButton(onClick = onOpenHistory) {
                 Icon(Icons.Filled.History, contentDescription = stringResource(R.string.history))
             }
+            Spacer(Modifier.width(32.dp))
             FilledIconButton(onClick = vm::swap, modifier = Modifier.size(56.dp)) {
                 Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.swap), Modifier.size(28.dp))
             }
+            Spacer(Modifier.width(32.dp))
             FilledTonalIconButton(onClick = onOpenVariables) {
                 Icon(Icons.Outlined.Bookmarks, contentDescription = stringResource(R.string.variables))
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                // With one field filled, that field's own button already clears everything.
+                if (vm.have.isNotEmpty() && vm.want.isNotEmpty()) {
+                    IconButton(onClick = { vm.clearFields(); haveFocus.requestFocus() }) {
+                        Icon(
+                            Icons.Filled.ClearAll,
+                            contentDescription = stringResource(R.string.clear_both),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, // as in the fields
+                        )
+                    }
+                }
             }
         }
         UnitField(

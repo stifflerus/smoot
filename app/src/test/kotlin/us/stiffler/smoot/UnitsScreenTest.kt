@@ -3,6 +3,7 @@ package us.stiffler.smoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasClickAction
@@ -238,6 +239,29 @@ class UnitsScreenTest {
         confirmClearAll()
         rule.waitUntilAtLeastOneExists(hasText("No history yet", substring = true), 10_000)
         rule.onNode(chip("_")).assertDoesNotExist() // clearing the history clears _ too
+    }
+
+    @Test
+    fun clearBothEmptiesBothFieldsAndRecordsTheQueryOnce() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        val clearBoth = rule.onNode(hasContentDescription("Clear both fields"))
+        val swapBefore = rule.onNode(hasContentDescription("Swap")).fetchSemanticsNode().boundsInRoot
+        clearBoth.assertDoesNotExist()
+        haveField().performTextInput("3 ft")
+        clearBoth.assertDoesNotExist() // the field's own button is enough
+        wantField().performTextInput("cm ") // the space keeps the suggestions closed
+        rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
+        assertEquals(swapBefore, rule.onNode(hasContentDescription("Swap")).fetchSemanticsNode().boundsInRoot)
+        rule.onRoot().captureRoboImage("screenshots/19_clear_both.png")
+
+        clearBoth.performClick()
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        assertEquals("", vm().have)
+        assertEquals("", vm().want)
+        haveField().assertIsFocused() // ready for the next query
+        clearBoth.assertDoesNotExist()
+        waitGone("91.44 cm")
+        assertEquals(listOf("3 ft" to "cm"), vm().history.map { it.have to it.want })
     }
 
     @Test

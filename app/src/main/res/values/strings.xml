@@ -6,6 +6,7 @@
     <string name="you_want_hint">Leave blank to see the definition</string>
     <string name="swap">Swap</string>
     <string name="clear">Clear</string>
+    <string name="clear_both">Clear both fields</string>
     <string name="conformable">Compatible units</string>
     <string name="conformable_title">Units compatible with %1$s</string>
     <string name="conformable_none">No compatible units</string>
