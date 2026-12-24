@@ -21,18 +21,37 @@ data class Variable(val name: String, val expression: String)
 
 /**
  * Saves the history, the previous result `_` and the variables in the app's files, so they
- * survive restarts as GNU units' `~/.units_history` does.
+ * survive restarts as GNU units' `~/.units_history` does. Each unit system has its own files.
  */
 class QueryStore(context: Context) {
-    private val historyFile = AtomicFile(File(context.filesDir, "history.json"))
-    private val variablesFile = AtomicFile(File(context.filesDir, "variables.json"))
+    private val dir = context.filesDir
+
+    private fun historyFile(system: UnitSystem) = AtomicFile(File(dir, "history-${system.value}.json"))
+    private fun variablesFile(system: UnitSystem) = AtomicFile(File(dir, "variables-${system.value}.json"))
 
     class History(val entries: List<HistoryEntry>, val previous: String?)
 
-    class Variables(val system: String?, val variables: List<Variable>)
+    /**
+     * Earlier versions kept one history and one set of variables. Hands them to [selected], the
+     * unit system in use when the app was updated (the variables' file names its own system).
+     */
+    fun migrate(selected: UnitSystem) {
+        val history = AtomicFile(File(dir, "history.json"))
+        if (read(history) != null) move(history, historyFile(selected))
+        val variables = AtomicFile(File(dir, "variables.json"))
+        read(variables)?.let { o ->
+            val system = UnitSystem.entries.firstOrNull { it.value == o.optString("system") } ?: selected
+            move(variables, variablesFile(system))
+        }
+    }
 
-    fun loadHistory(): History {
-        val o = read(historyFile) ?: return History(emptyList(), null)
+    /** Renames, so nothing is lost if the app stops halfway; never replaces a file already there. */
+    private fun move(from: AtomicFile, to: AtomicFile) {
+        if (!to.baseFile.exists()) from.baseFile.renameTo(to.baseFile)
+    }
+
+    fun loadHistory(system: UnitSystem): History {
+        val o = read(historyFile(system)) ?: return History(emptyList(), null)
         val list = o.optJSONArray("entries") ?: JSONArray()
         val entries = (0 until list.length()).mapNotNull { i ->
             list.optJSONObject(i)?.let { HistoryEntry(it.optString("have"), it.optString("want"), it.optString("result")) }
@@ -40,25 +59,24 @@ class QueryStore(context: Context) {
         return History(entries, o.optString("previous").ifEmpty { null })
     }
 
-    fun saveHistory(entries: List<HistoryEntry>, previous: String?) {
+    fun saveHistory(system: UnitSystem, entries: List<HistoryEntry>, previous: String?) {
         val list = JSONArray()
         for (e in entries) list.put(JSONObject().put("have", e.have).put("want", e.want).put("result", e.result))
-        write(historyFile, JSONObject().put("entries", list).apply { if (previous != null) put("previous", previous) })
+        write(historyFile(system), JSONObject().put("entries", list).apply { if (previous != null) put("previous", previous) })
     }
 
-    fun loadVariables(): Variables {
-        val o = read(variablesFile) ?: return Variables(null, emptyList())
+    fun loadVariables(system: UnitSystem): List<Variable> {
+        val o = read(variablesFile(system)) ?: return emptyList()
         val list = o.optJSONArray("variables") ?: JSONArray()
-        val vars = (0 until list.length()).mapNotNull { i ->
+        return (0 until list.length()).mapNotNull { i ->
             list.optJSONObject(i)?.let { Variable(it.optString("name"), it.optString("expression")) }
         }
-        return Variables(o.optString("system").ifEmpty { null }, vars)
     }
 
-    fun saveVariables(system: String, variables: List<Variable>) {
+    fun saveVariables(system: UnitSystem, variables: List<Variable>) {
         val list = JSONArray()
         for (v in variables) list.put(JSONObject().put("name", v.name).put("expression", v.expression))
-        write(variablesFile, JSONObject().put("system", system).put("variables", list))
+        write(variablesFile(system), JSONObject().put("variables", list))
     }
 
     private fun read(file: AtomicFile): JSONObject? = try {

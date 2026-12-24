@@ -408,23 +408,87 @@ class UnitsScreenTest {
     }
 
     @Test
-    fun changingTheUnitSystemClearsVariablesButKeepsHistory() {
-        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+    fun eachUnitSystemKeepsItsOwnHistoryAndVariables() {
+        fun switchTo(system: UnitSystem) {
+            rule.runOnUiThread { vm().settings.updateUnitSystem(system) }
+            waitReady(system)
+        }
+        fun assertRecords(history: List<HistoryEntry>, variables: List<Variable>) = rule.runOnUiThread {
+            assertEquals(history, vm().history.toList())
+            assertEquals(variables, vm().variables.toList())
+        }
+        fun save(name: String, expression: String) {
+            rule.runOnUiThread { vm().saveVariable(name, expression) }
+            rule.waitUntilAtLeastOneExists(chip(name), 10_000)
+        }
+        waitReady(UnitSystem.DEFAULT)
         haveField().performTextInput("3 ft")
         rule.waitUntilAtLeastOneExists(hasText("definition"), 10_000)
-        rule.onNode(hasContentDescription("Save as variable")).performClick()
-        rule.onNode(hasText("Name")).performTextInput("len")
-        rule.onNode(hasText("Save") and hasClickAction()).performClick()
-        rule.waitUntilAtLeastOneExists(chip("_len"), 10_000)
+        save("_len", "3 ft")
         rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000) // saving recorded the query
+        val siHistory = listOf(HistoryEntry("3 ft", "", "0.9144 m"))
+        val siVariables = listOf(Variable("_len", "3 ft"))
+        assertRecords(siHistory, siVariables)
 
-        rule.runOnUiThread { vm().settings.updateUnitSystem(UnitSystem.GAUSSIAN) }
-        rule.waitUntil(10_000) { rule.onAllNodes(chip("_len")).fetchSemanticsNodes().isEmpty() }
-        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000) // as units -u gaussian shows 0.9144 m
-        restart()
-        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000)
+        // Another system starts empty, and `_len` isn't defined there.
+        switchTo(UnitSystem.GAUSSIAN)
+        assertRecords(emptyList(), emptyList())
         rule.onNode(chip("_len")).assertDoesNotExist()
+        rule.onNode(previousChip("0.9144 m")).assertDoesNotExist()
+
+        // The query still in the fields is recorded here too, with this system's result.
+        rule.waitUntilAtLeastOneExists(hasText("91.44 sqrt_cm^2"), 10_000)
+        save("_len", "5 cm")
+        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000)
+        val gaussHistory = listOf(HistoryEntry("3 ft", "", "91.44 sqrt_cm^2"))
+        val gaussVariables = listOf(Variable("_len", "5 cm"))
+        assertRecords(gaussHistory, gaussVariables)
+
+        // Passing through a system records nothing in it.
+        switchTo(UnitSystem.PLANCK)
+        rule.waitUntil(10_000) { vm().result != null }
+        assertRecords(emptyList(), emptyList())
+
+        // Back in SI everything is as it was, and the engine uses SI's `_` and `_len`.
+        switchTo(UnitSystem.DEFAULT)
+        assertRecords(siHistory, siVariables)
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        haveField().performTextReplacement("_len + _")
+        wantField().performTextReplacement("ft")
+        rule.waitUntilAtLeastOneExists(hasText("6 ft"), 10_000)
+
+        // Clearing one system's records leaves the other's, also after a restart.
+        rule.runOnUiThread { vm().clearFields() }
+        rule.waitUntil(10_000) { vm().history.size == 2 }
+        rule.runOnUiThread { vm().clearHistory(); vm().clearVariables() }
+        rule.waitForIdle()
+        switchTo(UnitSystem.GAUSSIAN)
+        restart()
+        waitReady(UnitSystem.GAUSSIAN)
+        assertRecords(gaussHistory, gaussVariables)
+        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000)
+        switchTo(UnitSystem.DEFAULT)
+        assertRecords(emptyList(), emptyList())
     }
+
+    /** A query recorded just before the switch goes to the system it was made in. */
+    @Test
+    fun switchingRightAfterRecordingKeepsTheQueryInItsSystem() {
+        waitReady(UnitSystem.DEFAULT)
+        haveField().performTextInput("3 ft")
+        rule.runOnUiThread {
+            vm().freeze()
+            vm().settings.updateUnitSystem(UnitSystem.GAUSSIAN)
+        }
+        waitReady(UnitSystem.GAUSSIAN)
+        rule.runOnUiThread { assertEquals(emptyList<HistoryEntry>(), vm().history.toList()) }
+        rule.runOnUiThread { vm().settings.updateUnitSystem(UnitSystem.DEFAULT) }
+        waitReady(UnitSystem.DEFAULT)
+        rule.runOnUiThread { assertEquals(listOf(HistoryEntry("3 ft", "", "0.9144 m")), vm().history.toList()) }
+    }
+
+    private fun waitReady(system: UnitSystem) =
+        rule.waitUntil(10_000) { (vm().status as? DatabaseStatus.Ready)?.system == system }
 
     /** Waits for the open page's field to hold exactly [text]. */
     private fun waitForEditor(text: String) = rule.waitUntilAtLeastOneExists(

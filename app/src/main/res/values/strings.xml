@@ -50,7 +50,7 @@
     <string name="show_reciprocal_summary">The second line, e.g. (1 / 0.010936133) cm.</string>
     <string name="show_reciprocal_disabled">Not shown with Number only</string>
     <string name="system_title">Unit system</string>
-    <string name="system_summary">Changes how electromagnetic and fundamental units are defined. Changing it reloads the database and clears your variables.</string>
+    <string name="system_summary">Changes how electromagnetic and fundamental units are defined. Changing it reloads the database. Each system keeps its own history and variables.</string>
     <string name="system_active">%1$s units</string>
     <string name="system_si">SI</string>
     <string name="system_si_desc">International System of Units (default)</string>
