@@ -620,20 +620,29 @@ private fun ReferenceChips(
     onCopy: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (previous != null) {
-            item(key = "_") {
-                // `_` is the previous result, as in GNU units; the menu says which query it came from.
-                val from = previousQuery?.let { if (it.want.isEmpty()) it.have else "${it.have} → ${it.want}" }
-                NameChip(
-                    "_", "_ = $previous", from,
-                    onInsert = { onInsert("_") }, onCopy = { onCopy(previous) }, onDelete = null,
-                    value = previous,
-                )
+    // GNU units calls these runtime variables, `_` included ("the special variable '_'").
+    Column {
+        Text(
+            stringResource(R.string.variables),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (previous != null) {
+                item(key = "_") {
+                    // `_` is the previous result, as in GNU units; the menu says which query it came from.
+                    val from = previousQuery?.let { if (it.want.isEmpty()) it.have else "${it.have} → ${it.want}" }
+                    NameChip(
+                        "_", "_ = $previous", from,
+                        onInsert = { onInsert("_") }, onCopy = { onCopy(previous) }, onDelete = null,
+                        value = previous,
+                    )
+                }
             }
-        }
-        items(variables, key = { it.name }) { v ->
-            NameChip(v.name, "${v.name} = ${v.expression}", null, onInsert = { onInsert(v.name) }, onCopy = { onCopy(v.expression) }, onDelete = { onDelete(v.name) })
+            items(variables, key = { it.name }) { v ->
+                NameChip(v.name, "${v.name} = ${v.expression}", null, onInsert = { onInsert(v.name) }, onCopy = { onCopy(v.expression) }, onDelete = { onDelete(v.name) })
+            }
         }
     }
 }

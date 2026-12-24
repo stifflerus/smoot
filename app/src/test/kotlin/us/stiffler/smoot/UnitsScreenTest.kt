@@ -188,6 +188,9 @@ class UnitsScreenTest {
         // Emptying a field starts a new query: the old one is recorded and becomes _.
         rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
         rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
+        // The chip row has a heading; the History and Variables buttons are icons, so it is the only text.
+        val heading = rule.onNode(hasText("Variables")).fetchSemanticsNode().boundsInRoot
+        assertTrue(heading.bottom <= rule.onNode(chip("_")).fetchSemanticsNode().boundsInRoot.top)
 
         // _ is that query's "You have" value, as in GNU units.
         haveField().performTextReplacement("2 _")
