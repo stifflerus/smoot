@@ -820,6 +820,23 @@ class UnitsScreenTest {
         rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
     }
 
+    /** A built-in function comes with parentheses, and typing the closing one doesn't double it. */
+    @Test
+    fun insertsBuiltInFunctionsWithParentheses() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().open()
+        haveField().editor.performTextInput("sqr")
+        rule.waitUntilAtLeastOneExists(suggestion("sqrt", "square root"), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/46_builtin_function.png")
+        rule.onNode(suggestion("sqrt", "square root")).performClick()
+        waitForEditor("sqrt()")
+        haveField().editor.performTextInput("9 m^2")
+        waitForEditor("sqrt(9 m^2)")
+        haveField().editor.performTextInput(")")
+        haveField().editor.performTextInput(" + 1 m")
+        waitForEditor("sqrt(9 m^2) + 1 m")
+    }
+
     /** Variables can be put into an expression without leaving the page. */
     @Test
     fun insertsVariablesWhileTyping() {

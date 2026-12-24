@@ -365,7 +365,7 @@ private fun FieldPage(
             val next = isHave && vm.want.isBlank()
             OutlinedTextField(
                 value = value,
-                onValueChange = { if (!closed && !replacing) change(it) },
+                onValueChange = { if (!closed && !replacing) change(typed(value, it)) },
                 placeholder = { Text(stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint)) },
                 singleLine = true,
                 isError = error != null,
@@ -393,7 +393,7 @@ private fun FieldPage(
  * It holds the names starting with or containing the word at the cursor, variables first. With
  * [fitting], for "You want", units that fit "You have" come before the others, and all of them are
  * listed while the field is empty. Picking a name replaces only that word, followed by a space,
- * which ends the word and so clears the list. Between words, `_` and the variables are in one line
+ * which ends the word and so clears the list, or for a built-in function by parentheses. Between words, `_` and the variables are in one line
  * at the top. [exclude] is a variable to leave out: the one whose value is being typed.
  */
 @Composable
@@ -472,6 +472,14 @@ internal fun NameList(
     }
 }
 
+/** The field after an edit from [old] to [new], where typing a `)` that is already there steps over it. */
+internal fun typed(old: TextFieldValue, new: TextFieldValue): TextFieldValue =
+    if (old.selection.collapsed && Completer.closesTwice(old.text, old.selection.start, new.text)) {
+        old.copy(selection = TextRange(old.selection.start + 1), composition = null)
+    } else {
+        new
+    }
+
 /** True if [word], being typed, is the start of the variable [name], with or without its underscore. */
 private fun matchesVariable(name: String, word: String) =
     name.startsWith(word, ignoreCase = true) || name.drop(1).startsWith(word, ignoreCase = true)
@@ -506,7 +514,7 @@ internal fun NameRow(name: String, definition: String, kind: String?, onClick: (
 private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
     Completer.Kind.UNIT -> null
     Completer.Kind.PREFIX -> R.string.kind_prefix
-    Completer.Kind.FUNCTION -> R.string.kind_function
+    Completer.Kind.FUNCTION, Completer.Kind.BUILTIN_FUNCTION -> R.string.kind_function
     Completer.Kind.UNIT_LIST -> R.string.kind_unit_list
 }
 

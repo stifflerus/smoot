@@ -212,7 +212,7 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
             )
             OutlinedTextField(
                 value = value,
-                onValueChange = { if (!replacing) value = it },
+                onValueChange = { if (!replacing) value = typed(value, it) },
                 label = { Text(stringResource(R.string.variable_value)) },
                 placeholder = { Text(stringResource(R.string.variable_value_hint)) },
                 singleLine = true,
