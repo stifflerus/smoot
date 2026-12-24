@@ -113,7 +113,7 @@ class UnitsScreenTest {
 
         haveField().performTextReplacement("3 kg")
         wantField().performTextReplacement("m")
-        rule.waitUntilAtLeastOneExists(hasText("Conformability error: kg vs m"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("kg vs m"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/04_conformability.png")
 
         haveField().performTextReplacement("furlong")
@@ -127,15 +127,16 @@ class UnitsScreenTest {
         back()
         rule.waitUntilAtLeastOneExists(hasText("6.5194109e-15 parsec", substring = true), 10_000)
 
-        // An error appears under the field without changing its height or moving what follows.
+        // An error takes the place of the result, without moving the fields.
         val haveBefore = haveField().fetchSemanticsNode().boundsInRoot
         val wantBefore = wantField().fetchSemanticsNode().boundsInRoot
         haveField().performTextReplacement("3 ft +")
         rule.waitUntilAtLeastOneExists(hasText("Parse error (at character 6)"), 10_000)
         assertEquals(haveBefore, haveField().fetchSemanticsNode().boundsInRoot)
         assertEquals(wantBefore, wantField().fetchSemanticsNode().boundsInRoot)
-        // The error is shown once, under the field, not again in a result card.
-        rule.onNode(hasText("Error in", substring = true)).assertDoesNotExist()
+        rule.onNode(hasText("Error in “You have”")).assertExists()
+        rule.onNode(hasContentDescription("Copy")).assertDoesNotExist()
+        rule.onNode(hasText("Error in '", substring = true)).assertDoesNotExist()
         rule.onRoot().captureRoboImage("screenshots/05_parse_error.png")
     }
 
@@ -325,7 +326,7 @@ class UnitsScreenTest {
         waitForResult("914.4 mm")
         wantField().editor.performTextInput("^2")
         back()
-        rule.waitUntilAtLeastOneExists(hasText("Conformability error: m vs m^2"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("m vs m^2"), 10_000)
         assertEquals(2, history().size)
     }
 
@@ -412,6 +413,75 @@ class UnitsScreenTest {
         haveField().performTextReplacement("_p")
         wantField().performTextReplacement("m")
         rule.waitUntil(10_000) { history().first() == HistoryEntry("_p", "m", "10 m") }
+    }
+
+    /** Every error is readable in full on the entry pages, and none moves the list below it. */
+    @Test
+    fun errorsWrapInTheRoomKeptForThem() = checkErrorsWrap("41_error_wraps")
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun errorsWrapInTheRoomKeptForThemOnASmallPhone() = checkErrorsWrap("42_error_wraps_small")
+
+    /** Where the list of units starts, on an entry page. */
+    private fun listTop() = rule.onNode(hasScrollToNodeAction()).fetchSemanticsNode().boundsInRoot.top
+
+    private fun checkErrorsWrap(screenshot: String) {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().open()
+        val before = listTop()
+        for ((text, error) in listOf(
+            "3 ft +" to "Parse error (at character 6)",
+            "1 meter + 1 s" to "Invalid sum or difference of non-conformable units (at character 13)",
+            "meter23" to "Unit name ends with a digit other than 0 or 1 without preceding '_'",
+            "2^m + 1" to "Exponent not dimensionless",
+        )) {
+            haveField().editor.performTextReplacement(text)
+            rule.waitUntilAtLeastOneExists(hasText(error, substring = true), 10_000)
+            assertEquals(text, before, listTop())
+            if (error.startsWith("Invalid")) rule.onRoot().captureRoboImage("screenshots/$screenshot.png")
+        }
+        back()
+        haveField().performTextReplacement("newton meter / ampere second")
+        wantField().open()
+        wantField().editor.performTextReplacement("kg / mol candela")
+        rule.waitUntilAtLeastOneExists(hasText("Conformability error: kg m^2 / A s^3 vs kg / cd mol"), 10_000)
+        assertEquals(before, listTop())
+    }
+
+    /** Large text needs more than two lines: they are added, not cut off. */
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi", fontScale = 2f)
+    fun errorsAreNotCutOffInLargeText() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().open()
+        haveField().editor.performTextReplacement("1 meter") // the hint in an empty field wraps too
+        rule.waitForIdle()
+        val before = listTop()
+        haveField().editor.performTextReplacement("1 meter + 1 s")
+        rule.waitUntilAtLeastOneExists(hasText("(at character 13)", substring = true), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/43_error_large_text.png")
+        assertTrue(listTop() > before)
+        back()
+        rule.onRoot().captureRoboImage("screenshots/44_error_large_text_main.png")
+    }
+
+    /** Errors of several lines, from unit lists and functions, have the details below on the main screen. */
+    @Test
+    fun errorDetailsShowAsNotes() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("3 m")
+        wantField().open()
+        wantField().editor.performTextInput("tempF")
+        val message = "Conformability error: conversion requires dimensions of 'K'"
+        rule.waitUntilAtLeastOneExists(hasText(message), 10_000)
+        rule.onNode(hasText("K = 1 K")).assertDoesNotExist()
+        back()
+        rule.waitUntilAtLeastOneExists(hasText(message), 10_000)
+        rule.onNode(hasText("Error in “You want”")).assertExists()
+        rule.onNode(hasText("3 m = 3 m")).assertExists()
+        rule.onNode(hasText("K = 1 K")).assertExists()
+        rule.onRoot().captureRoboImage("screenshots/45_error_details.png")
     }
 
     @Test
@@ -896,7 +966,7 @@ class UnitsScreenTest {
         // Terse mode is strict: no reciprocal conversions, as with units -t.
         haveField().performTextReplacement("Hz")
         wantField().performTextReplacement("s")
-        rule.waitUntilAtLeastOneExists(hasText("Conformability error: 1 / s vs s"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("1 / s vs s"), 10_000)
 
         val saved = AppSettings(rule.activity)
         assertEquals(ResultStyle.NUMBER_ONLY, saved.resultStyle)
