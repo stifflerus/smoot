@@ -2,6 +2,7 @@ package us.stiffler.smoot.ui
 
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -529,9 +530,9 @@ private fun SupportingLine(error: ResultView?) {
 
 private fun errorMessage(r: ResultView): String = when (r.kind) {
     Answer.Kind.CONFORMABILITY_ERROR -> {
-        // details hold the reduced forms of both sides, e.g. "3 kg" and "1 m"; drop the numbers.
+        // notes hold the reduced forms of both sides, e.g. "3 kg" and "1 m"; drop the numbers.
         // A pure denominator keeps its 1: "1 / s" stays "1 / s", not "/ s".
-        val dims = r.details.map { d ->
+        val dims = r.notes.map { d ->
             val units = d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d
             if (units.startsWith("/")) "1 $units" else units
         }
@@ -636,16 +637,28 @@ private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit) {
     }
 }
 
+/** The name of a kind of result, shown above every one, or null for errors, which have no card. */
+@StringRes
+private fun resultType(kind: Answer.Kind): Int? = when (kind) {
+    Answer.Kind.CONVERSION -> R.string.result_conversion
+    Answer.Kind.RECIPROCAL -> R.string.result_reciprocal
+    Answer.Kind.FUNCTION -> R.string.result_nonlinear
+    Answer.Kind.UNIT_LIST -> R.string.result_unit_list
+    Answer.Kind.DEFINITION -> R.string.result_definition
+    // Variables are defined on their own screen, never by a query.
+    Answer.Kind.VARIABLE, Answer.Kind.CONFORMABILITY_ERROR, Answer.Kind.ERROR -> null
+}
+
 @Composable
 private fun ResultCard(r: ResultView, onCopy: (String) -> Unit) {
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                r.label?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                resultType(r.kind)?.let {
+                    Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 Text(r.headline, style = MaterialTheme.typography.headlineSmall)
-                for (line in r.details) {
+                for (line in listOfNotNull(r.inverse) + r.notes) {
                     Text(
                         line,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),

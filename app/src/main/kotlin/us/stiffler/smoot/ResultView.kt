@@ -3,8 +3,10 @@ package us.stiffler.smoot
 import us.stiffler.smoot.core.Answer
 
 /**
- * An [Answer] arranged for display: a prominent [headline] (e.g. "91.44 cm"), optional
- * [details] lines, and the original GNU units text for copying.
+ * An [Answer] arranged for display. Every result has the same parts, from top to bottom: its
+ * [kind], a prominent [headline] (e.g. "91.44 cm"), which is also what Copy copies, the [inverse]
+ * (e.g. "(1 / 0.010936133) cm") if there is one, and [notes], such as how a list was rounded or
+ * how a unit is defined.
  *
  * In the Full style the engine runs at verbosity 2 (`units -v`), whose lines read
  * "3 ft = 91.44 cm"; the part after the "have =" prefix becomes the headline. In the Number
@@ -13,8 +15,9 @@ import us.stiffler.smoot.core.Answer
 data class ResultView(
     val kind: Answer.Kind,
     val headline: String,
-    val details: List<String>,
-    val label: String?,
+    val inverse: String?,
+    /** For a conformability error: the reduced forms of both sides. */
+    val notes: List<String>,
     val fullText: String,
     val errorField: Answer.Field?,
     val errorPosition: Int,
@@ -24,6 +27,7 @@ data class ResultView(
     companion object {
         private const val DEFINITION = "Definition: "
         private val ROUNDED = Regex(""" \((rounded (?:up|down) to nearest .*)\)$""")
+        private val PRECISION_LIMIT = Regex(""" \((at 15-digit precision limit)\)""")
 
         fun from(have: String, a: Answer): ResultView {
             val lines = a.text.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -40,41 +44,43 @@ data class ResultView(
                     ResultView(
                         a.kind,
                         headline = afterEquals(body.getOrElse(0) { "" }),
-                        details = body.drop(1).map { afterEquals(it) },
-                        label = if (a.kind == Answer.Kind.RECIPROCAL) "reciprocal conversion" else null,
+                        inverse = body.getOrNull(1)?.let(::afterEquals),
+                        notes = emptyList(),
                         fullText = a.text, errorField = null, errorPosition = -1,
                     )
                 }
                 Answer.Kind.UNIT_LIST -> {
-                    // "5 ft + 7 in (rounded up to nearest in)": the note goes under the result, so
-                    // that copying the result gives an expression.
+                    // "5 ft + 7 in (rounded up to nearest in)": notes go under the result, so that
+                    // copying the result gives an expression. The precision limit can be noted
+                    // after several of the units, and is shown once.
                     val line = afterEquals(lines.getOrElse(0) { "" })
-                    val note = ROUNDED.find(line)
+                    val notes = listOfNotNull(ROUNDED.find(line), PRECISION_LIMIT.find(line))
+                        .map { it.groupValues[1].replaceFirstChar(Char::uppercaseChar) }
                     ResultView(
-                        a.kind, if (note != null) line.substring(0, note.range.first) else line,
-                        listOfNotNull(note?.groupValues?.get(1)) + lines.drop(1), null, a.text, null, -1,
+                        a.kind, line.replace(ROUNDED, "").replace(PRECISION_LIMIT, ""), null,
+                        notes + lines.drop(1), a.text, null, -1,
                     )
                 }
                 Answer.Kind.FUNCTION -> ResultView(
-                    a.kind, afterEquals(lines.getOrElse(0) { "" }), lines.drop(1), null, a.text, null, -1,
+                    a.kind, afterEquals(lines.getOrElse(0) { "" }), null, lines.drop(1), a.text, null, -1,
                 )
                 Answer.Kind.DEFINITION -> {
                     val first = lines.getOrElse(0) { "" }.removePrefix(DEFINITION)
                     val parts = first.split(" = ")
                     if (lines.size == 1 && parts.size > 1) {
                         // "newton = kg m / s^2 = 1 kg m / s^2": show the reduced form big.
-                        ResultView(a.kind, parts.last(), listOf(parts.dropLast(1).joinToString(" = ")), "definition", a.text, null, -1)
+                        ResultView(a.kind, parts.last(), null, listOf(parts.dropLast(1).joinToString(" = ")), a.text, null, -1)
                     } else {
-                        ResultView(a.kind, first, lines.drop(1), "definition", a.text, null, -1)
+                        ResultView(a.kind, first, null, lines.drop(1), a.text, null, -1)
                     }
                 }
-                Answer.Kind.VARIABLE -> ResultView(a.kind, lines.firstOrNull() ?: "", emptyList(), "variable", a.text, null, -1)
+                Answer.Kind.VARIABLE -> ResultView(a.kind, lines.firstOrNull() ?: "", null, emptyList(), a.text, null, -1)
                 Answer.Kind.CONFORMABILITY_ERROR -> ResultView(
-                    a.kind, lines.firstOrNull() ?: "conformability error", lines.drop(1).map { afterEquals(it) },
-                    null, a.text, Answer.Field.WANT, -1,
+                    a.kind, lines.firstOrNull() ?: "conformability error", null, lines.drop(1).map { afterEquals(it) },
+                    a.text, Answer.Field.WANT, -1,
                 )
                 Answer.Kind.ERROR -> ResultView(
-                    a.kind, lines.joinToString("\n"), emptyList(), null, a.text, a.errorField, a.errorPosition,
+                    a.kind, lines.joinToString("\n"), null, emptyList(), a.text, a.errorField, a.errorPosition,
                 )
             }
         }

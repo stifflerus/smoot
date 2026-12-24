@@ -10,7 +10,7 @@ import androidx.core.content.edit
 
 /** How results are printed. */
 enum class ResultStyle {
-    /** `units -v`: "91.44 cm" with the reciprocal line under it. */
+    /** `units -v`: "91.44 cm" with its inverse under it. */
     FULL,
 
     /** `units -t`: just the number, e.g. "91.44"; no reciprocal conversions. */
@@ -65,8 +65,8 @@ class AppSettings(context: Context) {
     )
         private set
 
-    /** Show the second, reciprocal line of a conversion (off is `units -1`). Full style only. */
-    var showReciprocal by mutableStateOf(prefs.getBoolean(KEY_RECIPROCAL, true))
+    /** Show the second line of a conversion, its inverse (off is `units -1`). Full style only. */
+    var showInverse by mutableStateOf(prefs.getBoolean(KEY_INVERSE, true))
         private set
 
     fun updateResultStyle(value: ResultStyle) {
@@ -74,9 +74,9 @@ class AppSettings(context: Context) {
         prefs.edit { putString(KEY_STYLE, value.name) }
     }
 
-    fun updateShowReciprocal(value: Boolean) {
-        showReciprocal = value
-        prefs.edit { putBoolean(KEY_RECIPROCAL, value) }
+    fun updateShowInverse(value: Boolean) {
+        showInverse = value
+        prefs.edit { putBoolean(KEY_INVERSE, value) }
     }
 
     /** The unit system the database is loaded with. Changing it reloads the database. */
@@ -99,7 +99,7 @@ class AppSettings(context: Context) {
         private const val KEY_DIGITS = "digits"
         private const val KEY_ROUND_LISTS = "round_lists"
         private const val KEY_STYLE = "result_style"
-        private const val KEY_RECIPROCAL = "show_reciprocal"
+        private const val KEY_INVERSE = "show_reciprocal"
         private const val KEY_SYSTEM = "unit_system"
     }
 }
