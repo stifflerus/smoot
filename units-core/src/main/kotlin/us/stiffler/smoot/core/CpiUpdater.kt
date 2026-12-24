@@ -39,7 +39,7 @@ object CpiUpdater {
 
     /**
      * Reads one BLS reply: its monthly values in reply order (newest first). Annual averages
-     * and other non-monthly periods are skipped, as units_cur does. Throws [FormatException]
+     * and other non-monthly periods, and months without a number, are skipped, as units_cur does. Throws [FormatException]
      * when BLS refused the request (e.g. over the daily limit) or the reply is unexpected.
      */
     fun parse(json: String): List<Point> {
@@ -63,6 +63,9 @@ object CpiUpdater {
                 val m = item as? Map<*, *> ?: continue
                 val period = m["period"] as? String ?: continue
                 if (!(period >= "M01" && period <= "M12")) continue
+                // Months BLS has no value for (written "-", e.g. October 2025, not collected
+                // during the 2025 government shutdown) are skipped, as units_cur 2.25 does.
+                if (!Json.pyValidFloat(m["value"])) continue
                 val year = (m["year"] as? String)?.toIntOrNull() ?: throw FormatException("Bad year in BLS reply")
                 val month = period.substring(1).toIntOrNull() ?: throw FormatException("Bad period in BLS reply")
                 // Python: int(year) + int(month)/12

@@ -51,7 +51,7 @@ class CpiRepository(context: Context) {
         } catch (e: CpiUpdater.FormatException) {
             Outcome.Failed(e.message ?: "Unexpected reply")
         } catch (e: java.io.IOException) {
-            Outcome.Failed("No connection to the BLS (${e.javaClass.simpleName})")
+            Outcome.Failed("BLS: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 

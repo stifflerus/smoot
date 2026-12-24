@@ -133,9 +133,12 @@
        "year": "2025",
        "period": "M10",
        "periodName": "October",
-       "value": "322.319",
+       "value": "-",
        "footnotes": [
-        {}
+        {
+         "code": "X",
+         "text": "Data unavailable due to the 2025 lapse in appropriations."
+        }
        ]
       },
       {

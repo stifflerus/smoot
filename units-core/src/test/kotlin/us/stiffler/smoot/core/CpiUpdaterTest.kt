@@ -11,7 +11,10 @@ import kotlin.test.assertTrue
 class CpiUpdaterTest {
     private fun resource(name: String) = javaClass.getResourceAsStream("/$name")!!.readBytes().toString(Charsets.UTF_8)
 
-    /** BLS replies by "start-end" window: the bundled index through January 2024, then made-up months to November 2026. */
+    /**
+     * BLS replies by "start-end" window: the bundled index through January 2024, then made-up
+     * months to November 2026, with October 2025 unavailable ("-") as in the real data.
+     */
     private val replies = Json.parse(resource("bls-cpi-replies.json")) as Map<*, *>
 
     private fun replyText(window: Pair<Int, Int>): String = toJson(replies["${window.first}-${window.second}"])
@@ -42,7 +45,12 @@ class CpiUpdaterTest {
         )
     }
 
-    /** units_cur-cpi.units is what units_cur wrote with its BLS requests stubbed to serve bls-cpi-replies.json. */
+    /**
+     * units_cur-cpi.units is what units_cur wrote with its BLS requests stubbed to serve
+     * bls-cpi-replies.json. units_cur 2.23 copies "-" into the table, which units can't load;
+     * 2.25 skips it ("units_cur now ignores invalid CPI data"). The reference comes from 2.23
+     * with that check added: `if not validfloat(value): continue`.
+     */
     @Test fun generatesTheSameFileAsUnitsCur() {
         val pages = CpiUpdater.windows(2026).map { CpiUpdater.parse(replyText(it)) }
         val generated = CpiUpdater.generate(pages, "2026-12-24")
@@ -67,6 +75,10 @@ class CpiUpdaterTest {
         val points = CpiUpdater.parse(replyText(2007 to 2016))
         assertEquals(120, points.size) // the M13 annual average is skipped
         assertEquals("2017.0", Json.pyRepr(points.first().year)) // December 2016
+        // October 2025 has no value: skipped, so the table goes from September to November.
+        val recent = CpiUpdater.parse(replyText(2017 to 2026)).map { Json.pyRepr(it.year) }
+        assertTrue("2025.8333333333333" !in recent)
+        assertTrue("2025.75" in recent && "2025.9166666666667" in recent)
         assertEquals(
             "Exceeded daily threshold for BLS requests",
             assertFailsWith<CpiUpdater.FormatException> { CpiUpdater.parse("""{"status":"REQUEST_NOT_PROCESSED","message":[]}""") }.message,
