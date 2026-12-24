@@ -572,7 +572,9 @@ internal fun TooltipIconButton(icon: ImageVector, name: String, onClick: () -> U
         tooltip = { PlainTooltip { Text(name) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick) { Icon(icon, contentDescription = name) }
+        IconButton(onClick = onClick) {
+            Icon(icon, contentDescription = name, tint = MaterialTheme.colorScheme.onSurfaceVariant) // as in the fields
+        }
     }
 }
 
