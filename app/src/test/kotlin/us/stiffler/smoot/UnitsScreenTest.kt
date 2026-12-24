@@ -255,6 +255,11 @@ class UnitsScreenTest {
         assertEquals(swapBefore, rule.onNode(hasContentDescription("Swap")).fetchSemanticsNode().boundsInRoot)
         rule.onRoot().captureRoboImage("screenshots/19_clear_both.png")
 
+        // Holding it shows its name and clears nothing.
+        clearBoth.performTouchInput { longClick() }
+        rule.waitUntilAtLeastOneExists(hasText("Clear both fields"), 10_000)
+        assertEquals("3 ft", vm().have)
+
         clearBoth.performClick()
         rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
         assertEquals("", vm().have)

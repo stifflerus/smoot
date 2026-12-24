@@ -60,6 +60,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -335,13 +343,7 @@ private fun QueryFields(
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 // With one field filled, that field's own button already clears everything.
                 if (vm.have.isNotEmpty() && vm.want.isNotEmpty()) {
-                    IconButton(onClick = { vm.clearFields(); haveFocus.requestFocus() }) {
-                        Icon(
-                            Icons.Filled.ClearAll,
-                            contentDescription = stringResource(R.string.clear_both),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant, // as in the fields
-                        )
-                    }
+                    ClearBothButton { vm.clearFields(); haveFocus.requestFocus() }
                 }
             }
         }
@@ -531,6 +533,27 @@ private fun errorMessage(r: ResultView): String = when (r.kind) {
 private fun ClearButton(visible: Boolean, onClick: () -> Unit) {
     if (visible) {
         IconButton(onClick = onClick) { Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear)) }
+    }
+}
+
+/** "AC", as on a calculator. Holding it shows what it does. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClearBothButton(onClick: () -> Unit) {
+    val name = stringResource(R.string.clear_both)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(name) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = onClick) {
+            Text(
+                stringResource(R.string.clear_both_short),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, // as the fields' icons
+                modifier = Modifier.clearAndSetSemantics { contentDescription = name },
+            )
+        }
     }
 }
 
@@ -726,7 +749,13 @@ private fun NameChip(
 private fun SheetHeader(title: Int, onClearAll: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (onClearAll != null) TextButton(onClick = onClearAll) { Text(stringResource(R.string.clear_all)) }
+        if (onClearAll != null) {
+            TextButton(onClick = onClearAll, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+                Icon(Icons.Filled.ClearAll, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.clear_all))
+            }
+        }
     }
 }
 
