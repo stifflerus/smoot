@@ -208,7 +208,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().open()
         haveField().editor.performTextInput("3 ft")
-        rule.waitUntil(10_000) { vm().result?.headline == "0.9144 m" }
+        waitForResult("0.9144 m")
         // The page never shows the answer.
         rule.onNode(hasText("0.9144 m", substring = true)).assertDoesNotExist()
         // Enter goes on to "You want" and records nothing yet, nor does typing or leaving the app.
@@ -216,7 +216,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasContentDescription("You want") and hasSetTextAction(), 10_000)
         val want = wantField().editor
         want.performTextInput("cm")
-        rule.waitUntil(10_000) { vm().result?.headline == "91.44 cm" }
+        waitForResult("91.44 cm")
         rule.onNode(hasText("91.44", substring = true)).assertDoesNotExist()
         want.performTextInput("^2")
         rule.waitUntilAtLeastOneExists(hasText("Conformability error", substring = true), 10_000)
@@ -224,7 +224,7 @@ class UnitsScreenTest {
         want.performTextReplacement("mm")
         want.performTextReplacement("cm")
         waitGone("Conformability error: m vs m^2")
-        rule.waitUntil(10_000) { vm().result?.headline == "91.44 cm" }
+        waitForResult("91.44 cm")
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         rule.waitForIdle()
@@ -286,6 +286,13 @@ class UnitsScreenTest {
         rule.onNode(chip("_")).assertDoesNotExist() // clearing the history clears _ too
     }
 
+    /** Waits for the result while a field's page is open, where it isn't shown. */
+    private fun waitForResult(start: String) = rule.waitUntil(10_000) {
+        // Nothing on screen changes, so the delay before the evaluation has to be passed here.
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+        vm().result?.headline?.startsWith(start) == true
+    }
+
     private fun history() = rule.runOnUiThread<List<HistoryEntry>> { vm().history.toList() }
 
     @Test
@@ -303,7 +310,7 @@ class UnitsScreenTest {
         // Returning with an error records nothing, not even the last valid result while typing.
         wantField().open()
         wantField().editor.performTextReplacement("mm")
-        rule.waitUntil(10_000) { vm().result?.headline == "914.4 mm" }
+        waitForResult("914.4 mm")
         wantField().editor.performTextInput("^2")
         back()
         rule.waitUntilAtLeastOneExists(hasText("Conformability error: m vs m^2"), 10_000)
@@ -577,7 +584,7 @@ class UnitsScreenTest {
         // after it ends the word, so the list clears.
         rule.onNode(suggestion("yard", "3 ft")).performClick()
         waitForEditor("yard ")
-        rule.waitUntil(10_000) { vm().result?.headline == "1 yard" }
+        waitForResult("1 yard")
         waitGone("3 irishfeet")
         rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
         rule.onRoot().captureRoboImage("screenshots/23_picked.png")
@@ -627,7 +634,7 @@ class UnitsScreenTest {
         haveField().editor.performTextInput("c / ")
         rule.onNode(chip("_lambda")).performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("c / _lambda"), 10_000)
-        rule.waitUntil(10_000) { vm().result?.headline?.startsWith("4.737554") == true }
+        waitForResult("4.737554")
         rule.onRoot().captureRoboImage("screenshots/22_have_page.png")
     }
 
