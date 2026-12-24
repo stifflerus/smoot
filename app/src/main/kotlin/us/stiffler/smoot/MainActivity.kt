@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        vm.settings.phoneCountry = resources.configuration.locales[0].country
         setContent {
             SmootTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
