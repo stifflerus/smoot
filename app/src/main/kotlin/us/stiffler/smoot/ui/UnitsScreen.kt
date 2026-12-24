@@ -401,7 +401,13 @@ private fun UnitField(
     // The field keeps its own cursor; text set from outside (search, swap, history) puts
     // the cursor at the end.
     var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    if (value.text != text) value = TextFieldValue(text, TextRange(text.length))
+    // The word and cursor whose menu is hidden, see menuKey.
+    var dismissedFor by remember { mutableStateOf<String?>(null) }
+    if (value.text != text) {
+        value = TextFieldValue(text, TextRange(text.length))
+        // Text set from outside isn't typing, so it doesn't open the menu (#27).
+        dismissedFor = menuKey(text, text.length)
+    }
     var focused by remember { mutableStateOf(false) }
 
     // A tapped variable goes in at the cursor, replacing any selection.
@@ -419,7 +425,6 @@ private fun UnitField(
     val suggestions = remember(completer, prefix) { prefix?.let { completer?.complete(it) }.orEmpty() }
     // Dismissing (tapping outside, Back) hides the menu until the word or cursor changes.
     val key = "$cursor:$prefix"
-    var dismissedFor by remember { mutableStateOf<String?>(null) }
     val onlyWhatIsTyped = suggestions.size == 1 && suggestions[0].name == prefix
     val expanded = focused && suggestions.isNotEmpty() && !onlyWhatIsTyped && dismissedFor != key
 
@@ -428,7 +433,10 @@ private fun UnitField(
             value = value,
             onValueChange = {
                 value = it
-                if (it.text != text) onTextChange(it.text)
+                if (it.text != text) {
+                    dismissedFor = null // typing brings the menu back
+                    onTextChange(it.text)
+                }
             },
             label = label,
             placeholder = placeholder,
@@ -475,7 +483,7 @@ private fun UnitField(
                         onTextChange(newText)
                         // Stay closed after a pick, even if the name starts longer ones
                         // ("foot" of "footcandle"), until the user types or moves the cursor.
-                        dismissedFor = "$newCursor:${Completer.prefixAt(newText, newCursor)}"
+                        dismissedFor = menuKey(newText, newCursor)
                     },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
@@ -483,6 +491,9 @@ private fun UnitField(
         }
     }
 }
+
+/** Identifies the suggestions menu for the word at [cursor], to remember that it was dismissed. */
+private fun menuKey(text: String, cursor: Int) = "$cursor:${Completer.prefixAt(text, cursor)}"
 
 private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
     Completer.Kind.UNIT -> null
