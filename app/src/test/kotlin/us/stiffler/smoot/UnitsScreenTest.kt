@@ -389,11 +389,19 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
         assertEquals("", vm().have)
         assertEquals("", vm().want)
-        haveField().editor.assertIsFocused() // ready for the next query
-        back()
+        // Stays on the main screen, with neither field open for typing.
+        rule.onNode(hasSetTextAction()).assertDoesNotExist()
+        haveField().button.assertExists()
+        wantField().button.assertExists()
         clearBoth.assertDoesNotExist()
         waitGone("91.44 cm")
         assertEquals(listOf("3 ft" to "cm"), vm().history.map { it.have to it.want })
+
+        // "You want" was edited last, but a new query starts in "You have".
+        rule.onNode(previousChip("0.9144 m")).performClick()
+        rule.waitForIdle()
+        assertEquals("_", vm().have)
+        assertEquals("", vm().want)
     }
 
     @Test
