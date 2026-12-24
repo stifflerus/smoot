@@ -63,7 +63,6 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -759,16 +758,12 @@ private fun SheetHeader(title: Int, onClearAll: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         if (onClearAll != null) {
-            TextButton(onClick = onClearAll, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-                Icon(Icons.Filled.ClearAll, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.clear_all))
-            }
+            TooltipIconButton(Icons.Filled.ClearAll, stringResource(R.string.clear_all), onClick = onClearAll)
         }
     }
 }
 
-/** The whole history, newest first, one line per query. Tap restores a query; swipe deletes. */
+/** The whole history, newest first, each query with its result below it. Tap restores a query; swipe deletes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistorySheet(
@@ -787,7 +782,7 @@ private fun HistorySheet(
                     SheetRow(
                         tag = if (i == 0) "_" else "",
                         text = if (e.want.isEmpty()) e.have else "${e.have} → ${e.want}",
-                        trailing = e.result,
+                        below = e.result,
                         onClick = { onRestore(e) },
                     )
                 }
@@ -806,12 +801,12 @@ internal fun EmptyListText(text: Int) {
     )
 }
 
-/** One dense line: an optional tag column, the text, and a right-aligned result. */
+/** An optional tag column and the text, with an optional second line below it. */
 @Composable
-private fun SheetRow(tag: String?, text: String, trailing: String?, onClick: () -> Unit) {
+private fun SheetRow(tag: String?, text: String, below: String?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (tag != null) {
@@ -823,9 +818,17 @@ private fun SheetRow(tag: String?, text: String, trailing: String?, onClick: () 
                 modifier = Modifier.width(12.dp),
             )
         }
-        Text(text, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        trailing?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Column(Modifier.weight(1f)) {
+            Text(text, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (below != null) {
+                Text(
+                    below,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
