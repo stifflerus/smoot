@@ -306,10 +306,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     /** Puts a recorded query back into the fields, like recalling a line in GNU units. */
-    fun restore(entry: HistoryEntry) {
+    fun restore(entry: HistoryEntry) = show(entry.have, entry.want)
+
+    /** Replaces both fields, recording the query that was there. */
+    fun show(have: String, want: String) {
         freeze()
-        onHaveChange(entry.have)
-        onWantChange(entry.want)
+        onHaveChange(have)
+        onWantChange(want)
     }
 
     fun removeHistory(entry: HistoryEntry) {
