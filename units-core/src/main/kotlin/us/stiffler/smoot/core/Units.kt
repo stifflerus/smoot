@@ -111,6 +111,7 @@ class Units(
             val text = have.substring(equals + 1).trim(' ')
             val q = processUnitValue(text, out, Answer.Field.HAVE) ?: return lastError!!
             val value = if (present) asExpression(q) else text
+            redefinitionError(name, value)?.let { return it }
             if (!commit) return Answer(Answer.Kind.VARIABLE, "$name = $value")
             return if (name.startsWith("_") && db.defineVariable(name, value)) Answer(Answer.Kind.VARIABLE, "$name = $value")
             else Answer(Answer.Kind.ERROR, "Invalid variable name: $name", 0, Answer.Field.HAVE)
@@ -169,15 +170,34 @@ class Units(
             name.none { it.isWhitespace() || it in INVALID_NAME_CHARS } &&
             (".,23456789".indexOf(name.last()) < 0 || Database.hasSubscript(name))
         if (!valid) return "Invalid variable name: $name"
+        return variableValueError(name, expression)
+    }
+
+    /** The part of [variableError] about [expression]; [name] may be invalid or unfinished. */
+    fun variableValueError(name: String, expression: String): String? {
         if (expression.isBlank()) return "No value"
-        val out = StringBuilder()
-        val saved = context.lastUnit
+        val value = clean(expression)
+        return (if (processUnitValue(value, StringBuilder(), Answer.Field.HAVE) == null) lastError else redefinitionError(name, value))?.text
+    }
+
+    /**
+     * Why the variable [name] can't change to [value], itself a valid expression: with the old
+     * value gone, it may be defined in terms of itself. That is the only way it can fail, however
+     * the loop shows up in the reduction. Leaves the old value in place. A new variable needs no
+     * such check, since a value that leads back to it has an unknown unit.
+     */
+    private fun redefinitionError(name: String, value: String): Answer? {
+        if (!name.startsWith("_")) return null
+        val old = db.unitDefinition(name) ?: return null
+        db.defineVariable(name, value)
         try {
-            if (processUnitValue(clean(expression), out, Answer.Field.HAVE) == null) return lastError!!.text
+            db.evaluate(name, context)
+            return null
+        } catch (e: UnitsException) {
+            return Answer(Answer.Kind.ERROR, UnitsError.CIRCULARDEF.message, -1, Answer.Field.HAVE)
         } finally {
-            context.lastUnit = saved
+            db.defineVariable(name, old)
         }
-        return null
     }
 
     /**

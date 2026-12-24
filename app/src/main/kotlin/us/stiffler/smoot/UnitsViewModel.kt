@@ -110,7 +110,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /**
      * What `_` stood for in "You have" when the query was recorded, while that text is unchanged.
      * Recording a query changes `_`, but filling in or changing "You want" afterwards goes on with
-     * the same query: `2 _` must not double again. Null if "You have" doesn't use `_`.
+     * the same query: `2 _` must not double again. Null if "You have" doesn't use `_`, itself or
+     * through a variable.
      */
     private var pinned: PinnedPrevious?
         get() = saved.get<String>(KEY_PINNED_HAVE)?.let { PinnedPrevious(it, saved[KEY_PINNED_PREVIOUS]) }
@@ -277,7 +278,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         frozenFor = key
         val preview = previewKey(h, w)
         val r = records
-        if (pinned == null && usesPrevious(h)) pinned = PinnedPrevious(key.first, r.previous)
+        if (pinned == null && usesPrevious(h, r.variables)) pinned = PinnedPrevious(key.first, r.previous)
         val pin = pinned
         viewModelScope.launch {
             val now = evaluate(u, h, w, pin) ?: return@launch
@@ -373,6 +374,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     suspend fun variableError(name: String, expression: String): String? {
         val u = units ?: return null
         return withContext(engineDispatcher) { u.variableError(name, expression) }
+    }
+
+    /** Why [expression] can't be the value of the variable [name], which may still be unfinished, or null if it can. */
+    suspend fun variableValueError(name: String, expression: String): String? {
+        val u = units ?: return null
+        return withContext(engineDispatcher) { u.variableValueError(name, expression) }
     }
 
     /**
@@ -568,7 +575,7 @@ private inline fun <T> Units.withPrevious(pin: PinnedPrevious?, block: () -> T):
     return try { block() } finally { previous = current }
 }
 
-private val PreviousName = Regex("""(?<![A-Za-z_])_(?!\w)""")
+private val PreviousName = Regex("""(?<![A-Za-z_])_[2-9]?(?!\w)""")
 
 /** True if [expression] refers to a variable such as `_x`, or to the previous result `_`, so its value can change. */
 internal fun usesVariables(expression: String) = VariableName.containsMatchIn(expression)
@@ -577,6 +584,16 @@ private val VariableName = Regex("""(?<![^\s\d.,;~*/+\-^|()])_""")
 
 /** True if [expression] refers to the previous result `_`, not just to a variable such as `_x`. */
 internal fun usesPrevious(expression: String) = PreviousName.containsMatchIn(expression)
+
+/**
+ * True if [expression] refers to `_` itself or through [variables]. A variable counts as used if its
+ * name appears at all, so `_ab` also counts as `_a`: a needless yes does no harm.
+ */
+internal fun usesPrevious(expression: String, variables: List<Variable>): Boolean {
+    if (usesPrevious(expression)) return true
+    val (used, others) = variables.partition { it.name in expression }
+    return used.any { usesPrevious(it.expression, others) }
+}
 
 /**
  * True if [entry] is the query of [newest], a definition, with "You want" now filled in. It takes

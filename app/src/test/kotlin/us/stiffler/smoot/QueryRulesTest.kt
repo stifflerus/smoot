@@ -21,8 +21,15 @@ class QueryRulesTest {
 
     @Test
     fun findsThePreviousResultInAnExpression() {
-        for (e in listOf("_", "2 _", "2_", "(_)", "_ ft", "_^2")) assertTrue(e, usesPrevious(e))
-        for (e in listOf("", "3 ft", "_x", "2 _x", "US_foot", "m_")) assertFalse(e, usesPrevious(e))
+        for (e in listOf("_", "2 _", "2_", "(_)", "_ ft", "_^2", "_2")) assertTrue(e, usesPrevious(e))
+        for (e in listOf("", "3 ft", "_x", "2 _x", "_2x", "US_foot", "m_")) assertFalse(e, usesPrevious(e))
+    }
+
+    @Test
+    fun findsThePreviousResultThroughVariables() {
+        val variables = listOf(Variable("_p", "_"), Variable("_q", "2 _p"), Variable("_k", "3 m"), Variable("_loop", "2 _loop"))
+        for (e in listOf("_", "_p", "2 _q")) assertTrue(e, usesPrevious(e, variables))
+        for (e in listOf("3 ft", "2 _k", "_loop")) assertFalse(e, usesPrevious(e, variables))
     }
 
     @Test
