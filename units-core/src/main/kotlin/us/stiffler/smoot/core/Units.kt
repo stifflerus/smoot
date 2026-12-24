@@ -25,6 +25,39 @@ data class Answer(
 /** A unit found by [Units.conformable] or [Units.search]. */
 data class SearchEntry(val name: String, val definition: String)
 
+/** The units conformable with an expression, from [Units.compatible]. */
+class Compatible(
+    /** All of them, by name. */
+    val entries: List<SearchEntry>,
+    /** The names in [entries]. */
+    val names: Set<String>,
+    /** The best known ones, best first. Includes prefixed units such as `km`, which [entries] doesn't. */
+    val everyday: List<String>,
+)
+
+/**
+ * Units people convert to most, best known first within each kind of quantity. How often the
+ * data files use a name is a poor guide here: it puts `oldpoint` before `mile`.
+ */
+internal val EVERYDAY_UNITS: List<String> = """
+    m ft in cm mm km mile yd
+    acre hectare
+    liter gallon ml cup floz tbsp tsp pint quart
+    kg lb g oz mg ton tonne stone
+    s min hour day week month year ms
+    mph kph knot
+    tempC tempF K degC degF
+    N lbf kgf
+    J kJ cal kcal kWh btu eV
+    W kW hp
+    Pa kPa bar psi atm mmHg inHg
+    degree radian percent ppm dozen
+    A mA V mV ohm F uF C mAh
+    Hz kHz MHz GHz rpm
+    bit byte kB MB GB TB
+    USD EUR GBP JPY CAD AUD CNY INR
+""".split(Regex("\\s+")).filter(String::isNotEmpty)
+
 /**
  * GNU units' conversion front end: the logic of units.c main() for a "You have" and
  * "You want" pair, including definitions, nonlinear units, unit lists and the
@@ -173,24 +206,46 @@ class Units(
         }
 
     /**
+     * Every unit, function and unit list with the quantity it measures. Evaluating the ~7,000
+     * names takes a while on a phone, so it is done once, on the first [conformable] call.
+     * Run-time variables are left to [compatible], since they are defined and removed at any time.
+     */
+    private val measured: List<Pair<SearchEntry, Quantity>> by lazy {
+        val list = ArrayList<Pair<SearchEntry, Quantity>>()
+        fun add(name: String, unitExpr: String?, def: String) {
+            if (unitExpr == null) return
+            val q = try { db.evaluate(unitExpr, context) } catch (e: UnitsException) { return }
+            list += SearchEntry(name, if (def.contains('!')) "<primitive unit>" else def) to q
+        }
+        for ((name, def) in db.units) if (!name.startsWith("_")) add(name, name, def)
+        for ((name, f) in db.functions) {
+            if (f.table != null) add(name, f.tableUnit, "<piecewise linear>") else add(name, f.inverse.dimen, "<nonlinear>")
+        }
+        for ((name, a) in db.aliases) add(name, a.definition.substringBefore(';'), a.definition)
+        list.sortBy { it.first.name }
+        list
+    }
+
+    /**
      * Units conformable with [haveIn], like typing `?` at the "You want" prompt.
      * Returns null if [haveIn] is not a valid unit expression.
      */
-    fun conformable(haveIn: String): List<SearchEntry>? {
+    fun conformable(haveIn: String): List<SearchEntry>? = compatible(haveIn)?.entries
+
+    /** [conformable] with the everyday units among them picked out, for suggestions. */
+    fun compatible(haveIn: String): Compatible? {
         val have = processUnitValue(clean(haveIn), StringBuilder(), Answer.Field.HAVE) ?: return null
-        val list = ArrayList<SearchEntry>()
-        fun consider(name: String, unitExpr: String?, def: String) {
-            if (unitExpr == null) return
-            val q = try { db.evaluate(unitExpr, context) } catch (e: UnitsException) { return }
-            if (db.conformable(have, q, ignoreDimless = true)) list += SearchEntry(name, if (def.contains('!')) "<primitive unit>" else def)
+        val variables = db.units.filterKeys { it.startsWith("_") }.mapNotNull { (name, def) ->
+            try { SearchEntry(name, def) to db.evaluate(name, context) } catch (e: UnitsException) { null }
         }
-        for ((name, def) in db.units) consider(name, name, def)
-        for ((name, f) in db.functions) {
-            if (f.table != null) consider(name, f.tableUnit, "<piecewise linear>") else consider(name, f.inverse.dimen, "<nonlinear>")
+        val entries = (variables + measured).filter { (_, q) -> db.conformable(have, q, ignoreDimless = true) }.map { it.first }
+        val names = entries.mapTo(HashSet()) { it.name }
+        val everyday = EVERYDAY_UNITS.filter { name ->
+            name in names || name !in db.functions && try {
+                db.conformable(have, db.evaluate(name, context), ignoreDimless = true)
+            } catch (e: UnitsException) { false }
         }
-        for ((name, a) in db.aliases) consider(name, a.definition.substringBefore(';'), a.definition)
-        list.sortBy { it.name }
-        return list
+        return Compatible(entries, names, everyday)
     }
 
     /** Unit, function and unit-list names containing [text], like the `search` command. */

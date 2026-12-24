@@ -59,11 +59,12 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 
 `app/` is Jetpack Compose with Material 3 components (dynamic color on Android 12+):
 
-- "You have" and "You want" fields. The result updates as you type; there is no Enter step.
+- "You have" and "You want" fields. Tapping one opens it as a full page, so the list of units has all
+  the space above the keyboard. The result updates as you type; there is no Enter step.
 - Blank "You want" shows the definition. Function names (`tempC`) and unit lists (`ft;in`) work
   as in GNU units.
 - **History** records queries by itself, with no Enter: a query is recorded when you move on
-  from it (a field emptied or replaced, swap, the keyboard hidden, the app left, the result
+  from it (a field emptied or replaced, swap, "You want" filled in, Done, the app left, the result
   copied or saved, a query restored). Edits within a query don't create entries. The newest
   recorded query is `_`, GNU units' previous result. The History button (between the fields)
   opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
@@ -78,15 +79,13 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   value, copy or delete it.
 - **Swap** is the large button between the fields. **Clear both fields**, at the end of the same
   row, appears when both have text.
-- **Compatible units** (the sliders icon in "You want") opens a bottom sheet listing units conformable with "You have"
-  (GNU units' `?`), with a filter. Tapping one fills "You want".
-- **Name suggestions** while typing: a dropdown under the field lists unit, prefix, function and
-  unit-list names starting with the word at the cursor (GNU units completes names with Tab),
-  commoner units first; prefixed units complete too (`kilosec` → `kilosecond`). Picking one
-  replaces only that word.
-- **Search** (the magnifier in each field) lists every unit, function and unit list whose name
-  contains the text, with its definition (GNU units' `search`). Tapping one fills the field the
-  search was opened from.
+- **Finding units** while typing: the list holds the names starting with the word at the cursor (GNU
+  units completes names with Tab), commoner units first, then those containing it (GNU units'
+  `search`), then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word, and
+  returns to the main screen, except for a prefix or a "You have" function, which need more typing.
+- **Compatible units** (GNU units' `?`): an empty "You want" lists every unit conformable with "You
+  have", everyday ones first, and while typing those come before the others (except inside an
+  expression such as `m/s`, whose parts need not fit).
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
   Planck, Hartree: GNU units' `-u`; a banner above the fields names a non-SI system), result style (Full, i.e. `-v`, optionally without the reciprocal
   line as with `-1`; or Number only, i.e. `-t`, where copy gives just the number) and
