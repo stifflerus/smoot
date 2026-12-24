@@ -5,7 +5,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
-/** Run-time variables and the previous result `_`, checked against GNU units 2.23's behavior. */
+/** Run-time variables and the previous result `_`, checked against GNU units 2.27's behavior. */
 class VariablesTest {
     private val units = Units(Database.loadBundled())
 
@@ -24,10 +24,10 @@ class VariablesTest {
 
     @Test
     fun invalidNamesAreRefusedLikeGnuUnits() {
-        // Accepted by GNU units 2.23: _x, _a_b, _2x, _ft, _lam_2.
+        // Accepted by GNU units 2.27: _x, _a_b, _2x, _ft, _lam_2.
         for (ok in listOf("_x", "_a_b", "_2x", "_ft", "_lam_2")) assertNull(units.variableError(ok, "3 ft"), ok)
         // Refused: "Invalid variable name: _lam2" and so on.
-        for (bad in listOf("_lam2", "_x_", "_a+b", "_", "x", "_a b", "_a=b")) {
+        for (bad in listOf("_lam2", "_x_", "_a+b", "_", "x", "_a b", "_a=b", "_a,b")) {
             assertEquals("Invalid variable name: $bad", units.variableError(bad, "3 ft"))
         }
         assertEquals("Unknown unit 'nosuchunit'", units.variableError("_x", "nosuchunit"))
@@ -73,6 +73,22 @@ class VariablesTest {
         assertEquals("Definition: _ = 14 s", definition("_p"))
         units.previous = null
         assertEquals("No previous result; '_' not set", definition("_p"))
+    }
+
+    @Test
+    fun presentValueStopsFollowingOtherVariables() {
+        assertNull(units.defineVariable("_a", "3 ft"))
+        assertEquals("1.8288 m", units.presentValue("2 _a"))
+        units.convert("_b := 2 _a")
+        units.convert("_c = 2 _a")
+        assertNull(units.defineVariable("_a", "1 m"))
+        assertEquals("Definition: 1.8288 m", definition("_b"))
+        assertEquals("Definition: 2 _a = 2 m", definition("_c"))
+        assertEquals("9.80665 m / s^2", units.presentValue("gravity"))
+        assertEquals("4", units.presentValue("2+2"))
+        assertNull(units.presentValue("nosuchunit"))
+        // Comparisons aren't definitions.
+        assertTrue(units.convert("_a == 3").isError && units.convert("_a >= 3").isError)
     }
 
     @Test

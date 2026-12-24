@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CurrencyUpdaterTest {
@@ -12,46 +13,87 @@ class CurrencyUpdaterTest {
     private val fixture = resource("er-api-latest-usd.json")
 
     /**
-     * units_cur-currency.units is what GNU units' units_cur script wrote for the same JSON
-     * (its network calls stubbed to serve er-api-latest-usd.json, and the bundled bitcoin and
-     * metal prices). The fixture drops ZWL and adds an unknown code, XYZ.
+     * The units_cur-*.units files are what the units_cur script of GNU units 2.27 wrote for the same
+     * replies (its network calls stubbed to serve the JSON fixtures). The exchange rate fixture
+     * drops ZWL and adds an unknown code, XYZ.
      */
-    @Test fun generatesTheSameFileAsUnitsCur() {
-        val rates = CurrencyUpdater.parse(fixture)
-        val generated = CurrencyUpdater.generate(Database.bundledFile("currency.units")!!, rates, "2026-12-23")
-        assertEquals(resource("units_cur-currency.units"), generated)
-    }
-
-    /**
-     * units_cur-currency-prices.units is what units_cur wrote with the same exchange rates and
-     * its Packetizer calls stubbed to serve packetizer-spotprices.json and packetizer-btc.json.
-     */
-    @Test fun writesPacketizerPricesAsUnitsCur() {
+    @Test fun generatesTheSameFilesAsUnitsCur() {
+        assertEquals(resource("units_cur-currency.units"), CurrencyUpdater.generate(bundled("currency.units"), CurrencyUpdater.parse(fixture), "2026-12-23"))
+        assertEquals(resource("units_cur-crypto.units"), CurrencyUpdater.generateCrypto(coins, "2026-12-23", previous = ""))
         val metals = CurrencyUpdater.parseSpotPrices(resource("packetizer-spotprices.json"))
-        val bitcoin = CurrencyUpdater.parseBitcoin(resource("packetizer-btc.json"))
         assertEquals(mapOf("gold" to "2650.40", "silver" to "30.12", "platinum" to "1001.50"), metals)
-        assertEquals("98765.43", bitcoin)
-        val generated = CurrencyUpdater.generate(
-            Database.bundledFile("currency.units")!!, CurrencyUpdater.parse(fixture), "2026-12-23", metals, bitcoin,
-        )
-        assertEquals(resource("units_cur-currency-prices.units"), generated)
-
-        val u = Units(Database.loadBundled(locale = "C", overrides = mapOf("currency.units" to generated)), verbose = 2)
-        assertEquals("\t1 bitcoin = 98765.43 US$\n\t1 bitcoin = (1 / 1.0125e-05) US$", u.convert("1 bitcoin", "US$").text)
-        assertTrue(u.convert("1 troyounce goldprice", "US$").text.startsWith("\t1 troyounce goldprice = 2650.4 US$"))
+        assertEquals(resource("units_cur-metal_prices.units"), CurrencyUpdater.generateMetals(metals, "2026-12-23", previous = ""))
     }
 
-    @Test fun pricesThatCouldNotBeFetchedKeepTheirPreviousLines() {
-        val template = Database.bundledFile("currency.units")!!
-        val rates = CurrencyUpdater.parse(fixture)
-        val previous = CurrencyUpdater.generate(template, rates, "2026-12-22", mapOf("silver" to "29", "gold" to "2600", "platinum" to "990"), "90000")
-        // Only gold came back, and no bitcoin price.
-        val next = CurrencyUpdater.generate(template, rates, "2026-12-23", mapOf("gold" to "2650.40"), null, previous)
-        assertTrue("silverprice        29 US$/troyounce\ngoldprice          2650.40 US$/troyounce\nplatinumprice      990 US$/troyounce\n" in next, next)
-        assertTrue("90000 US$ # From services.packetizer.com/btc" in next)
-        // With nothing fetched and no previous download, the bundled prices stay.
-        val fallback = CurrencyUpdater.generate(template, rates, "2026-12-23")
-        assertEquals(resource("units_cur-currency.units"), fallback)
+    private fun bundled(name: String) = Database.bundledFile(name)!!
+    private val coins get() = CurrencyUpdater.parseCoins(resource("coingecko-markets.json"))
+
+    private fun load(vararg files: Pair<String, String>) = Database.loadBundled(locale = "C", overrides = mapOf(*files))
+        .also { assertTrue(it.loadErrors.isEmpty(), it.loadErrors.joinToString()) }
+
+    private fun Database.price(have: String, want: String = "US$") =
+        Units(this, verbose = 0, oneLine = true).convert(have, want).text
+
+    @Test fun downloadedPricesReplaceTheBundledOnes() {
+        val db = load(
+            "crypto.units" to CurrencyUpdater.generateCrypto(coins, "2026-12-23", bundled("crypto.units")),
+            "metal_prices.units" to CurrencyUpdater.generateMetals(mapOf("gold" to "2650.40"), "2026-12-23", bundled("metal_prices.units")),
+        )
+        assertEquals("98765", db.price("bitcoin"))
+        assertEquals("98765", db.price("BTC"))
+        assertEquals("6.02e-06", db.price("shiba_inu"))
+        assertEquals("2650.4", db.price("troyounce goldprice"))
+        assertEquals("2026-12-23", CurrencyUpdater.cryptoDate(db))
+        assertEquals("2026-12-23", CurrencyUpdater.metalsDate(db))
+        // Those the replies lack keep their previous prices, and still do after another update.
+        assertEquals("70", db.price("troyounce silverprice"))
+        assertEquals("81.79", db.price("SOL"))
+        val again = CurrencyUpdater.generateCrypto(coins, "2026-12-24", CurrencyUpdater.generateCrypto(coins, "2026-12-23", bundled("crypto.units")))
+        assertEquals("81.79", load("crypto.units" to again).price("SOL"))
+    }
+
+    @Test fun tinyPricesKeepTheirExponent() {
+        val reply = """[{"name":"Tiny","symbol":"tny","current_price":1.5e-10,"market_cap":null},{"name":"Gone","symbol":"gon","current_price":null}]"""
+        val coins = CurrencyUpdater.parseCoins(reply)
+        assertEquals(listOf("tiny"), coins.map { it.name })
+        assertEquals("1.5e-10", load("crypto.units" to CurrencyUpdater.generateCrypto(coins, "2026-12-23", "")).price("tiny"))
+    }
+
+    /** Until 2.26, currency.units also had the prices. */
+    @Test fun pricesMoveOutOfAnOldDownload() {
+        val old = """
+            |# ISO Currency Codes
+            |
+            |USD                    US$
+            |EUR                    euro
+            |
+            |# Currency exchange rates source 
+            |
+            |!message Currency exchange rates from exchangerate-api.com (USD base) on 2026-12-20
+            |
+            |US$                       !        # Base unit, the primitive unit of currency
+            |euro                      1|0.8 USD
+            |bitcoin                   90000 US$ # From services.packetizer.com/btc
+            |
+            |
+            |# Precious metals prices from Packetizer (services.packetizer.com/spotprices)
+            |
+            |silverprice        29 US$/troyounce
+            |goldprice          2600 US$/troyounce
+            |platinumprice      990 US$/troyounce
+            |
+            |
+        """.trimMargin()
+        val split = CurrencyUpdater.splitOldFile(old, "2026-12-21", bundled("crypto.units"), bundled("metal_prices.units"))!!
+        assertNull(CurrencyUpdater.splitOldFile(split.currency, "2026-12-21", bundled("crypto.units"), bundled("metal_prices.units")))
+        assertTrue("price" !in split.currency && "bitcoin" !in split.currency, split.currency)
+        val db = Database.loadBundled(locale = "C", overrides = mapOf("currency.units" to split.currency, "crypto.units" to split.crypto, "metal_prices.units" to split.metals))
+        assertEquals("1.25", db.price("euro"))
+        assertEquals("90000", db.price("bitcoin"))
+        assertEquals("2155.27", db.price("ethereum"))
+        assertEquals("2600", db.price("troyounce goldprice"))
+        assertEquals("2026-12-21", CurrencyUpdater.metalsDate(db))
+        assertEquals("2026-04-01", CurrencyUpdater.cryptoDate(db))
     }
 
     @Test fun readsPricesAsPythonWould() {
@@ -64,8 +106,8 @@ class CurrencyUpdaterTest {
         assertEquals(mapOf("gold" to "1"), CurrencyUpdater.parseSpotPrices("""{"silver": "n/a", "gold": "1"}"""))
         assertFailsWith<CurrencyUpdater.FormatException> { CurrencyUpdater.parseSpotPrices("""{"date": "x"}""") }
         assertFailsWith<CurrencyUpdater.FormatException> { CurrencyUpdater.parseSpotPrices("<html>") }
-        assertEquals("98765.4", CurrencyUpdater.parseBitcoin("""{"usd": 98765.40}"""))
-        assertFailsWith<CurrencyUpdater.FormatException> { CurrencyUpdater.parseBitcoin("""{"eur": "1"}""") }
+        assertFailsWith<CurrencyUpdater.FormatException> { CurrencyUpdater.parseCoins("""{"status":{"error_code":429}}""") }
+        assertFailsWith<CurrencyUpdater.FormatException> { CurrencyUpdater.parseCoins("[]") }
     }
 
     @Test fun parsesTheOpenEndpoint() {
@@ -93,7 +135,7 @@ class CurrencyUpdaterTest {
 
         val bundled = Database.loadBundled(locale = "C")
         assertEquals(
-            "Currency exchange rates from exchangerate-api.com (USD base) on 2024-02-18",
+            "Currency exchange rates from exchangerate-api.com (USD base) on 2026-04-01",
             assertNotNull(CurrencyUpdater.ratesMessage(bundled)),
         )
     }

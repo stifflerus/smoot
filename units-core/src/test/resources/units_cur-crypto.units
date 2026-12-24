@@ -1,0 +1,25 @@
+# From https://api.coingecko.com/api/v3/coins/markets
+
+!message Crypto prices from coingecko.com on 2026-12-23  
+
+BTC                     bitcoin
+ETH                     ethereum
+USDT                    tether
+BNB                     bnb
+USDC                    usdc
+BCH                     bitcoin_cash
+SHIB                    shiba_inu
+POL                     pol
+MKR                     maker
+
+# Selected crypto values with market capitalization
+
+bitcoin                 98765 US$           # $1961 billion
+ethereum                 3456.7 US$         # $416 billion
+tether                      0.999798 US$    # $184 billion
+bnb                       613.99 US$        # $83.6 billion
+usdc                        1 US$           # $77.2 billion
+bitcoin_cash              454.34 US$        # $9.09 billion
+shiba_inu                   6.02e-06 US$    # $3.54 billion
+pol                         0.0932 US$      # $990 million
+maker                    1789.14 US$        # $0.0    

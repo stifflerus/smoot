@@ -43,6 +43,28 @@ class QueryStore(context: Context) {
             val system = UnitSystem.entries.firstOrNull { it.value == o.optString("system") } ?: selected
             move(variables, variablesFile(system))
         }
+        UnitSystem.entries.forEach(::renameCommas)
+    }
+
+    /**
+     * Names could contain a comma until GNU units 2.25, which uses it between the arguments of a
+     * function and renamed its own units with an underscore. Does the same for the variables, and
+     * for the queries and variables that use either.
+     */
+    private fun renameCommas(system: UnitSystem) {
+        val variables = loadVariables(system)
+        val taken = variables.mapTo(HashSet()) { it.name }
+        val names = RENAMED_UNITS + variables.map { it.name }.filter { ',' in it }.associateWith { old ->
+            generateSequence(old.replace(',', '_')) { it + "x" }.first(taken::add)
+        }
+        fun rename(text: String) = if (',' in text) NAME_WITH_COMMA.replace(text) { names[it.value] ?: it.value } else text
+
+        // The variables last: they are what the new names come from, should the app stop halfway.
+        val history = loadHistory(system)
+        val entries = history.entries.map { HistoryEntry(rename(it.have), rename(it.want), it.result) }
+        if (entries != history.entries) saveHistory(system, entries, history.previous)
+        val renamed = variables.map { Variable(rename(it.name), rename(it.expression)) }
+        if (renamed != variables) saveVariables(system, renamed)
     }
 
     /** Renames, so nothing is lost if the app stops halfway; never replaces a file already there. */
@@ -93,5 +115,12 @@ class QueryStore(context: Context) {
         } catch (e: Exception) {
             file.failWrite(out)
         }
+    }
+
+    private companion object {
+        val RENAMED_UNITS = listOf("p", "n", "mu").associate { "lambda_C,$it" to "lambda_C_$it" }
+
+        /** A name as GNU units read it when it could contain commas. */
+        val NAME_WITH_COMMA = Regex("""[^~;+\-*/|\s^(),\d.][^~;+\-*/|\s^()]*,[^~;+\-*/|\s^()]*""")
     }
 }

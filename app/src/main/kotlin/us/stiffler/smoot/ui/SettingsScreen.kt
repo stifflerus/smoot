@@ -252,8 +252,7 @@ private fun messageDate(message: String?): java.time.LocalDate? =
     message?.let { Regex("""(\d{4}-\d\d-\d\d)$""").find(it) }?.let { java.time.LocalDate.parse(it.groupValues[1]) }
 
 /**
- * The online data, as GNU units' units_cur updates it: three sources, one button. Exchange
- * rates and commodity prices are written to currency.units, inflation to cpi.units.
+ * The online data, as GNU units' units_cur updates it: four sources, one button.
  */
 @Composable
 private fun OnlineDataSetting(status: DatabaseStatus, refresh: CurrencyRefresh, onRefresh: () -> Unit) {
@@ -274,11 +273,20 @@ private fun OnlineDataSetting(status: DatabaseStatus, refresh: CurrencyRefresh, 
             linkUrl = "https://www.exchangerate-api.com",
         )
         DataItem(
-            title = stringResource(R.string.prices_title),
-            status = ready?.pricesDate?.let { stringResource(R.string.prices_status, formatDate(it)) },
-            result = finished?.outcome?.prices?.let { stepText(it) },
-            failed = finished?.outcome?.prices.let { it is CurrencyRepository.Step.Failed || (it as? CurrencyRepository.Step.Updated)?.problem != null },
-            linkText = stringResource(R.string.prices_source),
+            title = stringResource(R.string.crypto_title),
+            status = ready?.cryptoDate?.let { stringResource(R.string.crypto_status, formatDate(it)) },
+            result = finished?.outcome?.crypto?.let { stepText(it) },
+            failed = finished?.outcome?.crypto is CurrencyRepository.Step.Failed,
+            // CoinGecko's terms ask for this attribution link.
+            linkText = stringResource(R.string.crypto_source),
+            linkUrl = "https://www.coingecko.com",
+        )
+        DataItem(
+            title = stringResource(R.string.metals_title),
+            status = ready?.metalsDate?.let { stringResource(R.string.metals_status, formatDate(it)) },
+            result = finished?.outcome?.metals?.let { stepText(it) },
+            failed = finished?.outcome?.metals is CurrencyRepository.Step.Failed,
+            linkText = stringResource(R.string.metals_source),
             linkUrl = "https://services.packetizer.com/spotprices/",
         )
         DataItem(
@@ -317,8 +325,7 @@ private fun OnlineDataSetting(status: DatabaseStatus, refresh: CurrencyRefresh, 
 
 @Composable
 private fun stepText(step: CurrencyRepository.Step): String = when (step) {
-    is CurrencyRepository.Step.Updated ->
-        step.problem?.let { stringResource(R.string.prices_partial, it) } ?: stringResource(R.string.data_updated)
+    is CurrencyRepository.Step.Updated -> stringResource(R.string.data_updated)
     is CurrencyRepository.Step.Current -> stringResource(R.string.rates_current, formatTime(step.next))
     is CurrencyRepository.Step.Failed -> stringResource(R.string.data_failed, step.message)
 }

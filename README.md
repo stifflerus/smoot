@@ -9,14 +9,15 @@ App ID: `us.stiffler.smoot`.
 
 ## How it is built
 
-**units-core** is a pure Kotlin library (no Android dependency), a port of the GNU units 2.23
+**units-core** is a pure Kotlin library (no Android dependency), a port of the GNU units 2.27
 engine instead of an FFI/NDK wrapper around the C code:
 
-- **The database is GNU's own.** `definitions.units`, `elements.units`, `currency.units` and
-  `cpi.units` ship unmodified in `units-core/src/main/resources/us/stiffler/smoot/data/`. Updating to a
-  newer GNU units release means dropping in new files.
+- **The database is GNU's own.** `definitions.units`, `elements.units`, `currency.units`,
+  `crypto.units`, `metal_prices.units` and `cpi.units` ship unmodified in
+  `units-core/src/main/resources/us/stiffler/smoot/data/`.
 - **Parser:** `Evaluator.kt` is a recursive-descent port of `parse.y` (lexer rules, precedence
-  of space/`*`/`/`/`|`/`^`, `per`, unit exponents like `cm3`, `_`, built-in functions).
+  of space/`*`/`/`/`|`/`^`, `per`, unit exponents like `cm3`, `_`, built-in functions,
+  functions with several arguments such as `hypot(3 m, 4 m)`).
 - **Semantics:** `Quantity.kt` and `Database.kt` port `struct unittype`, lookup with plurals
   and prefixes, `reduceproduct`/`completereduce`, `unitpower`, `rootunit` and `evalfunc`
   (nonlinear units, domains and ranges, piecewise linear tables). The data structures and
@@ -34,8 +35,8 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 
 ## Fidelity testing
 
-`units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.23 binary for
-12,992 queries:
+`units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.27 binary for
+14,619 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
@@ -45,9 +46,10 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
 - the definition of every unit, prefix and function name in the data files
 
-`CurrencyUpdaterTest` and `CpiUpdaterTest` check that the generated `currency.units` and
-`cpi.units` are byte-identical to what `units_cur` writes for the same server replies
-(exchange rates, Packetizer's bitcoin and metal prices, and BLS's consumer price index).
+`CurrencyUpdaterTest` and `CpiUpdaterTest` check that the generated `currency.units`,
+`crypto.units`, `metal_prices.units` and `cpi.units` are byte-identical to what `units_cur` writes
+for the same server replies (exchange rates, CoinGecko's cryptocurrency prices, Packetizer's metal
+prices and BLS's consumer price index).
 
 `GoldenTest` requires this port to print identical text for every case, and it currently does.
 To regenerate the data after changing the corpus or data files:
@@ -76,8 +78,9 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - **Variables** (bookmark button between the fields) have a screen of their own, apart from queries and
   results. Add a run-time variable (`_name`) with a name and a value, tap one to edit its value, swipe
   to delete, Clear all. The value is kept as text and evaluated again on each use, so variables that
-  refer to others follow them, and one that uses `_` follows the latest result. A value that leads back
-  to the variable itself is refused. Kept across restarts.
+  refer to others follow them, and one that uses `_` follows the latest result, unless "Keep the current
+  value" is on when saving (`:=` in GNU units). A value that leads back to the variable itself is refused.
+  Kept across restarts.
 - **Each unit system** has its own history, `_` and variables, since the same expression can mean
   something else in another system. Changing the system switches to that system's; none are lost.
 - **Inserting variables**: while typing, variables whose name starts with the word at the cursor, with or
@@ -96,9 +99,9 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
   Planck, Hartree; a banner above the fields names a non-SI system), result style (Full, optionally
   without the reciprocal line; or Number only, where copy gives just the number), significant
-  digits (1 to 15), rounding the last unit of a unit list, and **online data**, three items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint and
-  **commodity prices** (bitcoin, gold, silver, platinum) from Packetizer, written to
-  `currency.units`, and **inflation**, the US consumer price index behind `USdollars_in` and
+  digits (1 to 15), rounding the last unit of a unit list, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint
+  (`currency.units`), **cryptocurrency prices** from CoinGecko (`crypto.units`), **precious metal
+  prices** from Packetizer (`metal_prices.units`), and **inflation**, the US consumer price index behind `USdollars_in` and
   `USinflation_since`, from the BLS public API, written to `cpi.units`. Each item shows the date
   of its data and the result of the last update, and fails on its own: the exchange rates are
   fetched at most daily (the server's schedule), the index monthly after BLS publishes, and a

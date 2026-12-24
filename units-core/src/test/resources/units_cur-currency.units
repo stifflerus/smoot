@@ -181,7 +181,7 @@ JEP                    jerseypound
 KID                    kiribatidollar
 TVD                    tuvaludollar
 
-# Currency exchange rates source 
+# Currency exchange rates 
 
 !message Currency exchange rates from exchangerate-api.com (USD base) on 2026-12-23
 
@@ -365,12 +365,4 @@ isleofmanpound            GBP
 jerseypound               GBP
 kiribatidollar            AUD
 tuvaludollar              AUD
-bitcoin                   51884.75 US$ # From services.packetizer.com/btc
-
-
-# Precious metals prices from Packetizer (services.packetizer.com/spotprices)
-
-silverprice        23.42 US$/troyounce
-goldprice          2013.78 US$/troyounce
-platinumprice      915.15 US$/troyounce
 

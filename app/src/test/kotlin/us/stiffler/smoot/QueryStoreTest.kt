@@ -39,6 +39,26 @@ class QueryStoreTest {
         assertEquals(emptyList<Variable>(), store.loadVariables(UnitSystem.DEFAULT))
     }
 
+    /** GNU units 2.25 stopped allowing commas in names, to separate the arguments of functions. */
+    @Test
+    fun namesWithCommasGetUnderscores() {
+        val system = UnitSystem.DEFAULT
+        QueryStore(context).run {
+            saveVariables(system, listOf(Variable("_a,b", "3 ft"), Variable("_a_b", "2 _a,b + lambda_C,p"), Variable("_c", "hypot(_a_b,4 m)")))
+            saveHistory(system, listOf(HistoryEntry("2 _a,b", "lambda_C,mu", "1"), HistoryEntry("hypot(_a_b,_c)", "", "2")), "3 m")
+        }
+        // Repeated on later starts, without changing anything more.
+        repeat(2) { QueryStore(context).migrate(system) }
+        val store = QueryStore(context)
+        assertEquals(
+            listOf(Variable("_a_bx", "3 ft"), Variable("_a_b", "2 _a_bx + lambda_C_p"), Variable("_c", "hypot(_a_b,4 m)")),
+            store.loadVariables(system),
+        )
+        val history = store.loadHistory(system)
+        assertEquals(listOf(HistoryEntry("2 _a_bx", "lambda_C_mu", "1"), HistoryEntry("hypot(_a_b,_c)", "", "2")), history.entries)
+        assertEquals("3 m", history.previous)
+    }
+
     @Test
     fun migratingNeverReplacesNewerRecords() {
         val store = QueryStore(context)

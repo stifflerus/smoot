@@ -11,12 +11,12 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
@@ -118,7 +118,7 @@ class UnitsScreenTest {
         haveField().performTextReplacement("furlong")
         wantField().performTextReplacement("")
         wantField().open()
-        rule.waitUntilAtLeastOneExists(hasText("Compatible with furlong (595)"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Compatible with furlong (631)"), 10_000)
         wantField().editor.performTextInput("parsec")
         rule.waitUntilAtLeastOneExists(suggestion("parsec", "au / tan(arcsec)"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/06_compatible_units.png")
@@ -255,7 +255,7 @@ class UnitsScreenTest {
         wantField().performImeAction()
         rule.waitForIdle()
 
-        // After a function conversion _ is the result, 23.888889, not tempF(75) (checked with GNU units 2.23).
+        // After a function conversion _ is the result, 23.888889, not tempF(75) (checked with GNU units 2.27).
         haveField().performTextReplacement("tempF(75)")
         wantField().performTextReplacement("tempC")
         rule.waitUntilAtLeastOneExists(hasText("tempC(23.888889)"), 10_000)
@@ -689,7 +689,7 @@ class UnitsScreenTest {
         haveField().open()
         haveField().editor.performTextInput("3 ft")
         haveField().editor.performImeAction()
-        rule.waitUntilAtLeastOneExists(hasText("Compatible with 3 ft (595)"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Compatible with 3 ft (631)"), 10_000)
         rule.onNode(suggestion("km", "kilo- m")).assertExists()
         val place = wantField().editor.fetchSemanticsNode().boundsInRoot
         rule.onRoot().captureRoboImage("screenshots/20_compatible_units.png")
@@ -926,7 +926,7 @@ class UnitsScreenTest {
         val rates = """{"result":"success","time_last_update_unix":1766448001,"time_next_update_unix":4102444800,
                "base_code":"USD","rates":{"USD":1,"AED":4,"EUR":0.85,"GBP":0.75}}"""
         val spot = "https://services.packetizer.com/spotprices/?f=json"
-        val btc = "https://services.packetizer.com/btc/?f=json"
+        val crypto = us.stiffler.smoot.core.CurrencyUpdater.CRYPTO_URL
         try {
             CpiRepository.post = { _, _ -> throw java.io.IOException("offline") }
             rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
@@ -938,43 +938,46 @@ class UnitsScreenTest {
             rule.onNode(hasText("Online data")).performScrollTo()
             // The bundled data, each item with its date.
             rule.onNode(hasText("Currency exchange rates")).assertExists()
-            rule.onNode(hasText("From exchangerate-api.com (USD base), Feb 18, 2024")).assertExists()
-            rule.onNode(hasText("Commodity prices")).assertExists()
-            rule.onNode(hasText("Bitcoin, gold, silver and platinum, Feb 18, 2024")).assertExists()
+            rule.onNode(hasText("From exchangerate-api.com (USD base), Apr 1, 2026")).assertExists()
+            rule.onNode(hasText("Cryptocurrency prices")).assertExists()
+            rule.onNode(hasText("Bitcoin, ethereum and others, Apr 1, 2026")).assertExists()
+            rule.onNode(hasText("Precious metal prices")).assertExists()
+            rule.onNode(hasText("Gold, silver and platinum, Apr 1, 2026")).assertExists()
             rule.onNode(hasText("Inflation")).assertExists()
-            rule.onNode(hasText("US consumer price index, Feb 18, 2024, through January 2024")).assertExists()
+            rule.onNode(hasText("US consumer price index, Mar 28, 2026, through February 2026")).assertExists()
 
             // Offline: everything fails on its own line, and the bundled data stays.
             CurrencyRepository.fetch = { throw java.io.IOException("offline") }
             rule.onNode(hasText("Update all")).performScrollTo().performClick()
-            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Could not update: offline. Using the data above.")).fetchSemanticsNodes().size == 3 }
+            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Could not update: offline. Using the data above.")).fetchSemanticsNodes().size == 4 }
 
-            // Rates fail, prices succeed: with no saved rates, prices can't be written yet.
+            // Only the rates fail: the others are saved.
             CurrencyRepository.fetch = { url ->
                 when (url) {
                     spot -> """{"gold":"2650.40","silver":"30.12","platinum":"1001.50"}"""
-                    btc -> """{"usd":"98765.43"}"""
+                    crypto -> """[{"name":"Bitcoin","symbol":"btc","current_price":98765.43,"market_cap":1961234567890}]"""
                     else -> throw java.io.IOException("HTTP 503")
                 }
             }
             rule.onNode(hasText("Update all")).performScrollTo().performClick()
             rule.waitUntilAtLeastOneExists(hasText("Could not update: HTTP 503. Using the data above."), 10_000)
-            rule.onNode(hasText("needs the exchange rates to be downloaded once", substring = true)).assertExists()
+            assertEquals(2, rule.onAllNodes(hasText("Updated.")).fetchSemanticsNodes().size)
 
             // Everything works.
             CurrencyRepository.fetch = { url ->
                 when (url) {
                     "https://open.er-api.com/v6/latest/USD" -> rates
                     spot -> """{"date":"2025-12-22","gold":"2650.40","silver":"30.12","platinum":"1001.50"}"""
-                    btc -> """{"usd":"98765.43"}"""
+                    crypto -> """[{"name":"Bitcoin","symbol":"btc","current_price":98765.43,"market_cap":1961234567890}]"""
                     else -> error("unexpected $url")
                 }
             }
             rule.onNode(hasText("Update all")).performScrollTo().performClick()
-            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Updated.")).fetchSemanticsNodes().size == 2 }
+            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Updated.")).fetchSemanticsNodes().size == 3 }
             rule.waitUntilAtLeastOneExists(hasText("From exchangerate-api.com (USD base), Dec 23, 2025"), 10_000)
             val today = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).format(java.time.LocalDate.now())
-            rule.onNode(hasText("Bitcoin, gold, silver and platinum, $today")).assertExists()
+            rule.onNode(hasText("Gold, silver and platinum, $today")).assertExists()
+            rule.onNode(hasText("Bitcoin, ethereum and others, $today")).assertExists()
             rule.onNode(hasText("Update all")).performScrollTo()
             rule.onRoot().captureRoboImage("screenshots/11_currency.png")
 
@@ -983,13 +986,13 @@ class UnitsScreenTest {
             CurrencyRepository.fetch = { url ->
                 when (url) {
                     spot -> """{"gold":"2700","silver":"31","platinum":"1010"}"""
-                    btc -> throw java.io.IOException("HTTP 404")
+                    crypto -> throw java.io.IOException("HTTP 404")
                     else -> error("should not download $url")
                 }
             }
             rule.onNode(hasText("Update all")).performScrollTo().performClick()
             rule.waitUntilAtLeastOneExists(hasText("Already the latest. The server updates once a day", substring = true), 10_000)
-            rule.onNode(hasText("Partly updated (HTTP 404); the rest kept their previous prices.")).assertExists()
+            rule.onNode(hasText("Could not update: HTTP 404. Using the data above.")).assertExists()
 
             rule.activity.onBackPressedDispatcher.onBackPressed()
             rule.waitUntilAtLeastOneExists(hasText("40 uaedirham"), 10_000)
@@ -1003,6 +1006,57 @@ class UnitsScreenTest {
             CurrencyRepository.fetch = { error("no network in tests") }
             CpiRepository.post = { _, _ -> error("no network in tests") }
         }
+    }
+
+    /** What a version before GNU units 2.26 left behind: prices at the end of currency.units. */
+    @Test
+    fun pricesDownloadedByAnEarlierVersionAreKept() {
+        val dir = rule.activity.filesDir
+        val bundled = us.stiffler.smoot.core.Database.bundledFile("currency.units")!!
+        fun old() = java.io.File(dir, "currency.units").writeText(
+            bundled + "bitcoin   90000 US$ # From services.packetizer.com/btc\n\n\n# Precious metals prices from Packetizer\n\n" +
+                "silverprice        29 US$/troyounce\ngoldprice          2600 US$/troyounce\nplatinumprice      990 US$/troyounce\n",
+        )
+        // Rates only: the prices came with the old app, and the new app's are newer.
+        old()
+        assertEquals(setOf("currency.units"), CurrencyRepository(rule.activity).downloadedFiles().keys)
+        old()
+        rule.activity.getSharedPreferences("currency", 0).edit().putLong("prices_date", java.time.LocalDate.of(2026, 12, 20).toEpochDay()).commit()
+        val files = CurrencyRepository(rule.activity).downloadedFiles()
+        assertEquals(setOf("currency.units", "crypto.units", "metal_prices.units"), files.keys)
+        assertTrue("on 2026-12-20" in files.getValue("metal_prices.units"))
+        val units = us.stiffler.smoot.core.Units(us.stiffler.smoot.core.Database.loadBundled(overrides = files), verbose = 0, oneLine = true)
+        assertEquals("90000", units.convert("bitcoin", "US$").text)
+        assertEquals("2600", units.convert("goldprice", "US$/troyounce").text)
+    }
+
+    /** `:=` in GNU units. */
+    @Test
+    fun aVariableCanKeepItsCurrentValue() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        rule.runOnUiThread { vm().saveVariable("_a", "3 ft") }
+        openVariables()
+        rule.onNode(hasContentDescription("New variable")).performClick()
+        rule.onNode(hasText("Name")).performTextInput("b")
+        rule.onNode(hasText("Value")).performTextInput("2 ft")
+        rule.onNode(hasText("Keep the current value")).assertDoesNotExist()
+        rule.onNode(hasText("Value")).performTextReplacement("2 _a")
+        rule.waitUntilAtLeastOneExists(hasText("Keep the current value"), 10_000)
+        rule.onNode(hasText("Keep the current value")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Save") and isEnabled(), 10_000)
+        rule.onRoot().captureRoboImage("screenshots/20_keep_value.png")
+        rule.onNode(hasText("Save")).performClick()
+        rule.waitUntilAtLeastOneExists(variable("_b", "1.8288 m"), 10_000)
+
+        // A variable can't use itself, but it can take a value worked out from its own.
+        rule.onNode(variable("_b", "1.8288 m")).performClick()
+        rule.onNode(hasText("Value")).performTextReplacement("2 _b")
+        rule.waitUntilAtLeastOneExists(hasText("Circular unit definition"), 10_000)
+        rule.onNode(hasText("Save")).assertIsNotEnabled()
+        rule.onNode(hasText("Keep the current value")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Save") and isEnabled(), 10_000)
+        rule.onNode(hasText("Save")).performClick()
+        rule.waitUntilAtLeastOneExists(variable("_b", "3.6576 m"), 10_000)
     }
 
     @Test

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -22,9 +23,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -41,6 +44,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -52,6 +56,7 @@ import kotlinx.coroutines.delay
 import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.R
 import us.stiffler.smoot.UnitsViewModel
+import us.stiffler.smoot.usesVariables
 
 /**
  * The variables of the current unit system, most recently used first. Tap one to edit it, swipe
@@ -132,25 +137,30 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
     val expression = value.text.trim()
     val replaces = if (editing == null) vm.variables.firstOrNull { it.name == fullName } else null
     val ready = vm.status is DatabaseStatus.Ready
+    // Only a value that uses variables or `_` can come to something else later.
+    val canKeep = usesVariables(expression)
+    var keepOn by rememberSaveable { mutableStateOf(false) }
+    val keep = keepOn && canKeep
     // What was last found valid, so Save never acts on an outdated check.
-    var valid by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var valid by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
     var nameError by remember { mutableStateOf<String?>(null) }
     var valueError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(fullName, expression, ready) {
+    LaunchedEffect(fullName, expression, keep, ready) {
         if (!ready) return@LaunchedEffect
         // A number is a valid value, so this checks the name alone.
         val badName = if (name.isBlank()) null else vm.variableError(fullName, "1")
-        val badValue = if (expression.isEmpty()) null else vm.variableValueError(fullName, expression)
+        // The current value of an expression can replace a variable used in it: that makes no loop.
+        val badValue = if (expression.isEmpty()) null else vm.variableValueError(if (keep) "" else fullName, expression)
         if (badName == null) nameError = null
         if (badValue == null) valueError = null
-        if (name.isNotBlank() && expression.isNotEmpty() && badName == null && badValue == null) valid = fullName to expression
+        if (name.isNotBlank() && expression.isNotEmpty() && badName == null && badValue == null) valid = Triple(fullName, expression, keep)
         // A half-typed value is usually invalid, so its error waits for a pause.
         delay(ERROR_DELAY_MS)
         nameError = badName
         valueError = badValue?.substringAfter("': ")
     }
-    val canSave = ready && valid == fullName to expression
-    val save = { if (canSave) { vm.saveVariable(fullName, expression); onClose() } }
+    val canSave = ready && valid == Triple(fullName, expression, keep)
+    val save = { if (canSave) { vm.saveVariable(fullName, expression, present = keep); onClose() } }
 
     val nameFocus = remember { FocusRequester() }
     val valueFocus = remember { FocusRequester() }
@@ -213,6 +223,14 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(valueFocus)
                     .onFocusChanged { valueFocused = it.isFocused },
             )
+            if (canKeep) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.variable_present)) },
+                    supportingContent = { Text(stringResource(R.string.variable_present_desc)) },
+                    trailingContent = { Switch(checked = keepOn, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(value = keepOn, role = Role.Switch, onValueChange = { keepOn = it }),
+                )
+            }
             if (valueFocused) {
                 NameList(
                     vm, value, fitting = false, onReplace = { replacing = true; value = it },
