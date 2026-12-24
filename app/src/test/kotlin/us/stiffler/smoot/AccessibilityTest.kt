@@ -200,16 +200,17 @@ class AccessibilityTest {
         described("Settings").performClick()
         rule.waitForIdle()
         assertEquals(ToggleableState.Off, rule.onNode(hasText("Show inverse")).property(SemanticsProperties.ToggleableState))
-        for (title in listOf("Result style", "Significant digits", "Online data")) {
+        for (title in listOf("Result style", "Numbers", "Precision", "Online data")) {
             rule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         }
 
         val slider = described("Significant digits")
         assertEquals("8", slider.property(SemanticsProperties.StateDescription))
+        slider.performScrollTo() // bounds are cut off at the edge of the screen
         val height = with(rule.density) { slider.fetchSemanticsNode().boundsInRoot.height.toDp().value }
         assertTrue("$height dp", height >= 48f)
 
-        rule.onNode(hasText("International System of Units (default)", substring = true)).performClick()
+        rule.onNode(hasText("International System of Units (default)", substring = true)).performScrollTo().performClick()
         waitFor(hasText("Gaussian"))
         fun item(name: String) = rule.onNode(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
         assertEquals(true, item("SI").property(SemanticsProperties.Selected))

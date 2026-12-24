@@ -40,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import us.stiffler.smoot.core.CpiUpdater
+import us.stiffler.smoot.core.NumberFormat
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -894,7 +895,7 @@ class UnitsScreenTest {
         rule.onNode(hasContentDescription("Significant digits")).performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
         reset.assertIsEnabled()
         assertEquals(sliderBefore, rule.onNode(hasContentDescription("Significant digits")).fetchSemanticsNode().boundsInRoot)
-        rule.waitUntilAtLeastOneExists(hasText("π = 3.142    1/3 = 0.3333"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("123456.789 → 1.235e+05"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/08_settings.png")
         rule.onNode(hasContentDescription("Back")).performClick()
 
@@ -905,10 +906,56 @@ class UnitsScreenTest {
 
         rule.onNode(hasContentDescription("Settings")).performClick()
         rule.onNode(hasContentDescription("Significant digits")).performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
-        rule.waitUntilAtLeastOneExists(hasText("15 (max)"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("15 significant digits (max)"), 10_000)
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitUntilAtLeastOneExists(hasText("(1 / 0.0109361329833771) cm"), 10_000)
         assertEquals(15, AppSettings(rule.activity).digits)
+    }
+
+    /** Picks a number format on the Settings screen, which must be open. */
+    private fun chooseFormat(name: String) {
+        rule.onNode(hasText("Format") and hasClickAction()).performScrollTo().performClick()
+        rule.waitUntilAtLeastOneExists(hasText(name) and hasClickAction() and !hasText("Format"), 10_000)
+        rule.onNode(hasText(name) and hasClickAction() and !hasText("Format")).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun numberFormatSettingChangesResultsAndPersists() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("1234567.891 m")
+        wantField().performTextInput("ft")
+        rule.waitUntilAtLeastOneExists(hasText("4050419.6 ft"), 10_000)
+
+        fun check(format: String, sample: String, result: String, inverse: String) {
+            rule.onNode(hasContentDescription("Settings")).performClick()
+            chooseFormat(format)
+            rule.onNode(hasText("0.000012345678 → $sample")).performScrollTo()
+            rule.onRoot().captureRoboImage("screenshots/08_format_${format.lowercase()}.png")
+            rule.onNode(hasContentDescription("Back")).performClick()
+            rule.waitUntilAtLeastOneExists(hasText("(1 / $inverse) ft"), 10_000)
+            rule.onAllNodes(hasText(result)).onFirst().assertExists()
+        }
+        // Same as units -v with -e and with -o %.3f.
+        check("Scientific", "1.2345678e-05", "4.0504196e+06 ft", "2.4688800e-07")
+        check("Engineering", "12.345678e-06", "4.0504196e+06 ft", "246.88800e-09")
+        check("Fixed", "0.000", "4050419.590 ft", "0.000")
+
+        // Fixed has a precision of its own, in decimal places, so Float gets its digits back.
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("3 decimal places")).assertExists()
+        rule.onNode(hasContentDescription("Decimal places")).performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        rule.waitUntilAtLeastOneExists(hasText("0 decimal places"), 10_000)
+        rule.onNode(hasText("123456.789 → 123457")).assertExists()
+        AppSettings(rule.activity).let {
+            assertEquals(NumberFormat.FIXED, it.numberFormat)
+            assertEquals(0, it.decimals)
+            assertEquals(8, it.digits)
+        }
+        chooseFormat("Float")
+        rule.onNode(hasText("8 significant digits")).assertExists()
+        rule.onNode(hasContentDescription("Back")).performClick()
+        rule.waitUntilAtLeastOneExists(hasText("4050419.6 ft"), 10_000)
     }
 
     @Test
@@ -935,6 +982,24 @@ class UnitsScreenTest {
         // A plain conversion keeps its decimals.
         wantField().performTextReplacement("in")
         rule.waitUntilAtLeastOneExists(hasText("66.929134 in"), 10_000)
+    }
+
+    @Test
+    fun fractionsCanBeKeptAsWritten() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("1.75 cup")
+        wantField().performTextInput("1|2 cup;1|4 cup")
+        rule.waitUntilAtLeastOneExists(hasText("3|2 cup + 1|4 cup"), 10_000)
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Keep fractions as written")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/27_fractions.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // Same as units -S -v '1.75 cup' '1|2 cup;1|4 cup'
+        rule.waitUntilAtLeastOneExists(hasText("3 * 1|2 cup + 1|4 cup"), 10_000)
+        assertTrue(AppSettings(rule.activity).showFactor)
     }
 
     @Test
@@ -982,14 +1047,80 @@ class UnitsScreenTest {
         val clip = rule.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!
         assertEquals("91.44", clip.getItemAt(0).text.toString())
 
-        // Terse mode is strict: no reciprocal conversions, as with units -t.
-        haveField().performTextReplacement("Hz")
-        wantField().performTextReplacement("s")
-        rule.waitUntilAtLeastOneExists(hasText("1 / s vs s"), 10_000)
+        // A reciprocal conversion says that it is one, as with units --compact -1.
+        haveField().performTextReplacement("20 mph")
+        wantField().performTextReplacement("sec/mile")
+        rule.waitUntilAtLeastOneExists(hasText("180"), 10_000)
+        rule.onNode(hasText("Reciprocal conversion")).assertExists()
 
         val saved = AppSettings(rule.activity)
         assertEquals(ResultStyle.NUMBER_ONLY, saved.resultStyle)
         assertEquals(false, saved.showInverse)
+    }
+
+    @Test
+    fun reciprocalConversionsCanBeTurnedOff() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("20 mph")
+        wantField().performTextInput("sec/mile")
+        rule.waitUntilAtLeastOneExists(hasText("180 sec/mile"), 10_000)
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Reciprocal conversions")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/28_reciprocal.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // As with units -s, in either style. Ordinary conversions still show their inverse.
+        rule.waitUntilAtLeastOneExists(hasText("m / s vs s / m"), 10_000)
+        rule.runOnUiThread { vm().settings.updateResultStyle(ResultStyle.NUMBER_ONLY) }
+        rule.waitForIdle()
+        rule.waitUntilAtLeastOneExists(hasText("m / s vs s / m"), 10_000)
+        rule.runOnUiThread { vm().settings.updateResultStyle(ResultStyle.FULL) }
+        haveField().performTextReplacement("3 ft")
+        wantField().performTextReplacement("cm")
+        rule.waitUntilAtLeastOneExists(hasText("(1 / 0.010936133) cm"), 10_000)
+        assertEquals(false, AppSettings(rule.activity).reciprocal)
+    }
+
+    @Test
+    fun englishUnitsSettingKeepsHistoryAndVariables() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        rule.runOnUiThread { vm().saveVariable("_tank", "10 gallon") }
+        haveField().performTextInput("_tank")
+        wantField().performTextInput("liter")
+        rule.waitUntilAtLeastOneExists(hasText("37.854118 liter"), 10_000)
+        val history = vm().history.toList()
+        assertTrue(history.isNotEmpty())
+        val previous = vm().previousValue
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Follows the phone’s region: now US", substring = true)).performScrollTo().performClick()
+        rule.waitUntilAtLeastOneExists(hasText("British") and hasClickAction(), 10_000)
+        rule.onNode(hasText("British") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/26_english_units.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // The variable is kept as text, so it now holds British gallons. What is recorded stays as it was.
+        rule.waitUntilAtLeastOneExists(hasText("45.4609 liter"), 10_000)
+        assertEquals(history, vm().history.toList())
+        assertEquals(previous, vm().previousValue)
+        assertEquals(listOf(Variable("_tank", "10 gallon")), vm().variables)
+        assertEquals(EnglishUnits.BRITISH, AppSettings(rule.activity).englishUnits)
+    }
+
+    @Test
+    fun automaticEnglishUnitsFollowThePhonesRegion() {
+        val s = AppSettings(rule.activity)
+        assertEquals(EnglishUnits.AUTOMATIC, s.englishUnits)
+        for ((country, expected) in listOf("GB" to EnglishUnits.BRITISH, "US" to EnglishUnits.US, "AU" to EnglishUnits.US)) {
+            s.phoneCountry = country
+            assertEquals(expected, s.effectiveEnglish)
+        }
+        s.updateEnglishUnits(EnglishUnits.US)
+        s.phoneCountry = "GB"
+        assertEquals(EnglishUnits.US, s.effectiveEnglish)
     }
 
     @Test

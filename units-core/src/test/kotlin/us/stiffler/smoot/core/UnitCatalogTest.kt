@@ -34,6 +34,12 @@ class UnitCatalogTest {
         assertNull(note("electrichorsepower"))
     }
 
+    @Test fun quotationsRunOnButFormulasKeepTheirLines() {
+        assertTrue("a mixture of sal ammoniac or sea salt, ice, and water" in assertNotNull(group("tempF")))
+        assertTrue(catalog.entries.any { it.group.orEmpty().contains("299 792 458 m/s,\n*  the Planck") })
+        assertTrue("gasmark<=1\n25 (gasmark-1)" in assertNotNull(note("gasmark")))
+    }
+
     @Test fun theListsOfNamesMatchTheDataFiles() {
         assertEquals(emptyList(), DatabaseComments.runOnNames.filter { name -> catalog.entries.none { it.name == name } })
     }

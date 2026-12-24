@@ -10,7 +10,11 @@ want: the definition). The output file is read by GoldenTest.kt.
 
 Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>[:<system>]]]\t<have>\t<want>";
 digits is left out for the default of 8. flags is "1" for -1 (one line), "t" for -t (terse,
-recorded as verbose 0), "r" for -r (round unit lists), "tr" for both or empty. system is the -u unit system, left out for the default.
+recorded as verbose 0), "r" for -r (round unit lists), "e" for
+-e (scientific), "f" for -o %.<digits>f (fixed decimals),
+"G" for UNITS_ENGLISH=GB,
+"S" for -S (show factor),
+"s" for -s (strict), "c1" for --compact -1 (terse, but with reciprocal conversions), several of them, or empty. system is the -u unit system, left out for the default.
 """
 import concurrent.futures
 import os
@@ -28,6 +32,12 @@ env.pop("UNITS_ENGLISH", None)
 
 DIGITS = (1, 4, 15)  # extra -d values replayed over the corpus
 
+# Number formats replayed over the corpus, as (verbose, digits, flags).
+FORMATS = (
+    (1, 8, "e"), (2, 8, "e"), (2, 1, "e"), (2, 4, "e"), (2, 15, "e"), (0, 8, "te"), (2, 4, "re"),
+    (1, 3, "f"), (2, 3, "f"), (2, 0, "f"), (2, 15, "f"), (0, 3, "tf"), (2, 2, "rf"), (2, 0, "rf"),
+)
+
 # Unit systems (-u) and the queries replayed in each: the names and conversions they change.
 SYSTEMS = ("si", "esu", "emu", "gaussian", "hlu", "natural", "natural-gauss", "planck", "planck-red", "hartree")
 SYSTEM_QUERIES = [(n, "") for n in (
@@ -40,25 +50,45 @@ SYSTEM_QUERIES = [(n, "") for n in (
 ]
 
 
+# Names that differ between the US and Britain, replayed with UNITS_ENGLISH=GB.
+ENGLISH_QUERIES = [(n, "") for n in (
+    "gallon", "quart", "pint", "gill", "cup", "floz", "fluidounce", "tablespoon", "teaspoon",
+    "bushel", "ton", "hundredweight", "cwt", "horsepower", "brgallon", "usgallon",
+)] + [("1 gallon", "liter"), ("30 mile/gallon", "km/liter"), ("1 ton", "kg"), ("1 usgallon", "gallon"), ("3.7 pint", "cup;floz")]
+
+
 def run(verbose, have, want, digits=None, flags="", system=None):
     args = [binary, "-f", defs]
     if system:
         args += ["-u", system]
     if verbose == 2:
         args.append("-v")
-    if digits is not None:
+    if "f" in flags:
+        args += ["-o", f"%.{digits}f"]
+    elif digits is not None:
         args += ["-d", str(digits)]
+    if "e" in flags:
+        args.append("-e")
     if flags == "1":
         args.append("-1")
     if "t" in flags:
         args.append("-t")  # --compact --strict --one-line --quiet
+    if "s" in flags:
+        args.append("-s")
+    if "c" in flags:
+        args.append("--compact")
+    if "1" in flags and flags != "1":
+        args.append("-1")
     if "r" in flags:
         args.append("-r")
+    if "S" in flags:
+        args.append("-S")
     args.append("--")  # so inputs like "-3 m" are not read as options
     args.append(have)
     if want:
         args.append(want)
-    r = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    case_env = dict(env, UNITS_ENGLISH="GB") if "G" in flags else env
+    r = subprocess.run(args, env=case_env, capture_output=True, text=True, timeout=30)
     if r.returncode < 0:
         # units -r crashes when a whole unit list rounds to zero, so there is nothing to record.
         if "r" not in flags:
@@ -105,10 +135,26 @@ for have, want in corpus:
     for v in (1, 2):
         queries.append((v, have, want, None, "r"))
     queries.append((0, have, want, None, "tr"))
+for have, want in corpus:
+    for v, digits, flags in FORMATS:
+        # Fixed decimals print digits past a double's precision, where the port's own gamma function differs.
+        if "f" not in flags or "Gamma(" not in have:
+            queries.append((v, have, want, digits, flags))
+    for v, flags in ((1, "S"), (2, "S"), (0, "tS"), (2, "rS")):
+        queries.append((v, have, want, None, flags))
+    if "1|" in want:
+        # -S matters with a number format only if that prints plain digits.
+        queries += [(2, have, want, 8, "eS"), (2, have, want, 3, "fS"), (2, have, want, 0, "fS")]
+    for v in (1, 2):
+        queries.append((v, have, want, None, "s"))
+    queries.append((0, have, want, None, "c1"))
 for system in SYSTEMS:
     for have, want in SYSTEM_QUERIES:
         for v in (1, 2):
             queries.append((v, have, want, None, "", system))
+for have, want in ENGLISH_QUERIES:
+    for v in (1, 2):
+        queries.append((v, have, want, None, "G"))
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
     results = list(ex.map(lambda q: run(*q), queries))

@@ -23,15 +23,15 @@ engine instead of an FFI/NDK wrapper around the C code:
   (nonlinear units, domains and ranges, piecewise linear tables). The data structures and
   operation order match the C code, so factors round identically.
 - **Output:** `Units.kt` ports `showanswer`, `showdefinition`, `showfunc`, `showunitlist`,
-  conformability errors and `%.8g` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
-  `-1` (one line), `-s` (strict), `-d` (digits) and `-r` (round unit lists).
+  conformability errors and `%.8g`, `%e` and `%f` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
+  `-1` (one line), `-s` (strict), `-d` (digits), `-r` (round unit lists) and `-S` (show factor).
 - **Comments:** `UnitCatalog.kt` lists everything the database defines, and `DatabaseComments.kt` matches
   the data files' comments to it by their layout. Where the layout can't tell, such as a sentence that goes on
   beside the next definition, it has lists of names, found by reading the files. Check them after updating
   the data files.
 - **Data file directives:** `!locale`, `!var`/`!varnot`, `!set`, `!include`, `!utf8`,
-  `!unitlist`, `!message`, `!prompt`. The device locale picks US or British definitions
-  (`en_GB` gives the imperial gallon).
+  `!unitlist`, `!message`, `!prompt`. `UNITS_ENGLISH` picks US or British definitions
+  (`GB` gives the imperial gallon).
 
 Why not FFI? `units.c` is a CLI: global state, stdio output, `exit()` on errors and a yacc
 parser. Wrapping it in JNI would mean patching it into a library anyway. A port of about 2,000
@@ -40,14 +40,19 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 ## Fidelity testing
 
 `units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.27 binary for
-14,619 queries:
+24,298 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
 - the same corpus again with `-d 1`, `-d 4` and `-d 15` (significant digits), `-1` (one line)
   and `-t` (terse), and with `-r` (round unit lists) except where GNU units crashes because
   everything rounds to zero
+- and in scientific notation (`-e`) and with fixed decimals (`-o %.3f`), at several precisions, with and
+  without `-t` and `-r`
+- and with `-s` (no reciprocal conversions) and `--compact -1` (terse, but with them)
+- and with `-S` (show the factor before a fraction), alone and with `-t`, `-r` and the number formats
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
+- units that differ between the US and Britain, with `UNITS_ENGLISH=GB`
 - the definition of every unit, prefix and function name in the data files
 
 `CurrencyUpdaterTest` and `CpiUpdaterTest` check that the generated `currency.units`,
@@ -106,9 +111,12 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   have", everyday ones first, and while typing those come before the others (except inside an
   expression such as `m/s`, whose parts need not fit).
 - **Settings** (gear icon): unit system (SI, Gaussian, ESU, EMU, Heaviside-Lorentz, natural,
-  Planck, Hartree; a banner above the fields names a non-SI system), result style (Full, optionally
-  without the inverse; or Number only, where copy gives just the number), significant
-  digits (1 to 15), rounding the last unit of a unit list, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint
+  Planck, Hartree; a banner above the fields names a non-SI system), US or
+  British units (by default as in the phone's region; history and variables are shared), result style (Full, optionally
+  without the inverse; or Number only, where copy gives just the number), whether to do reciprocal conversions, number
+  format (float, fixed decimals, scientific or engineering) with its precision (1 to 15 significant digits,
+  or 0 to 15 decimal places), rounding the last unit of a unit list,
+  writing several of a fraction as `3 * 1|2 cup` instead of `3|2 cup`, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint
   (`currency.units`), **cryptocurrency prices** from CoinGecko (`crypto.units`), **precious metal
   prices** from Packetizer (`metal_prices.units`), and **inflation**, the US consumer price index behind `USdollars_in` and
   `USinflation_since`, from the BLS public API, written to `cpi.units`. Each item shows the date

@@ -67,6 +67,10 @@ internal val EVERYDAY_UNITS: List<String> = """
  * @param oneLine `-1`: omit the second (reciprocal) line of a conversion.
  * @param strict `-s`: no reciprocal conversions (e.g. Hz to s is a conformability error).
  * @param round `-r`: round the last unit of a unit list to a whole number.
+ * @param format how numbers are written: general (default), scientific (`-e`), fixed decimals (`-o %.3f`)
+ *   or engineering, which GNU units doesn't have.
+ * @param precision `-d`: significant digits, or the number of decimals for [NumberFormat.FIXED].
+ * @param showFactor `-S`: write several of a fraction as "3 * 1|2 cup" instead of "3|2 cup".
  *
  * GNU units' `-t` (terse) is `verbose = 0, oneLine = true, strict = true`.
  */
@@ -78,6 +82,8 @@ class Units(
     var oneLine: Boolean = false,
     var strict: Boolean = false,
     var round: Boolean = false,
+    var format: NumberFormat = NumberFormat.GENERAL,
+    var showFactor: Boolean = false,
 ) {
     val context = EvalContext(flags)
 
@@ -305,12 +311,10 @@ class Units(
 
     // ------------------------------------------------------------------ helpers
 
-    private val fmtPrecision get() = precision
-
     /** C's deftext: compact output (`-c`, `-t`) leaves out the "Definition: " label. */
     private val defText get() = if (verbose > 0) DEFTEXT else ""
 
-    private fun fmt(v: Double) = CNumbers.formatG(v, fmtPrecision)
+    internal fun fmt(v: Double) = CNumbers.format(v, format, precision)
 
     private fun StringBuilder.finish() = toString().trimEnd('\n')
 
@@ -547,7 +551,7 @@ class Units(
         if (printNum && !(isOne && startsDecimal)) out.append(fmt(value))
         when {
             unitStr.any { it == '+' || it == '-' } -> out.append(" (").append(unitStr).append(')')
-            printNum && unitStr.startsWith("1|") && isFract(unitStr) && !isOne && !hasNonDigits -> out.append(unitStr.substring(1))
+            printNum && !showFactor && unitStr.startsWith("1|") && isFract(unitStr) && !isOne && !hasNonDigits -> out.append(unitStr.substring(1))
             isOne && startsDecimal -> out.append(unitStr)
             startsDecimal -> out.append(" * ").append(unitStr)
             else -> out.append(' ').append(unitStr)

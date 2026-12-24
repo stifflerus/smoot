@@ -16,6 +16,7 @@ import us.stiffler.smoot.core.Completer
 import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
 import us.stiffler.smoot.core.Database
+import us.stiffler.smoot.core.NumberFormat
 import us.stiffler.smoot.core.UnitCatalog
 import us.stiffler.smoot.core.Units
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -147,9 +149,9 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     init {
         viewModelScope.launch {
-            // Changing the unit system reloads the database; collectLatest cancels the
+            // Changing the unit system, or US to British units, reloads the database; collectLatest cancels the
             // previous preview loop below and starts a new one with the new engine.
-            snapshotFlow { settings.unitSystem to dataVersion }.collectLatest { (system, _) ->
+            snapshotFlow { Triple(settings.unitSystem, settings.effectiveEnglish, dataVersion) }.collectLatest { (system, english, _) ->
                 units = null
                 if (records.system != system) {
                     // Opening Settings has already recorded the query in the system it was made in.
@@ -168,7 +170,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 var cpiMonth: java.time.YearMonth? = null
                 val loaded = withContext(engineDispatcher) {
                     val l = Locale.getDefault()
-                    val env = if (system == UnitSystem.DEFAULT) emptyMap() else mapOf("UNITS_SYSTEM" to system.value)
+                    val env = buildMap {
+                        if (system != UnitSystem.DEFAULT) put("UNITS_SYSTEM", system.value)
+                        put("UNITS_ENGLISH", if (english == EnglishUnits.BRITISH) "GB" else "US")
+                    }
                     val cpiFile = cpi.downloadedFile()
                     cpiMonth = CpiUpdater.lastMonth(cpiFile ?: Database.bundledFile("cpi.units").orEmpty())
                     val overrides = buildMap {
@@ -185,7 +190,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     for (variable in vars) loaded.restoreVariable(variable.name, variable.expression)
                     loaded.previous = prev
                 }
-                r.previousValue = withContext(engineDispatcher) { describePrevious(loaded) }
+                showPrevious(loaded, r)
                 units = loaded
                 if (freezeWhenLoaded == have.trim() to want.trim()) freeze()
                 freezeWhenLoaded = null
@@ -200,6 +205,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 )
                 coroutineScope {
                     launch { followCompatible(loaded) }
+                    // `_` is shown in the number format and precision of the results.
+                    launch { snapshotFlow { EngineOptions.from(settings) }.drop(1).collectLatest { showPrevious(loaded, r) } }
                     // collectLatest cancels the pending evaluation whenever a field changes, so the
                     // delays act as a debounce. Errors wait longer: a half-typed expression is usually
                     // invalid, and the last good result stays up until the user pauses.
@@ -361,6 +368,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             units?.let { u -> withContext(engineDispatcher) { u.previous = null } }
             saveHistory(r)
         }
+    }
+
+    /** Works out [previousValue] with the current settings. */
+    private suspend fun showPrevious(u: Units, r: Records) {
+        val options = EngineOptions.from(settings)
+        r.previousValue = withContext(engineDispatcher) { options.applyTo(u); describePrevious(u) }
     }
 
     /** `_`'s value as `units` (default verbosity) prints its definition. Runs on the engine thread. */
@@ -564,19 +577,33 @@ private class Records(val system: UnitSystem, history: List<HistoryEntry>, var p
 }
 
 /** A snapshot of the settings that change engine output, applied on the engine thread. */
-private data class EngineOptions(val digits: Int, val style: ResultStyle, val showInverse: Boolean, val roundLists: Boolean) {
+private data class EngineOptions(
+    val format: NumberFormat,
+    val precision: Int,
+    val style: ResultStyle,
+    val showInverse: Boolean,
+    val roundLists: Boolean,
+    val showFactor: Boolean,
+    val reciprocal: Boolean,
+) {
     fun applyTo(u: Units) {
-        u.precision = digits
+        u.format = format
+        u.precision = precision
         u.round = roundLists
+        u.showFactor = showFactor
+        u.strict = !reciprocal
         when (style) {
-            ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showInverse; u.strict = false }
-            // units -t: --compact --strict --one-line
-            ResultStyle.NUMBER_ONLY -> { u.verbose = 0; u.oneLine = true; u.strict = true }
+            ResultStyle.FULL -> { u.verbose = 2; u.oneLine = !showInverse }
+            // units -t without its --strict, which is a setting of its own: --compact --one-line
+            ResultStyle.NUMBER_ONLY -> { u.verbose = 0; u.oneLine = true }
         }
     }
 
     companion object {
-        fun from(s: AppSettings) = EngineOptions(s.digits, s.resultStyle, s.showInverse, s.roundLists)
+        fun from(s: AppSettings) =
+            EngineOptions(
+                s.numberFormat, s.precision, s.resultStyle, s.showInverse, s.roundLists, s.showFactor, s.reciprocal,
+            )
     }
 }
 

@@ -1,5 +1,6 @@
 package us.stiffler.smoot.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -72,10 +74,12 @@ import us.stiffler.smoot.CpiRepository
 import us.stiffler.smoot.CurrencyRefresh
 import us.stiffler.smoot.CurrencyRepository
 import us.stiffler.smoot.DatabaseStatus
+import us.stiffler.smoot.EnglishUnits
 import us.stiffler.smoot.R
 import us.stiffler.smoot.ResultStyle
 import us.stiffler.smoot.UnitSystem
 import us.stiffler.smoot.core.CNumbers
+import us.stiffler.smoot.core.NumberFormat
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,8 +104,10 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             UnitSystemSetting(settings)
+            EnglishUnitsSetting(settings)
             ResultStyleSetting(settings)
-            DigitsSetting(settings)
+            NumbersSetting(settings)
+            UnitListsSetting(settings)
             OnlineDataSetting(status, currencyRefresh, onRefreshCurrency)
         }
     }
@@ -115,43 +121,95 @@ internal fun SettingSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** A dropdown of unit systems: names in the menu, the selected system's description under the field. */
+/** A dropdown of [options], with the [description] of the selected one, [current], under the field. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UnitSystemSetting(settings: AppSettings) {
+private fun <T> ChoiceField(
+    label: String,
+    options: List<T>,
+    current: T,
+    name: @Composable (T) -> String,
+    description: String?,
+    onChoose: (T) -> Unit,
+    /** Shown under each name in the menu. */
+    example: ((T) -> String)? = null,
+) {
     var expanded by remember { mutableStateOf(false) }
-    val current = settings.unitSystem
-    SettingSection(stringResource(R.string.system_title)) {
-        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-            OutlinedTextField(
-                value = stringResource(current.label),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                label = { Text(stringResource(R.string.system_title)) },
-                supportingText = { Text(stringResource(current.description)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                for (system in UnitSystem.entries) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(system.label)) },
-                        trailingIcon = if (system == current) {
-                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                        } else null,
-                        onClick = {
-                            settings.updateUnitSystem(system)
-                            expanded = false
-                        },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                        modifier = Modifier.semantics { selected = system == current },
-                    )
-                }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = name(current),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            supportingText = description?.let { { Text(it) } },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (option in options) {
+                DropdownMenuItem(
+                    text = {
+                        if (example == null) Text(name(option))
+                        else Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(name(option))
+                            Text(
+                                example(option),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailingIcon = if (option == current) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else null,
+                    onClick = {
+                        onChoose(option)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    modifier = Modifier.semantics { selected = option == current },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun UnitSystemSetting(settings: AppSettings) {
+    SettingSection(stringResource(R.string.system_title)) {
+        ChoiceField(
+            label = stringResource(R.string.system_title),
+            options = UnitSystem.entries,
+            current = settings.unitSystem,
+            name = { stringResource(it.label) },
+            description = stringResource(settings.unitSystem.description),
+            onChoose = settings::updateUnitSystem,
+        )
         Text(
             stringResource(R.string.system_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun EnglishUnitsSetting(settings: AppSettings) {
+    val current = settings.englishUnits
+    SettingSection(stringResource(R.string.english_title)) {
+        ChoiceField(
+            label = stringResource(R.string.english_title),
+            options = EnglishUnits.entries,
+            current = current,
+            name = { stringResource(it.label) },
+            description = if (current != EnglishUnits.AUTOMATIC) null else stringResource(
+                if (settings.effectiveEnglish == EnglishUnits.BRITISH) R.string.english_auto_british else R.string.english_auto_us,
+            ),
+            onChoose = settings::updateEnglishUnits,
+        )
+        Text(
+            stringResource(R.string.english_summary),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -192,36 +250,64 @@ private fun ResultStyleSetting(settings: AppSettings) {
                 onValueChange = settings::updateShowInverse,
             ),
         )
+        SwitchItem(R.string.reciprocal, R.string.reciprocal_summary, settings.reciprocal, settings::updateReciprocal)
     }
 }
 
+/** The name of a number format, and what it does. */
+private fun describe(format: NumberFormat): Pair<Int, Int> = when (format) {
+    NumberFormat.GENERAL -> R.string.format_float to R.string.format_float_desc
+    NumberFormat.FIXED -> R.string.format_fixed to R.string.format_fixed_desc
+    NumberFormat.SCIENTIFIC -> R.string.format_scientific to R.string.format_scientific_desc
+    NumberFormat.ENGINEERING -> R.string.format_engineering to R.string.format_engineering_desc
+}
+
+/** How results are written: the format, then its precision, with samples of the two together. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DigitsSetting(settings: AppSettings) {
-    val digits = settings.digits
-    SettingSection(stringResource(R.string.digits_title)) {
+private fun NumbersSetting(settings: AppSettings) {
+    val format = settings.numberFormat
+    val fixed = format == NumberFormat.FIXED
+    val precision = settings.precision
+    SettingSection(stringResource(R.string.numbers_title)) {
+        ChoiceField(
+            label = stringResource(R.string.format_title),
+            options = NumberFormat.entries,
+            current = format,
+            name = { stringResource(describe(it).first) },
+            description = stringResource(describe(format).second),
+            onChoose = settings::updateNumberFormat,
+            example = {
+                CNumbers.format(SAMPLES.first().toDouble(), it, if (it == NumberFormat.FIXED) settings.decimals else settings.digits)
+            },
+        )
+        Text(
+            stringResource(R.string.precision_title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        val default = if (fixed) AppSettings.DEFAULT_DECIMALS else AppSettings.DEFAULT_DIGITS
+        val update: (Int) -> Unit = if (fixed) settings::updateDecimals else settings::updateDigits
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (digits == AppSettings.MAX_DIGITS) stringResource(R.string.digits_value_max, digits)
-                else digits.toString(),
-                style = MaterialTheme.typography.headlineSmall,
+                if (!fixed && precision == AppSettings.MAX_DIGITS) stringResource(R.string.digits_value_max, precision)
+                else pluralStringResource(if (fixed) R.plurals.decimals_value else R.plurals.digits_value, precision, precision),
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
             // Always present (disabled at the default) so the row never changes height.
-            TextButton(
-                onClick = { settings.updateDigits(AppSettings.DEFAULT_DIGITS) },
-                enabled = digits != AppSettings.DEFAULT_DIGITS,
-            ) {
-                Text(stringResource(R.string.reset_default, AppSettings.DEFAULT_DIGITS))
+            TextButton(onClick = { update(default) }, enabled = precision != default) {
+                Text(stringResource(R.string.reset_default, default))
             }
         }
-        val label = stringResource(R.string.digits_title)
+        val label = stringResource(if (fixed) R.string.decimals_title else R.string.digits_title)
+        val least = if (fixed) 0 else 1
         val interactions = remember { MutableInteractionSource() }
         Slider(
-            value = digits.toFloat(),
-            onValueChange = { settings.updateDigits(it.roundToInt()) },
-            valueRange = 1f..AppSettings.MAX_DIGITS.toFloat(),
-            steps = AppSettings.MAX_DIGITS - 2,
+            value = precision.toFloat(),
+            onValueChange = { update(it.roundToInt()) },
+            valueRange = least.toFloat()..AppSettings.MAX_DIGITS.toFloat(),
+            steps = AppSettings.MAX_DIGITS - least - 1,
             interactionSource = interactions,
             // The slider is as high as its thumb, 44 dp, but should be at least 48 dp to touch.
             thumb = {
@@ -229,32 +315,42 @@ private fun DigitsSetting(settings: AppSettings) {
             },
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = label
-                stateDescription = digits.toString() // instead of "8.0"
+                stateDescription = precision.toString() // instead of "8.0"
             },
         )
-        Text(
-            "π = " + CNumbers.formatG(Math.PI, digits) + "    1/3 = " + CNumbers.formatG(1.0 / 3, digits),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            stringResource(R.string.digits_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.round_lists)) },
-            supportingContent = { Text(stringResource(R.string.round_lists_summary)) },
-            trailingContent = { Switch(checked = settings.roundLists, onCheckedChange = null) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.toggleable(
-                value = settings.roundLists,
-                role = Role.Switch,
-                onValueChange = settings::updateRoundLists,
-            ),
-        )
+        Column {
+            for (sample in SAMPLES) {
+                Text(
+                    sample + " → " + CNumbers.format(sample.toDouble(), format, precision),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
+
+@Composable
+private fun UnitListsSetting(settings: AppSettings) {
+    SettingSection(stringResource(R.string.lists_title)) {
+        SwitchItem(R.string.round_lists, R.string.round_lists_summary, settings.roundLists, settings::updateRoundLists)
+        SwitchItem(R.string.show_factor, R.string.show_factor_summary, settings.showFactor, settings::updateShowFactor)
+    }
+}
+
+@Composable
+private fun SwitchItem(@StringRes title: Int, @StringRes summary: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(title)) },
+        supportingContent = { Text(stringResource(summary)) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+    )
+}
+
+/** A large, a round and a small number, which the formats write differently. */
+private val SAMPLES = listOf("123456.789", "5", "0.000012345678")
 
 private fun formatTime(instant: java.time.Instant): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(instant.atZone(ZoneId.systemDefault()))

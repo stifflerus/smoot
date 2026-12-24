@@ -143,7 +143,11 @@ internal class DatabaseComments(text: String) {
                     continue
                 }
                 val indented = i > 0 && indent(line) >= margin + 2 || COLUMNS.containsMatchIn(line)
-                if (out.isNotEmpty() && !out.endsWith("\n")) out.append(if (indented || apart) "\n" else " ")
+                // An indented quotation runs on too: its lines are full, unlike a formula's.
+                val before = lines.getOrNull(i - 1)
+                val quoted = indented && before != null && indent(before) == indent(line) &&
+                    before.trim().length >= FULL_LINE && !line.trim().startsWith("* ") && listOf(before, line).none(COLUMNS::containsMatchIn)
+                if (out.isNotEmpty() && !out.endsWith("\n")) out.append(if ((indented || apart) && !quoted) "\n" else " ")
                 out.append(line.trim().replace(Regex("""\s{2,}"""), if (indented) "  " else " "))
                 apart = indented
             }
@@ -152,6 +156,9 @@ internal class DatabaseComments(text: String) {
 
         /** Wide gaps inside a line, as between a formula and when it applies. */
         private val COLUMNS = Regex("""\S {3,}\S""")
+
+        /** The length from which a line was probably broken only for its width. */
+        private const val FULL_LINE = 55
 
         private fun indent(line: String) = line.length - line.trimStart().length
 

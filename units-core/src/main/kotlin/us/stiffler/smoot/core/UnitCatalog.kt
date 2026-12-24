@@ -143,7 +143,7 @@ class UnitCatalog(private val units: Units) {
         }
     }
 
-    private fun number(value: Double) = CNumbers.formatG(value, units.precision)
+    private fun number(value: Double) = units.fmt(value)
 
     private fun parameters(f: UnitFunction) = f.forward.params.joinToString(", ") { it.name }
 
