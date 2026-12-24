@@ -1,5 +1,6 @@
 package us.stiffler.smoot.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -106,6 +107,7 @@ fun SettingsScreen(
             EnglishUnitsSetting(settings)
             ResultStyleSetting(settings)
             NumbersSetting(settings)
+            UnitListsSetting(settings)
             OnlineDataSetting(status, currencyRefresh, onRefreshCurrency)
         }
     }
@@ -324,18 +326,26 @@ private fun NumbersSetting(settings: AppSettings) {
                 )
             }
         }
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.round_lists)) },
-            supportingContent = { Text(stringResource(R.string.round_lists_summary)) },
-            trailingContent = { Switch(checked = settings.roundLists, onCheckedChange = null) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.toggleable(
-                value = settings.roundLists,
-                role = Role.Switch,
-                onValueChange = settings::updateRoundLists,
-            ),
-        )
     }
+}
+
+@Composable
+private fun UnitListsSetting(settings: AppSettings) {
+    SettingSection(stringResource(R.string.lists_title)) {
+        SwitchItem(R.string.round_lists, R.string.round_lists_summary, settings.roundLists, settings::updateRoundLists)
+        SwitchItem(R.string.show_factor, R.string.show_factor_summary, settings.showFactor, settings::updateShowFactor)
+    }
+}
+
+@Composable
+private fun SwitchItem(@StringRes title: Int, @StringRes summary: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(title)) },
+        supportingContent = { Text(stringResource(summary)) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+    )
 }
 
 /** A large, a round and a small number, which the formats write differently. */

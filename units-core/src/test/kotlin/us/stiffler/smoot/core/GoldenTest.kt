@@ -20,7 +20,8 @@ class GoldenTest {
             // "<verbose>[:<digits>[:<flags>[:<system>]]]": digits as units -d (default 8); flags "1"
             // for -1, "t" for -t (terse = compact, strict and one-line), "r" for -r, "e" for
             // -e, "f" for -o %.<digits>f,
-            // "G" for UNITS_ENGLISH=GB; system as units -u.
+            // "G" for UNITS_ENGLISH=GB,
+            // "S" for -S (show factor); system as units -u.
             val tag = h[0].split(':')
             cases += Case(tag[0].toInt(), tag.getOrNull(1)?.toInt() ?: 8, tag.getOrNull(2) ?: "", tag.getOrNull(3) ?: "", h[1], h.getOrElse(2) { "" }, body.toString().trimEnd('\n'))
         }
@@ -61,6 +62,7 @@ class GoldenTest {
                 'f' in c.flags -> NumberFormat.FIXED
                 else -> NumberFormat.GENERAL
             }
+            units.showFactor = 'S' in c.flags
             units.context.lastUnit = null
             val actual = try {
                 units.convert(c.have, c.want).text

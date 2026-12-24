@@ -93,6 +93,15 @@ class AppSettings(context: Context) {
         prefs.edit { putBoolean(KEY_ROUND_LISTS, value) }
     }
 
+    /** Write several of a fraction as "3 * 1|2 cup" instead of "3|2 cup", like `units -S`. */
+    var showFactor by mutableStateOf(prefs.getBoolean(KEY_SHOW_FACTOR, false))
+        private set
+
+    fun updateShowFactor(value: Boolean) {
+        showFactor = value
+        prefs.edit { putBoolean(KEY_SHOW_FACTOR, value) }
+    }
+
     var resultStyle by mutableStateOf(
         ResultStyle.entries.firstOrNull { it.name == prefs.getString(KEY_STYLE, null) } ?: ResultStyle.FULL,
     )
@@ -156,6 +165,7 @@ class AppSettings(context: Context) {
         private const val KEY_FORMAT = "number_format"
         private const val KEY_DECIMALS = "decimals"
         private const val KEY_ROUND_LISTS = "round_lists"
+        private const val KEY_SHOW_FACTOR = "show_factor"
         private const val KEY_STYLE = "result_style"
         private const val KEY_INVERSE = "show_reciprocal"
         private const val KEY_ENGLISH = "english_units"

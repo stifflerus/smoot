@@ -985,6 +985,24 @@ class UnitsScreenTest {
     }
 
     @Test
+    fun fractionsCanBeKeptAsWritten() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().performTextInput("1.75 cup")
+        wantField().performTextInput("1|2 cup;1|4 cup")
+        rule.waitUntilAtLeastOneExists(hasText("3|2 cup + 1|4 cup"), 10_000)
+
+        rule.onNode(hasContentDescription("Settings")).performClick()
+        rule.onNode(hasText("Keep fractions as written")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/27_fractions.png")
+        rule.onNode(hasContentDescription("Back")).performClick()
+
+        // Same as units -S -v '1.75 cup' '1|2 cup;1|4 cup'
+        rule.waitUntilAtLeastOneExists(hasText("3 * 1|2 cup + 1|4 cup"), 10_000)
+        assertTrue(AppSettings(rule.activity).showFactor)
+    }
+
+    @Test
     fun everyResultSaysItsType() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         fun check(have: String, want: String, type: String, result: String, vararg below: String) {
