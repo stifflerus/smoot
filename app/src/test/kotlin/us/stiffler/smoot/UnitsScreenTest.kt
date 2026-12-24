@@ -21,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import us.stiffler.smoot.core.CpiUpdater
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -232,6 +233,7 @@ class UnitsScreenTest {
     @Test
     fun currencyRatesUpdateFromSettings() {
         try {
+            CpiRepository.post = { _, _ -> throw java.io.IOException("offline") }
             rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
             haveField().performTextInput("10 US$")
             wantField().performTextInput("uaedirham")
@@ -295,6 +297,51 @@ class UnitsScreenTest {
             rule.waitUntilAtLeastOneExists(hasText("98765.43 US$", substring = true), 10_000)
         } finally {
             CurrencyRepository.fetch = { error("no network in tests") }
+            CpiRepository.post = { _, _ -> error("no network in tests") }
+        }
+    }
+
+    @Test
+    fun consumerPriceIndexUpdatesFromSettings() {
+        val thisYear = java.time.LocalDate.now().year
+        val requests = mutableListOf<String>()
+        try {
+            CurrencyRepository.fetch = { throw java.io.IOException("offline") }
+            // A made-up index: one January value per year, rising 3 a year from 10 in 1913.
+            CpiRepository.post = { url, body ->
+                assertEquals("https://api.bls.gov/publicAPI/v2/timeseries/data/", url)
+                requests += body
+                val start = Regex(""""startyear": "(\d+)"""").find(body)!!.groupValues[1].toInt()
+                val end = Regex(""""endyear": "(\d+)"""").find(body)!!.groupValues[1].toInt()
+                val data = (end downTo start).joinToString(",") { y ->
+                    """{"year":"$y","period":"M01","periodName":"January","value":"${10 + 3 * (y - 1913)}.5","footnotes":[{}]}"""
+                }
+                """{"status":"REQUEST_SUCCEEDED","responseTime":50,"message":[],"Results":{"series":[{"seriesID":"CUUR0000SA0","data":[$data]}]}}"""
+            }
+            rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+            rule.onNode(hasContentDescription("Settings")).performClick()
+            val bundled = "Consumer price index data from US BLS, 2024-02-18, through January 2024."
+            rule.onNode(hasText(bundled)).performScrollTo()
+
+            rule.onNode(hasText("Update rates")).performScrollTo().performClick()
+            rule.waitUntilAtLeastOneExists(hasText("Consumer price index updated."), 10_000)
+            rule.onNode(hasText("Could not update", substring = true)).assertExists() // the currency rates
+            rule.waitUntilAtLeastOneExists(hasText("through January $thisYear.", substring = true), 10_000)
+            assertEquals(CpiUpdater.windows(thisYear).size, requests.size)
+
+            // Pressed again: BLS publishes monthly, so no new download.
+            CpiRepository.post = { _, _ -> error("should not download again") }
+            rule.onNode(hasText("Update rates")).performClick()
+            rule.waitUntilAtLeastOneExists(hasText("The consumer price index is up to date", substring = true), 10_000)
+
+            rule.activity.onBackPressedDispatcher.onBackPressed()
+            haveField().performTextInput("USinflation_since(1913+1/12)")
+            // January this year over January 1913: (10 + 3 (thisYear - 1913) + 0.5) / 10.5
+            val expected = (10 + 3 * (thisYear - 1913) + 0.5) / 10.5
+            rule.waitUntilAtLeastOneExists(hasText(String.format(java.util.Locale.ROOT, "%.8g", expected).trimEnd('0').trimEnd('.'), substring = true), 10_000)
+        } finally {
+            CurrencyRepository.fetch = { error("no network in tests") }
+            CpiRepository.post = { _, _ -> error("no network in tests") }
         }
     }
 

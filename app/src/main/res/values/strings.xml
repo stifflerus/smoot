@@ -65,7 +65,7 @@
     <string name="system_planck_red_desc">Rationalized, reduced Planck units: ħ = c = k = ε0 = 8πG = 1</string>
     <string name="system_hartree">Hartree</string>
     <string name="system_hartree_desc">Atomic units: mₑ = ħ = e = 1/(4πε0) = bohr radius = 1</string>
-    <string name="currency_title">Currency rates</string>
+    <string name="currency_title">Currency rates and inflation</string>
     <string name="currency_refresh">Update rates</string>
     <string name="currency_updated">Rates updated.</string>
     <string name="currency_prices_only">Exchange rates are already the latest (the server updates once a day; next update %1$s). Bitcoin and metal prices updated.</string>
@@ -74,7 +74,11 @@
     <string name="currency_failed">Could not update: %1$s. Using the rates above.</string>
     <string name="currency_attribution">Rates By Exchange Rate API</string>
     <string name="currency_prices_attribution">Bitcoin and precious metal prices from Packetizer</string>
-    <string name="currency_summary">Downloads current exchange rates and rewrites currency.units, like GNU units\' units_cur. Bitcoin and gold, silver and platinum prices come from Packetizer, as in units_cur. Without a download, or offline, the rates bundled with the app are used. US consumer price index data (cpi.units) stays as bundled.</string>
+    <string name="cpi_message">%1$s, through %2$s.</string>
+    <string name="cpi_updated">Consumer price index updated.</string>
+    <string name="cpi_not_due">The consumer price index is up to date. BLS publishes it monthly; it is checked again from %1$s.</string>
+    <string name="cpi_failed">Could not update the consumer price index: %1$s. Using the data above.</string>
+    <string name="currency_summary">Downloads current exchange rates and rewrites currency.units, like GNU units\' units_cur. Bitcoin and gold, silver and platinum prices come from Packetizer, and the US consumer price index (cpi.units, used by USdollars_in and USinflation_since) from the US Bureau of Labor Statistics once a month after BLS publishes, as in units_cur. Without a download, or offline, the data bundled with the app is used.</string>
     <string name="kind_prefix">prefix</string>
     <string name="kind_function">function</string>
     <string name="kind_unit_list">unit list</string>

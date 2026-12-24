@@ -61,6 +61,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import androidx.compose.ui.unit.dp
 import us.stiffler.smoot.AppSettings
+import us.stiffler.smoot.CpiRepository
 import us.stiffler.smoot.CurrencyRefresh
 import us.stiffler.smoot.CurrencyRepository
 import us.stiffler.smoot.DatabaseStatus
@@ -236,8 +237,17 @@ private fun formatTime(instant: java.time.Instant): String =
 @Composable
 private fun CurrencySetting(status: DatabaseStatus, refresh: CurrencyRefresh, onRefresh: () -> Unit) {
     SettingSection(stringResource(R.string.currency_title)) {
-        val message = (status as? DatabaseStatus.Ready)?.currencyMessage
+        val ready = status as? DatabaseStatus.Ready
+        val message = ready?.currencyMessage
         Text(message?.let { "$it." } ?: "", style = MaterialTheme.typography.bodyMedium)
+        val cpiMessage = ready?.cpiMessage
+        if (cpiMessage != null) {
+            val month = ready.cpiMonth?.let { DateTimeFormatter.ofPattern("LLLL yyyy").format(it) }
+            Text(
+                if (month != null) stringResource(R.string.cpi_message, cpiMessage, month) else "$cpiMessage.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilledTonalButton(onClick = onRefresh, enabled = refresh != CurrencyRefresh.Running) {
                 if (refresh == CurrencyRefresh.Running) {
@@ -270,6 +280,21 @@ private fun CurrencySetting(status: DatabaseStatus, refresh: CurrencyRefresh, on
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+            )
+        }
+        when (val cpi = (refresh as? CurrencyRefresh.Finished)?.cpi) {
+            null -> {}
+            else -> Text(
+                when (cpi) {
+                    CpiRepository.Outcome.Updated -> stringResource(R.string.cpi_updated)
+                    is CpiRepository.Outcome.NotDue -> stringResource(
+                        R.string.cpi_not_due,
+                        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(cpi.nextDue),
+                    )
+                    is CpiRepository.Outcome.Failed -> stringResource(R.string.cpi_failed, cpi.message)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (cpi is CpiRepository.Outcome.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         // exchangerate-api.com's terms for the open endpoint ask for this attribution link.
