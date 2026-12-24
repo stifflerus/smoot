@@ -83,6 +83,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -93,6 +94,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.HistoryEntry
@@ -104,6 +106,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -288,7 +291,7 @@ private fun QueryFields(
         // Clear both sits at the end, in line with the fields' own clear buttons. The equal
         // weights on either side keep Swap centered whether or not it is shown.
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().padding(bottom = spaceBelowButtons()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.weight(1f))
@@ -318,6 +321,22 @@ private fun QueryFields(
 }
 
 /**
+ * Extra room below the buttons, so they sit midway between the outlines of the two fields: the
+ * error line kept under "You have", less the room "You want" already has above its outline for
+ * half of its label. Both follow the font size.
+ */
+@Composable
+private fun spaceBelowButtons(): Dp = with(LocalDensity.current) {
+    val text = LocalTextStyle.current
+    // Large font sizes scale unevenly; text keeps its line height in proportion to its font size.
+    val errorLine = text.fontSize.toDp() * (text.lineHeight.value / text.fontSize.value)
+    val labelHalf = MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2
+    SupportingLineTop + errorLine - labelHalf
+}
+
+private val SupportingLineTop = 4.dp
+
+/**
  * "You have" or "You want" on the main screen. It looks like a text field but opens
  * [FieldPage], where the suggestions have room above the keyboard.
  */
@@ -345,7 +364,7 @@ private fun FieldButton(label: String, text: String, error: ResultView?, onClick
             )
             Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(text.isNotEmpty(), onClear) }
         }
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) { SupportingLine(error) }
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = SupportingLineTop)) { SupportingLine(error) }
     }
 }
 

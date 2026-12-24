@@ -274,6 +274,15 @@ class UnitsScreenTest {
     }
 
     @Test
+    fun buttonsSitMidwayBetweenTheFields() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        val swap = rule.onNode(hasContentDescription("Swap")).fetchSemanticsNode().boundsInRoot
+        val above = swap.top - haveField().fetchSemanticsNode().boundsInRoot.bottom
+        val below = wantField().fetchSemanticsNode().boundsInRoot.top - swap.bottom
+        assertEquals(above, below, 1.5f) // pixels, for rounding
+    }
+
+    @Test
     fun clearBothEmptiesBothFieldsAndRecordsTheQueryOnce() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         val clearBoth = rule.onNode(hasContentDescription("Clear both fields"))
