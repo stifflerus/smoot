@@ -185,10 +185,11 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}) {
             item {
                 StatusOrResult(vm, onCopy = copy, onSave = { focusManager.clearFocus(); saving = vm.have.trim() })
             }
-            if (vm.history.isNotEmpty() || vm.variables.isNotEmpty()) {
+            if (vm.previousValue != null || vm.variables.isNotEmpty()) {
                 item {
                     ReferenceChips(
-                        previous = vm.history.firstOrNull(),
+                        previous = vm.previousValue,
+                        previousQuery = vm.history.firstOrNull(),
                         variables = vm.variables,
                         onInsert = { name ->
                             insertion = Insertion(lastFocused, name)
@@ -612,7 +613,8 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
  */
 @Composable
 private fun ReferenceChips(
-    previous: HistoryEntry?,
+    previous: String?,
+    previousQuery: HistoryEntry?,
     variables: List<Variable>,
     onInsert: (String) -> Unit,
     onCopy: (String) -> Unit,
@@ -621,10 +623,12 @@ private fun ReferenceChips(
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (previous != null) {
             item(key = "_") {
+                // `_` is the previous result, as in GNU units; the menu says which query it came from.
+                val from = previousQuery?.let { if (it.want.isEmpty()) it.have else "${it.have} → ${it.want}" }
                 NameChip(
-                    "_", "_ = ${previous.have}", previous.result,
-                    onInsert = { onInsert("_") }, onCopy = { onCopy(previous.have) }, onDelete = null,
-                    value = previous.have,
+                    "_", "_ = $previous", from,
+                    onInsert = { onInsert("_") }, onCopy = { onCopy(previous) }, onDelete = null,
+                    value = previous,
                 )
             }
         }

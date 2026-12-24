@@ -80,6 +80,14 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var previous: String? = null
 
     /**
+     * The value `_` holds, as GNU units prints its definition (e.g. "0.9144 m" after
+     * `3 ft` → `cm`, "23.888889" after `tempF(75)` → `tempC`), or null if `_` isn't set.
+     * Like GNU units, `_` is the previous *result*, not the "You have" text.
+     */
+    var previousValue by mutableStateOf<String?>(null)
+        private set
+
+    /**
      * The fields (trimmed) as they were last frozen, while they are unchanged: they are not
      * recorded again until edited, so `2 _` isn't doubled by repeated freezes.
      */
@@ -174,6 +182,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                     for (variable in vars) loaded.restoreVariable(variable.name, variable.expression)
                     loaded.previous = prev
                 }
+                previousValue = withContext(engineDispatcher) { describePrevious(loaded) }
                 units = loaded
                 completer = names
                 status = DatabaseStatus.Ready(
@@ -258,11 +267,13 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         val u = units ?: return
         val options = EngineOptions.from(settings)
         // Running the query as committed sets `_` exactly as GNU units does after Enter.
-        val prev = withContext(engineDispatcher) {
+        val (prev, value) = withContext(engineDispatcher) {
             options.applyTo(u)
-            if (entry.have.contains('=') || u.convert(entry.have, entry.want, commit = true).isError) null else u.previous
+            if (entry.have.contains('=') || u.convert(entry.have, entry.want, commit = true).isError) null
+            else u.previous to describePrevious(u)
         } ?: return
         previous = prev
+        previousValue = value
         if (history.firstOrNull() != entry) {
             history.add(0, entry)
             if (history.size > MAX_HISTORY) history.removeRange(MAX_HISTORY, history.size)
@@ -282,10 +293,29 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         viewModelScope.launch { saveHistory() }
     }
 
+    /** Clears the history and `_` with it. */
     fun clearHistory() {
         history.clear()
         live = null
-        viewModelScope.launch { saveHistory() }
+        previous = null
+        previousValue = null
+        viewModelScope.launch {
+            units?.let { u -> withContext(engineDispatcher) { u.previous = null } }
+            saveHistory()
+        }
+    }
+
+    /** `_`'s value as `units` (default verbosity) prints its definition. Runs on the engine thread. */
+    private fun describePrevious(u: Units): String? {
+        if (u.previous == null) return null
+        val saved = Triple(u.verbose, u.oneLine, u.strict)
+        u.verbose = 1
+        return try {
+            val a = u.convert("_", "", commit = false)
+            if (a.isError) null else a.text.trim().removePrefix("Definition:").trim()
+        } finally {
+            u.verbose = saved.first; u.oneLine = saved.second; u.strict = saved.third
+        }
     }
 
     /** Why [expression] can't be saved as `_[name]`, or null if it can. */

@@ -56,7 +56,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
         rule.onNode(hasText("(1 / 0.010936133) cm")).assertExists()
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("3 ft"), 10_000)
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/02_conversion.png")
 
         haveField().performTextReplacement("tempF(75)")
@@ -187,7 +187,7 @@ class UnitsScreenTest {
 
         // Emptying a field starts a new query: the old one is recorded and becomes _.
         rule.onAllNodes(hasContentDescription("Clear"))[1].performClick()
-        rule.waitUntilAtLeastOneExists(previousChip("3 ft"), 10_000)
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
 
         // _ is that query's "You have" value, as in GNU units.
         haveField().performTextReplacement("2 _")
@@ -195,9 +195,25 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("72 in"), 10_000)
         // Done hides the keyboard and records the query; doing it again records nothing more.
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("2 _"), 10_000)
+        rule.waitUntilAtLeastOneExists(previousChip("1.8288 m"), 10_000)
         wantField().performImeAction()
         rule.waitForIdle()
+
+        // After a function conversion _ is the result, 23.888889, not tempF(75) (checked with GNU units 2.23).
+        haveField().performTextReplacement("tempF(75)")
+        wantField().performTextReplacement("tempC")
+        rule.waitUntilAtLeastOneExists(hasText("tempC(23.888889)"), 10_000)
+        wantField().performImeAction()
+        rule.waitUntilAtLeastOneExists(previousChip("23.888889"), 10_000)
+        rule.onNode(chip("_")).performTouchInput { longClick() }
+        rule.waitUntilAtLeastOneExists(hasText("_ = 23.888889"), 10_000)
+        rule.onNode(hasText("tempF(75) → tempC")).assertExists()
+        rule.onNode(hasText("Copy") and hasClickAction()).performClick()
+        haveField().performTextReplacement("2 in")
+        wantField().performTextReplacement("cm")
+        rule.waitUntilAtLeastOneExists(hasText("5.08 cm"), 10_000)
+        wantField().performImeAction()
+        rule.waitUntilAtLeastOneExists(previousChip("0.0508 m"), 10_000)
 
         rule.onNode(hasContentDescription("History")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("2 _ → in"), 10_000)
@@ -207,7 +223,7 @@ class UnitsScreenTest {
 
         // A row puts its query back into the fields and closes the sheet.
         rule.onNode(hasText("3 ft → cm")).performClick()
-        waitGone("2 _ → in")
+        waitGone("tempF(75) → tempC")
         rule.onNode(hasSetTextAction() and hasText("3 ft")).assertExists()
         rule.onNode(hasSetTextAction() and hasText("cm")).assertExists()
 
@@ -218,7 +234,7 @@ class UnitsScreenTest {
         rule.onNode(hasText("Clear all")).performClick()
         confirmClearAll()
         rule.waitUntilAtLeastOneExists(hasText("No history yet", substring = true), 10_000)
-        rule.onNode(chip("_")).assertDoesNotExist()
+        rule.onNode(chip("_")).assertDoesNotExist() // clearing the history clears _ too
     }
 
     @Test
@@ -228,10 +244,10 @@ class UnitsScreenTest {
         wantField().performTextInput("cm")
         rule.waitUntilAtLeastOneExists(hasText("91.44 cm"), 10_000)
         wantField().performImeAction()
-        rule.waitUntilAtLeastOneExists(previousChip("3 ft"), 10_000)
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
 
         restart()
-        rule.waitUntilAtLeastOneExists(previousChip("3 ft"), 10_000)
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000)
         haveField().performTextReplacement("_")
         wantField().performTextReplacement("in")
         rule.waitUntilAtLeastOneExists(hasText("36 in"), 10_000)
@@ -322,13 +338,13 @@ class UnitsScreenTest {
         rule.onNode(hasText("Name")).performTextInput("len")
         rule.onNode(hasText("Save") and hasClickAction()).performClick()
         rule.waitUntilAtLeastOneExists(chip("_len"), 10_000)
-        rule.waitUntilAtLeastOneExists(previousChip("3 ft"), 10_000) // saving recorded the query
+        rule.waitUntilAtLeastOneExists(previousChip("0.9144 m"), 10_000) // saving recorded the query
 
         rule.runOnUiThread { vm().settings.updateUnitSystem(UnitSystem.GAUSSIAN) }
         rule.waitUntil(10_000) { rule.onAllNodes(chip("_len")).fetchSemanticsNodes().isEmpty() }
-        rule.onNode(previousChip("3 ft")).assertExists()
+        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000) // as units -u gaussian shows 0.9144 m
         restart()
-        rule.waitUntilAtLeastOneExists(previousChip("3 ft"), 10_000)
+        rule.waitUntilAtLeastOneExists(previousChip("91.44 sqrt_cm^2"), 10_000)
         rule.onNode(chip("_len")).assertDoesNotExist()
     }
 
