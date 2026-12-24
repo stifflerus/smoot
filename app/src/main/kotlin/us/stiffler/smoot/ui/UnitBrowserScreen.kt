@@ -278,7 +278,7 @@ private fun DetailsList(
     }
 }
 
-/** A row of a table's points. Numbers end at the right of their column, and so do the headings. */
+/** A row of a table's points, or its headings. */
 @Composable
 private fun PointRow(input: String, value: String, modifier: Modifier = Modifier, weight: FontWeight? = null) {
     Row(
@@ -292,7 +292,6 @@ private fun PointRow(input: String, value: String, modifier: Modifier = Modifier
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = weight,
-                textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),
             )
         }
