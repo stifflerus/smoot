@@ -12,7 +12,8 @@ Each case starts with a header line "@@ <verbose>[:<digits>[:<flags>[:<system>]]
 digits is left out for the default of 8. flags is "1" for -1 (one line), "t" for -t (terse,
 recorded as verbose 0), "r" for -r (round unit lists), "e" for
 -e (scientific), "f" for -o %.<digits>f (fixed decimals),
-"G" for UNITS_ENGLISH=GB, several of them, or empty. system is the -u unit system, left out for the default.
+"G" for UNITS_ENGLISH=GB,
+"S" for -S (show factor), several of them, or empty. system is the -u unit system, left out for the default.
 """
 import concurrent.futures
 import os
@@ -73,6 +74,8 @@ def run(verbose, have, want, digits=None, flags="", system=None):
         args.append("-t")  # --compact --strict --one-line --quiet
     if "r" in flags:
         args.append("-r")
+    if "S" in flags:
+        args.append("-S")
     args.append("--")  # so inputs like "-3 m" are not read as options
     args.append(have)
     if want:
@@ -130,6 +133,11 @@ for have, want in corpus:
         # Fixed decimals print digits past a double's precision, where the port's own gamma function differs.
         if "f" not in flags or "Gamma(" not in have:
             queries.append((v, have, want, digits, flags))
+    for v, flags in ((1, "S"), (2, "S"), (0, "tS"), (2, "rS")):
+        queries.append((v, have, want, None, flags))
+    if "1|" in want:
+        # -S matters with a number format only if that prints plain digits.
+        queries += [(2, have, want, 8, "eS"), (2, have, want, 3, "fS"), (2, have, want, 0, "fS")]
 for system in SYSTEMS:
     for have, want in SYSTEM_QUERIES:
         for v in (1, 2):

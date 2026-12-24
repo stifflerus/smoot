@@ -71,6 +71,9 @@
     <string name="format_engineering">Engineering</string>
     <string name="format_engineering_desc">Like scientific, with exponents in steps of three</string>
     <string name="precision_title">Precision</string>
+    <string name="lists_title">Unit lists and fractions</string>
+    <string name="show_factor">Keep fractions as written</string>
+    <string name="show_factor_summary">Shows how many of a fraction: 1.5 cup → 1|2 cup gives 3 * 1|2 cup instead of 3|2 cup.</string>
     <string name="round_lists">Round unit lists</string>
     <string name="round_lists_summary">Rounds the last unit to a whole number: 170 cm → ft;in gives 5 ft + 7 in. Other conversions are not rounded.</string>
     <string name="style_title">Result style</string>

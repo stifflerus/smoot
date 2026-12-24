@@ -24,7 +24,7 @@ engine instead of an FFI/NDK wrapper around the C code:
   operation order match the C code, so factors round identically.
 - **Output:** `Units.kt` ports `showanswer`, `showdefinition`, `showfunc`, `showunitlist`,
   conformability errors and `%.8g`, `%e` and `%f` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
-  `-1` (one line), `-s` (strict), `-d` (digits) and `-r` (round unit lists).
+  `-1` (one line), `-s` (strict), `-d` (digits), `-r` (round unit lists) and `-S` (show factor).
 - **Data file directives:** `!locale`, `!var`/`!varnot`, `!set`, `!include`, `!utf8`,
   `!unitlist`, `!message`, `!prompt`. `UNITS_ENGLISH` picks US or British definitions
   (`GB` gives the imperial gallon).
@@ -36,7 +36,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 ## Fidelity testing
 
 `units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.27 binary for
-20,906 queries:
+22,927 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
   sums, functions, temperatures, tables, unit lists and error cases
@@ -45,6 +45,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
   everything rounds to zero
 - and in scientific notation (`-e`) and with fixed decimals (`-o %.3f`), at several precisions, with and
   without `-t` and `-r`
+- and with `-S` (show the factor before a fraction), alone and with `-t`, `-r` and the number formats
 - electromagnetic and fundamental units in each unit system (`-u gaussian`, `natural`, …)
 - units that differ between the US and Britain, with `UNITS_ENGLISH=GB`
 - the definition of every unit, prefix and function name in the data files
@@ -104,7 +105,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   British units (by default as in the phone's region; history and variables are shared), result style (Full, optionally
   without the inverse; or Number only, where copy gives just the number), number
   format (float, fixed decimals, scientific or engineering) with its precision (1 to 15 significant digits,
-  or 0 to 15 decimal places), rounding the last unit of a unit list, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint
+  or 0 to 15 decimal places), rounding the last unit of a unit list,
+  writing several of a fraction as `3 * 1|2 cup` instead of `3|2 cup`, and **online data**, four items updated together by "Update all": **currency exchange rates** from exchangerate-api.com's open endpoint
   (`currency.units`), **cryptocurrency prices** from CoinGecko (`crypto.units`), **precious metal
   prices** from Packetizer (`metal_prices.units`), and **inflation**, the US consumer price index behind `USdollars_in` and
   `USinflation_since`, from the BLS public API, written to `cpi.units`. Each item shows the date
