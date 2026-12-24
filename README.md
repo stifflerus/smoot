@@ -9,12 +9,12 @@ App ID: `us.stiffler.smoot`.
 
 ## How it is built
 
-**units-core** is a pure Kotlin library (no Android dependency), a port of the original engine
-(version 2.23) instead of an FFI/NDK wrapper around the C code:
+**units-core** is a pure Kotlin library (no Android dependency), a port of the GNU units 2.23
+engine instead of an FFI/NDK wrapper around the C code:
 
-- **The database is the original one.** `definitions.units`, `elements.units`, `currency.units` and
+- **The database is GNU's own.** `definitions.units`, `elements.units`, `currency.units` and
   `cpi.units` ship unmodified in `units-core/src/main/resources/us/stiffler/smoot/data/`. Updating to a
-  newer release means dropping in new files.
+  newer GNU units release means dropping in new files.
 - **Parser:** `Evaluator.kt` is a recursive-descent port of `parse.y` (lexer rules, precedence
   of space/`*`/`/`/`|`/`^`, `per`, unit exponents like `cm3`, `_`, built-in functions).
 - **Semantics:** `Quantity.kt` and `Database.kt` port `struct unittype`, lookup with plurals
@@ -22,8 +22,8 @@ App ID: `us.stiffler.smoot`.
   (nonlinear units, domains and ranges, piecewise linear tables). The data structures and
   operation order match the C code, so factors round identically.
 - **Output:** `Units.kt` ports `showanswer`, `showdefinition`, `showfunc`, `showunitlist`,
-  conformability errors and `%.8g` formatting at verbosity 0, 1 and 2, plus
-  one-line, strict and significant digits options.
+  conformability errors and `%.8g` formatting at verbosity 0 (`-c`), 1 and 2 (`-v`), plus
+  `-1` (one line), `-s` (strict) and `-d` (digits).
 - **Data file directives:** `!locale`, `!var`/`!varnot`, `!set`, `!include`, `!utf8`,
   `!unitlist`, `!message`, `!prompt`. The device locale picks US or British definitions
   (`en_GB` gives the imperial gallon).
@@ -34,7 +34,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 
 ## Fidelity testing
 
-`units-core/src/test/resources/golden.txt` holds the output of the original 2.23 binary for
+`units-core/src/test/resources/golden.txt` holds the output of the GNU units 2.23 binary for
 11,836 queries:
 
 - a hand-written corpus (`tools/corpus.txt`) at default and `-v` verbosity, covering operators,
@@ -52,7 +52,7 @@ lines of Kotlin, checked against the real binary, was simpler and runs anywhere 
 To regenerate the data after changing the corpus or data files:
 
 ```bash
-python3 tools/make_golden.py /path/to/units units-core/src/main/resources/us/stiffler/smoot/data units-core/src/test/resources/golden.txt
+python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us/stiffler/smoot/data units-core/src/test/resources/golden.txt
 ```
 
 ## The app
