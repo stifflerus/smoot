@@ -63,8 +63,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
 `app/` is Jetpack Compose with Material 3 components (dynamic color on Android 12+):
 
 - "You have" and "You want" fields. Tapping one opens it as a full page, so the list of units has all
-  the space above the keyboard. Errors show under the field as you type; the result is on the main
-  screen.
+  the space above the keyboard. Errors show under the field as you type; the main screen
+  shows the result, or the error in its place.
 - Blank "You want" shows the definition. Function names (`tempC`) and unit lists (`ft;in`) work
   too.
 - **History** records the query when you return to the main screen from a field's page, with Enter
@@ -109,7 +109,7 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   Settings are saved.
 - **Help** (question mark icon): one page from the basic workflow through temperatures, compound units,
   unit lists, variables and history to unit systems and online data. Tap an example to try it.
-- Errors point at the field and character position. Results can be copied.
+- Errors name the field and character position. Results can be copied.
 
 `app/src/test` drives the real screen under Robolectric and saves screenshots with Roborazzi
 (`app/screenshots/`).

@@ -50,7 +50,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import us.stiffler.smoot.DatabaseStatus
@@ -202,7 +201,9 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                 enabled = editing == null,
                 isError = nameError != null,
                 supportingText = {
-                    SupportingText(nameError ?: replaces?.let { stringResource(R.string.variable_replaces, it.name, it.expression) })
+                    val replacing = replaces?.let { stringResource(R.string.variable_replaces, it.name, it.expression) }
+                    // The value being replaced can be any length, and isn't an error to be read in full.
+                    if (nameError == null && replacing != null) SupportingText(replacing, maxLines = 2) else SupportingText(nameError)
                 },
                 textStyle = textStyle,
                 keyboardOptions = keyboard.copy(imeAction = ImeAction.Next),
@@ -240,12 +241,5 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
         }
     }
 }
-
-/**
- * The line under a field, always there so that nothing moves when a short message comes and goes.
- * A long one, or one in large text, wraps rather than being cut off.
- */
-@Composable
-private fun SupportingText(text: String?) = Text(text.orEmpty(), maxLines = 4, overflow = TextOverflow.Ellipsis)
 
 private const val ERROR_DELAY_MS = 700L

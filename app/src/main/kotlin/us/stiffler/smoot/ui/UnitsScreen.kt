@@ -106,7 +106,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -226,17 +225,18 @@ private fun QueryFields(
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
 ) {
-    val error = vm.result?.takeIf { it.isError }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // The box at fault is outlined in red; the message is below, in place of the result.
+    val errorField = vm.result?.takeIf { it.isError }?.errorField
+    Column {
         FieldButton(
-            stringResource(R.string.you_have), vm.have, error?.takeIf { it.errorField == Answer.Field.HAVE },
+            stringResource(R.string.you_have), vm.have, isError = errorField == Answer.Field.HAVE,
             onClick = { onEdit(Answer.Field.HAVE) }, onClear = { vm.onHaveChange("") },
         )
         // History opens its sheet and Variables its screen; Swap, the most used, is bigger in the middle.
         // Clear both sits at the end, in line with the fields' own clear buttons. The equal
         // weights on either side keep Swap centered whether or not it is shown.
         Row(
-            Modifier.fillMaxWidth().padding(bottom = spaceBelowButtons()),
+            Modifier.fillMaxWidth().padding(top = spaceAboveButtons(), bottom = ButtonGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.weight(1f))
@@ -259,57 +259,48 @@ private fun QueryFields(
             }
         }
         FieldButton(
-            stringResource(R.string.you_want), vm.want, error?.takeIf { it.errorField == Answer.Field.WANT },
+            stringResource(R.string.you_want), vm.want, isError = errorField == Answer.Field.WANT,
             onClick = { onEdit(Answer.Field.WANT) }, onClear = vm::clearWant,
         )
     }
 }
 
 /**
- * Extra room below the buttons, so they sit midway between the outlines of the two fields: the
- * error line kept under "You have", less the room "You want" already has above its outline for
- * half of its label. Both follow the font size.
+ * Room above the buttons that puts them midway between the outlines of the two fields: "You want"
+ * already has some above its outline, for half of its label, which follows the font size.
  */
 @Composable
-private fun spaceBelowButtons(): Dp = with(LocalDensity.current) {
-    val text = LocalTextStyle.current
-    // Large font sizes scale unevenly; text keeps its line height in proportion to its font size.
-    val errorLine = text.fontSize.toDp() * (text.lineHeight.value / text.fontSize.value)
-    val labelHalf = MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2
-    SupportingLineTop + errorLine - labelHalf
-}
+private fun spaceAboveButtons(): Dp =
+    ButtonGap + with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2 }
 
-private val SupportingLineTop = 4.dp
+private val ButtonGap = 8.dp
 
 /**
  * "You have" or "You want" on the main screen. It looks like a text field but opens
  * [FieldPage], where the suggestions have room above the keyboard.
  */
 @Composable
-private fun FieldButton(label: String, text: String, error: ResultView?, onClick: () -> Unit, onClear: () -> Unit) {
+private fun FieldButton(label: String, text: String, isError: Boolean, onClick: () -> Unit, onClear: () -> Unit) {
     val description = if (text.isEmpty()) label else "$label: $text"
-    Column {
-        Box {
-            OutlinedTextField(
-                value = text,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(label) },
-                singleLine = true,
-                isError = error != null,
-                trailingIcon = if (text.isEmpty()) null else { { Spacer(Modifier.size(48.dp)) } },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
-            )
-            // The outline starts 8 dp down, below the room for the label.
-            Box(
-                Modifier.matchParentSize().padding(top = 8.dp).clip(MaterialTheme.shapes.extraSmall)
-                    .clickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onClick = onClick)
-                    .semantics { contentDescription = description },
-            )
-            Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(text.isNotEmpty(), onClear) }
-        }
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = SupportingLineTop)) { SupportingLine(error) }
+    Box {
+        OutlinedTextField(
+            value = text,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            singleLine = true,
+            isError = isError,
+            trailingIcon = if (text.isEmpty()) null else { { Spacer(Modifier.size(48.dp)) } },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
+        )
+        // The outline starts 8 dp down, below the room for the label.
+        Box(
+            Modifier.matchParentSize().padding(top = 8.dp).clip(MaterialTheme.shapes.extraSmall)
+                .clickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+        )
+        Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(text.isNotEmpty(), onClear) }
     }
 }
 
@@ -379,7 +370,7 @@ private fun FieldPage(
                 singleLine = true,
                 isError = error != null,
                 // Errors only: the answer is for the main screen.
-                supportingText = { SupportingLine(error) },
+                supportingText = { SupportingText(error?.let { errorParts(it).message }) },
                 trailingIcon = { ClearButton(value.text.isNotEmpty()) { replace(TextFieldValue("")) } },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
@@ -520,28 +511,34 @@ private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
 }
 
 /**
- * The line under a text field. It is always present, blank when there is no error, so the
- * field keeps the same height and nothing below it moves when an error comes and goes.
+ * The message under a text field. Two lines are always kept for it, even when there is none, so
+ * nothing below moves as an error comes, wraps and goes. One that needs more, as in very large
+ * text, gets it rather than being cut off.
  */
 @Composable
-private fun SupportingLine(error: ResultView?) {
-    Text(error?.let(::errorMessage) ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
+internal fun SupportingText(text: String?, maxLines: Int = Int.MAX_VALUE) =
+    Text(text.orEmpty(), minLines = 2, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
-private fun errorMessage(r: ResultView): String = when (r.kind) {
-    Answer.Kind.CONFORMABILITY_ERROR -> {
+/** An error in the parts that a result has: its [type], [text] and [notes]. */
+private class ErrorParts(@param:StringRes val type: Int, val text: String, val notes: List<String>, val message: String)
+
+/** [ErrorParts.message] is the short form for the entry pages, where the field itself is in view. */
+private fun errorParts(r: ResultView): ErrorParts {
+    if (r.kind == Answer.Kind.CONFORMABILITY_ERROR) {
         // notes hold the reduced forms of both sides, e.g. "3 kg" and "1 m"; drop the numbers.
         // A pure denominator keeps its 1: "1 / s" stays "1 / s", not "/ s".
-        val dims = r.notes.map { d ->
+        val sides = r.notes.joinToString(" vs ") { d ->
             val units = d.substringBefore(' ').toDoubleOrNull()?.let { d.substringAfter(' ') } ?: d
             if (units.startsWith("/")) "1 $units" else units
         }
-        if (dims.size == 2) "Conformability error: ${dims[0]} vs ${dims[1]}" else "Conformability error"
+        return ErrorParts(R.string.error_conformability, sides, emptyList(), "Conformability error: $sides")
     }
-    else -> {
-        val where = if (r.errorPosition >= 0) " (at character ${r.errorPosition})" else ""
-        r.headline.substringAfter("': ") + where
-    }
+    // The first line says what is wrong. Others, such as the units a list can't mix, are details.
+    val lines = r.headline.substringAfter("': ").lines()
+    val where = if (r.errorPosition >= 0) " (at character ${r.errorPosition})" else ""
+    val text = lines.first().replaceFirstChar(Char::uppercaseChar) + where
+    val type = if (r.errorField == Answer.Field.WANT) R.string.error_in_want else R.string.error_in_have
+    return ErrorParts(type, text, lines.drop(1), text)
 }
 
 @Composable
@@ -622,7 +619,7 @@ private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit) {
             Text(stringResource(R.string.loading, "definitions.units"), style = MaterialTheme.typography.bodyMedium)
         }
         is DatabaseStatus.Ready -> {
-            val r = vm.result?.takeUnless { it.isError }
+            val r = vm.result
             AnimatedVisibility(visible = r != null) {
                 if (r != null) ResultCard(r, onCopy)
             }
@@ -637,7 +634,7 @@ private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit) {
     }
 }
 
-/** The name of a kind of result, shown above every one, or null for errors, which have no card. */
+/** The name of a kind of result, shown above every one, or null for errors, which [errorParts] names. */
 @StringRes
 private fun resultType(kind: Answer.Kind): Int? = when (kind) {
     Answer.Kind.CONVERSION -> R.string.result_conversion
@@ -649,16 +646,19 @@ private fun resultType(kind: Answer.Kind): Int? = when (kind) {
     Answer.Kind.VARIABLE, Answer.Kind.CONFORMABILITY_ERROR, Answer.Kind.ERROR -> null
 }
 
+/** The result, or in the same place and layout, the error. */
 @Composable
 private fun ResultCard(r: ResultView, onCopy: (String) -> Unit) {
+    val error = if (r.isError) errorParts(r) else null
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                resultType(r.kind)?.let {
-                    Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                (error?.type ?: resultType(r.kind))?.let {
+                    val color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = color)
                 }
-                Text(r.headline, style = MaterialTheme.typography.headlineSmall)
-                for (line in listOfNotNull(r.inverse) + r.notes) {
+                Text(error?.text ?: r.headline, style = MaterialTheme.typography.headlineSmall)
+                for (line in error?.notes ?: (listOfNotNull(r.inverse) + r.notes)) {
                     Text(
                         line,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -666,8 +666,10 @@ private fun ResultCard(r: ResultView, onCopy: (String) -> Unit) {
                     )
                 }
             }
-            IconButton(onClick = { onCopy(r.headline) }) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy))
+            if (error == null) {
+                IconButton(onClick = { onCopy(r.headline) }) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy))
+                }
             }
         }
     }
