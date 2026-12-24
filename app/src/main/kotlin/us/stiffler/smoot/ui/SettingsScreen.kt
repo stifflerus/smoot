@@ -250,6 +250,7 @@ private fun ResultStyleSetting(settings: AppSettings) {
                 onValueChange = settings::updateShowInverse,
             ),
         )
+        SwitchItem(R.string.reciprocal, R.string.reciprocal_summary, settings.reciprocal, settings::updateReciprocal)
     }
 }
 

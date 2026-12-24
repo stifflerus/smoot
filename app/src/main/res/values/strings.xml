@@ -80,9 +80,11 @@
     <string name="style_full">Full</string>
     <string name="style_full_example">3 ft → cm gives 91.44 cm. Copy gives “91.44 cm”.</string>
     <string name="style_number">Number only</string>
-    <string name="style_number_example">3 ft → cm gives 91.44, ready to paste elsewhere. No reciprocal conversions.</string>
+    <string name="style_number_example">3 ft → cm gives 91.44, ready to paste elsewhere.</string>
     <string name="show_inverse">Show inverse</string>
     <string name="show_inverse_summary">The same result written as one divided by a number, e.g. (1 / 0.010936133) cm.</string>
+    <string name="reciprocal">Reciprocal conversions</string>
+    <string name="reciprocal_summary">When the units are each other’s inverse, converts one divided by “You have”: 20 mph → sec/mile gives 180 sec/mile. When off, that is an error.</string>
     <string name="show_inverse_disabled">Not shown with Number only</string>
     <string name="system_title">Unit system</string>
     <string name="system_summary">Changes how electromagnetic and fundamental units are defined. Changing it reloads the database. Each system keeps its own history and variables.</string>
@@ -168,7 +170,7 @@
     <string name="help_lists_have">Lists work only in “You want”. In “You have”, add the parts instead: 5 ft + 7 in.</string>
     <string name="help_mismatch">When units don’t match</string>
     <string name="help_mismatch_error">“Conformability error” means the two fields measure different things, such as kg vs m for a mass and a length. Often a unit is missing, or a / should be a *.</string>
-    <string name="help_mismatch_reciprocal">“Reciprocal conversion” means the fields only match when one of them is turned upside down, so Smoot converted one divided by “You have”. That is how miles/gallon becomes liters/100 km.</string>
+    <string name="help_mismatch_reciprocal">“Reciprocal conversion” means the fields only match when one of them is turned upside down, so Smoot converted one divided by “You have”. That is how miles/gallon becomes liters/100 km. You can turn this off in Settings.</string>
     <string name="help_definition">Looking up a unit</string>
     <string name="help_definition_blank">Leave “You want” empty to see how a unit is defined, or what an expression comes to in basic units.</string>
     <string name="help_variables">Variables</string>

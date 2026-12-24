@@ -21,7 +21,8 @@ class GoldenTest {
             // for -1, "t" for -t (terse = compact, strict and one-line), "r" for -r, "e" for
             // -e, "f" for -o %.<digits>f,
             // "G" for UNITS_ENGLISH=GB,
-            // "S" for -S (show factor); system as units -u.
+            // "S" for -S (show factor),
+            // "s" for -s (strict), "c1" for --compact -1 (terse, but with reciprocal conversions); system as units -u.
             val tag = h[0].split(':')
             cases += Case(tag[0].toInt(), tag.getOrNull(1)?.toInt() ?: 8, tag.getOrNull(2) ?: "", tag.getOrNull(3) ?: "", h[1], h.getOrElse(2) { "" }, body.toString().trimEnd('\n'))
         }
@@ -55,7 +56,7 @@ class GoldenTest {
             units.verbose = c.verbose
             units.precision = c.digits
             units.oneLine = '1' in c.flags || 't' in c.flags
-            units.strict = 't' in c.flags
+            units.strict = 't' in c.flags || 's' in c.flags
             units.round = 'r' in c.flags
             units.format = when {
                 'e' in c.flags -> NumberFormat.SCIENTIFIC
