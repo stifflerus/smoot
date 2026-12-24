@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
                     BackHandler { showHelp = false }
                     HelpScreen(
                         onBack = { showHelp = false },
-                        onTry = { have, want -> vm.show(have, want); showHelp = false },
+                        onTry = { have, want -> vm.tryExample(have, want); showHelp = false },
                     )
                 } else {
                     UnitsScreen(vm, onOpenSettings = { showSettings = true }, onOpenHelp = { showHelp = true })

@@ -84,13 +84,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var records by mutableStateOf(store.migrate(settings.unitSystem).let { recordsOf(settings.unitSystem) })
 
     /**
-     * Recorded queries, newest first. A query is recorded ("frozen") when the user moves on
-     * from it: see [freeze]. The newest entry is the previous result `_`.
+     * Recorded queries, newest first. A query is recorded ("frozen") when the user finishes
+     * typing it: see [freeze]. The newest entry is the previous result `_`.
      */
     val history: List<HistoryEntry> get() = records.history
-
-    /** The current query with its latest valid result: what [freeze] records if nothing newer is valid. */
-    private var live by mutableStateOf<HistoryEntry?>(null)
 
     /**
      * The value `_` holds, as GNU units prints its definition (e.g. "0.9144 m" after
@@ -108,6 +105,18 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         set(value) {
             saved[KEY_FROZEN_HAVE] = value?.first
             saved[KEY_FROZEN_WANT] = value?.second
+        }
+
+    /**
+     * What `_` stood for in "You have" when the query was recorded, while that text is unchanged.
+     * Recording a query changes `_`, but filling in or changing "You want" afterwards goes on with
+     * the same query: `2 _` must not double again. Null if "You have" doesn't use `_`.
+     */
+    private var pinned: PinnedPrevious?
+        get() = saved.get<String>(KEY_PINNED_HAVE)?.let { PinnedPrevious(it, saved[KEY_PINNED_PREVIOUS]) }
+        set(value) {
+            saved[KEY_PINNED_HAVE] = value?.have
+            saved[KEY_PINNED_PREVIOUS] = value?.previous
         }
 
     /** Run-time variables `_name = expression`, most recently defined or inserted first. */
@@ -139,8 +148,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                 if (records.system != system) {
                     // Opening Settings has already recorded the query in the system it was made in.
                     // In this one the fields are a new query, with its own result.
-                    live = null
                     frozenFor = null
+                    pinned = null
                     records = recordsOf(system)
                 }
                 val r = records
@@ -201,10 +210,6 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
                             if (r?.isError == true) delay(ERROR_DELAY_MS - PREVIEW_DELAY_MS)
                             result = r
                             shown = null
-                            // The live row keeps the last valid result while the query is being edited.
-                            if (r != null && !r.isError && (h.trim() to w.trim()) != frozenFor) {
-                                live = HistoryEntry(h.trim(), w.trim(), r.headline)
-                            }
                         }
                 }
             }
@@ -212,14 +217,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     fun onHaveChange(value: String) {
-        if (startsNewQuery(have, value)) freeze(current = false)
         have = value
         saved[KEY_HAVE] = value
         fieldsChanged()
     }
 
     fun onWantChange(value: String) {
-        if (startsNewQuery(want, value)) freeze(current = false)
         want = value
         saved[KEY_WANT] = value
         fieldsChanged()
@@ -227,6 +230,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     private fun fieldsChanged() {
         if (frozenFor != null && (have.trim() to want.trim()) != frozenFor) frozenFor = null
+        if (pinned != null && have.trim() != pinned?.have) pinned = null
     }
 
     fun swap() {
@@ -234,6 +238,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         val h = have
         onHaveChange(want)
         onWantChange(h)
+    }
+
+    /** Empties "You want" on the main screen, which shows and records the definition of "You have". */
+    fun clearWant() {
+        onWantChange("")
+        freeze()
     }
 
     /** Empties both fields, recording the query once. */
@@ -244,34 +254,30 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     /**
-     * Records the current query in the history and makes it the previous result `_`: called
-     * when the user moves on from it (a field emptied or replaced, swap, a field finished,
-     * app left, result copied or saved, a history row restored).
-     *
-     * With [current], the fields as they are now are evaluated and recorded if valid;
-     * otherwise (or if they aren't valid) the live row's last valid result is.
+     * Records the current query in the history and makes it the previous result `_`, if it is
+     * valid and not recorded yet. Called on explicit steps only, never while typing: returning
+     * to the main screen from a field's page, clearing "You want" there, trying a help example, and using or replacing the query shown there.
      */
-    fun freeze(current: Boolean = true) {
+    fun freeze() {
         val u = units ?: return // still loading: the query stays unrecorded until the next time
-        val fallback = live
-        live = null
         val h = have
         val w = want
         val key = h.trim() to w.trim()
-        val evaluateNow = current && h.isNotBlank() && key != frozenFor
-        if (!evaluateNow && fallback == null) return
-        if (evaluateNow) frozenFor = key
+        if (h.isBlank() || key == frozenFor) return
+        frozenFor = key
         val preview = previewKey(h, w)
         val r = records
+        if (pinned == null && usesPrevious(h)) pinned = PinnedPrevious(key.first, r.previous)
+        val pin = pinned
         viewModelScope.launch {
-            val now = if (evaluateNow) evaluate(u, h, w)?.takeUnless { it.isError } else null
+            val now = evaluate(u, h, w, pin) ?: return@launch
             // Recording changes `_`, so a query using it must be shown as it was evaluated here,
             // not again by the preview still waiting to run.
-            if (now != null && preview == previewKey(have, want)) {
+            if (preview == previewKey(have, want)) {
                 result = now
                 shown = preview
             }
-            record(u, r, now?.let { HistoryEntry(key.first, key.second, it.headline) } ?: fallback ?: return@launch)
+            if (!now.isError) record(u, r, HistoryEntry(key.first, key.second, now.headline), pin)
         }
     }
 
@@ -281,17 +287,24 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** The [previewKey] whose result [freeze] has already put in [result]. */
     private var shown: List<Any?>? = null
 
-    private suspend fun record(u: Units, r: Records, entry: HistoryEntry) {
+    private suspend fun record(u: Units, r: Records, entry: HistoryEntry, pin: PinnedPrevious?) {
         val options = EngineOptions.from(settings)
         // Running the query as committed sets `_` exactly as GNU units does after Enter.
         val (prev, value) = withContext(engineDispatcher) {
             options.applyTo(u)
-            if (entry.have.contains('=') || u.convert(entry.have, entry.want, commit = true).isError) null
-            else u.previous to describePrevious(u)
+            val before = u.previous
+            if (pin != null) u.previous = pin.previous
+            if (u.convert(entry.have, entry.want, commit = true).isError) {
+                u.previous = before
+                null
+            } else u.previous to describePrevious(u)
         } ?: return
         r.previous = prev
         r.previousValue = value
-        if (r.history.firstOrNull() != entry) {
+        val newest = r.history.firstOrNull()
+        if (newest != null && completesDefinition(newest, entry)) {
+            r.history[0] = entry
+        } else if (newest != entry) {
             r.history.add(0, entry)
             if (r.history.size > MAX_HISTORY) r.history.removeRange(MAX_HISTORY, r.history.size)
         }
@@ -301,8 +314,14 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** Puts a recorded query back into the fields, like recalling a line in GNU units. */
     fun restore(entry: HistoryEntry) = show(entry.have, entry.want)
 
+    /** Puts an example from the help page into the fields and records it, as if it had been typed. */
+    fun tryExample(have: String, want: String) {
+        show(have, want)
+        freeze()
+    }
+
     /** Replaces both fields, recording the query that was there. */
-    fun show(have: String, want: String) {
+    private fun show(have: String, want: String) {
         freeze()
         onHaveChange(have)
         onWantChange(want)
@@ -318,7 +337,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun clearHistory() {
         val r = records
         r.history.clear()
-        live = null
+        pinned = null
         r.previous = null
         r.previousValue = null
         viewModelScope.launch {
@@ -409,7 +428,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             compatible = null
             if (h.isBlank() || h.contains('=')) return@collectLatest
             delay(COMPATIBLE_DELAY_MS)
-            compatible = withContext(engineDispatcher) { u.compatible(h) }
+            val pin = pinned
+            compatible = withContext(engineDispatcher) { u.withPrevious(pin) { u.compatible(h) } }
         }
     }
 
@@ -443,7 +463,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         matches = emptyList()
     }
 
-    private suspend fun evaluate(u: Units, h: String, w: String): ResultView? {
+    private suspend fun evaluate(u: Units, h: String, w: String, pin: PinnedPrevious? = pinned): ResultView? {
         if (h.isBlank()) return null
         // GNU units' typed `_name = expression` needs an explicit Enter; here variables are
         // defined with the save-as-variable button instead.
@@ -455,7 +475,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         val options = EngineOptions.from(settings)
         return withContext(engineDispatcher) {
             options.applyTo(u)
-            val answer: Answer = u.convert(h, w, commit = false)
+            val answer: Answer = u.withPrevious(pin) { u.convert(h, w, commit = false) }
             ResultView.from(h.trim(), answer)
         }
     }
@@ -465,6 +485,8 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         const val KEY_WANT = "want"
         const val KEY_FROZEN_HAVE = "frozen_have"
         const val KEY_FROZEN_WANT = "frozen_want"
+        const val KEY_PINNED_HAVE = "pinned_have"
+        const val KEY_PINNED_PREVIOUS = "pinned_previous"
         const val MAX_HISTORY = 1000
         const val PREVIEW_DELAY_MS = 500L
         const val ERROR_DELAY_MS = 1200L
@@ -519,13 +541,25 @@ sealed interface DatabaseStatus {
     ) : DatabaseStatus
 }
 
-/**
- * True if changing a field from [old] to [new] starts a new query rather than editing the
- * current one: the field was emptied, or its whole text replaced (select all and type, or
- * paste), leaving nothing of the old text at either end.
- */
-internal fun startsNewQuery(old: String, new: String): Boolean {
-    if (old.isBlank() || old == new) return false
-    if (new.isBlank()) return true
-    return old.commonPrefixWith(new).isEmpty() && old.commonSuffixWith(new).isEmpty()
+/** The value [previous] that `_` keeps for the "You have" text [have]. */
+private class PinnedPrevious(val have: String, val previous: String?)
+
+/** Runs [block] with `_` as [pin] has it, if given. Runs on the engine thread. */
+private inline fun <T> Units.withPrevious(pin: PinnedPrevious?, block: () -> T): T {
+    if (pin == null) return block()
+    val current = previous
+    previous = pin.previous
+    return try { block() } finally { previous = current }
 }
+
+private val PreviousName = Regex("""(?<![A-Za-z_])_(?!\w)""")
+
+/** True if [expression] refers to the previous result `_`, not just to a variable such as `_x`. */
+internal fun usesPrevious(expression: String) = PreviousName.containsMatchIn(expression)
+
+/**
+ * True if [entry] is the query of [newest], a definition, with "You want" now filled in. It takes
+ * the definition's place in the history, so one query typed in two steps is one entry.
+ */
+internal fun completesDefinition(newest: HistoryEntry, entry: HistoryEntry) =
+    newest.want.isEmpty() && entry.want.isNotEmpty() && newest.have == entry.have

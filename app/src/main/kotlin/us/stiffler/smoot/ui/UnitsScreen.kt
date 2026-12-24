@@ -146,14 +146,12 @@ fun UnitsScreen(vm: UnitsViewModel, onOpenSettings: () -> Unit = {}, onOpenHelp:
     var showVariables by remember { mutableStateOf(false) }
     var confirmClearVariables by remember { mutableStateOf(false) }
 
-    // Moving on from a query records it in the history (#20): leaving the app...
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.freeze() }
-    // ...or finishing a field's page: with Done, or by choosing what to convert to. Going back
-    // from "You have" isn't enough, since "You want" may be about to change too.
-    val closeEditor = { done: Boolean ->
-        if (done || editing == Answer.Field.WANT && vm.want.isNotBlank()) vm.freeze()
-        editing = null
-    }
+    // Returning from a field's page to the main screen, with Enter or Back, records the query it
+    // shows: a conversion, or a definition while "You want" is empty.
+    val closeEditor = { vm.freeze(); editing = null }
+    // Leaving the app records what the main screen shows, such as a swapped query, but not a
+    // query that is still being typed.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (editing == null) vm.freeze() }
     val insertVariable = { name: String ->
         val text = if (lastEdited == Answer.Field.HAVE) vm.have else vm.want
         val selection = lastCursor?.takeIf { it.text == text }?.selection ?: TextRange(text.length)
@@ -323,7 +321,7 @@ private fun QueryFields(
         }
         FieldButton(
             stringResource(R.string.you_want), vm.want, error?.takeIf { it.errorField == Answer.Field.WANT },
-            onClick = { onEdit(Answer.Field.WANT) }, onClear = { vm.onWantChange("") },
+            onClick = { onEdit(Answer.Field.WANT) }, onClear = vm::clearWant,
         )
     }
 }
@@ -377,7 +375,7 @@ private fun FieldButton(label: String, text: String, error: ResultView?, onClick
 }
 
 /**
- * Typing "You have" or "You want", on a page of its own: the text, its result or error, and the
+ * Typing "You have" or "You want", on a page of its own: the text, its error if any, and the
  * units that match in all the space above the keyboard.
  *
  * The list holds names starting with or containing the word at the cursor. For "You want" those
@@ -392,7 +390,7 @@ private fun FieldPage(
     field: Answer.Field,
     onCursor: (TextFieldValue) -> Unit,
     onNext: () -> Unit,
-    onClose: (done: Boolean) -> Unit,
+    onClose: () -> Unit,
 ) {
     val isHave = field == Answer.Field.HAVE
     val title = stringResource(if (isHave) R.string.you_have else R.string.you_want)
@@ -419,10 +417,10 @@ private fun FieldPage(
         if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
         closed = true
     }
-    val close = { done: Boolean -> leave(); onClose(done) }
+    val close = { leave(); onClose() }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus(); onCursor(value) }
-    BackHandler { close(false) }
+    BackHandler { close() }
 
     val cursor = value.selection.start
     val word = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
@@ -440,7 +438,7 @@ private fun FieldPage(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = { close(false) }) {
+                    IconButton(onClick = { close() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
@@ -448,8 +446,7 @@ private fun FieldPage(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            val result = vm.result
-            val error = result?.takeIf { it.isError && it.errorField == field }
+            val error = vm.result?.takeIf { it.isError && it.errorField == field }
             // With "You want" filled in, a changed "You have" can be all there is to do.
             val next = isHave && vm.want.isBlank()
             OutlinedTextField(
@@ -458,18 +455,15 @@ private fun FieldPage(
                 placeholder = { Text(stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint)) },
                 singleLine = true,
                 isError = error != null,
-                supportingText = {
-                    // Always one line, so the list below doesn't move.
-                    if (error != null || result == null || result.isError) SupportingLine(error)
-                    else Text("= ${result.headline}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
+                // Errors only: the answer is for the main screen.
+                supportingText = { SupportingLine(error) },
                 trailingIcon = { ClearButton(value.text.isNotEmpty()) { replace(TextFieldValue("")) } },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
                     imeAction = if (next) ImeAction.Next else ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onNext = { leave(); onNext() }, onDone = { close(true) }),
+                keyboardActions = KeyboardActions(onNext = { leave(); onNext() }, onDone = { close() }),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
                     .semantics { contentDescription = title },
