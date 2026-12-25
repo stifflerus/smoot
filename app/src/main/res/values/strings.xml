@@ -145,7 +145,6 @@
     <string name="about_description">A unit converter for Android that works like GNU units.</string>
     <string name="about_copyright">© 2026 Robert Stiffler</string>
     <string name="about_database">Includes the units database and code of GNU units, ©\u00A01996–2026 Free Software Foundation, Inc.</string>
-    <string name="about_license">Free software under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="about_license_link">License</string>
     <string name="about_source">Source code</string>
     <string name="kind_prefix">prefix</string>
