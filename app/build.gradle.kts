@@ -14,9 +14,17 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.9.0"
+        manifestPlaceholders["launcherName"] = "@string/app_name"
     }
 
     buildTypes {
+        debug {
+            // Installs beside the released app instead of clashing with it, with its own icon (src/debug).
+            // Only the launcher name differs: app_name is also the title inside the app, which the README's
+            // screenshots (a debug build) show.
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["launcherName"] = "Smoot debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
