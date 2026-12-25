@@ -127,6 +127,8 @@ internal fun ExpressionPage(
     withVariables: Boolean = true,
     exclude: String? = null,
     onDetails: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    fieldModifier: Modifier = Modifier,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         // A function that was put in without its input is ready for it.
@@ -188,24 +190,29 @@ internal fun ExpressionPage(
 
     // On a phone on its side the keyboard leaves little height, which has to do for the names too.
     val low = LocalConfiguration.current.screenHeightDp < LOW_SCREEN_DP
-    val field = @Composable { modifier: Modifier ->
-        WrappingTextField(
-            value = value,
-            onValueChange = { if (!closed && !replacing) type(it) },
-            label = if (low) { { Text(title) } } else null,
-            placeholder = hint?.let { { Text(it) } },
-            minLines = if (low) 1 else EXPRESSION_LINES,
-            // A longer text scrolls, to leave room for the names.
-            maxLines = if (low) 2 else 6,
-            isError = error != null,
-            supportingText = { SupportingText(error, minLines = if (low) 1 else 2) },
-            trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue(""), null) } },
-            keyboardOptions = PlainText.copy(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Done),
-            onEnter = { if (onNext != null) { leave(); onNext() } else close() },
-            modifier = modifier.focusRequester(focus).semantics { contentDescription = title }.errorMessage(error),
-        )
+    val field = @Composable { place: Modifier ->
+        Column(place) {
+            WrappingTextField(
+                value = value,
+                onValueChange = { if (!closed && !replacing) type(it) },
+                label = if (low) { { Text(title) } } else null,
+                placeholder = hint?.let { { Text(it) } },
+                minLines = if (low) 1 else EXPRESSION_LINES,
+                // A longer text scrolls, to leave room for the names.
+                maxLines = if (low) 2 else 6,
+                isError = error != null,
+                trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue(""), null) } },
+                keyboardOptions = PlainText.copy(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Done),
+                onEnter = { if (onNext != null) { leave(); onNext() } else close() },
+                // The box has room for its label above the outline.
+                modifier = Modifier.fillMaxWidth().then(fieldModifier).padding(top = if (low) 0.dp else 8.dp).focusRequester(focus).semantics { contentDescription = title }.errorMessage(error),
+            )
+            // Not in the text field, whose outline is that of the box on the main screen while the page opens.
+            FieldsMessage(error, "", minLines = if (low) 1 else 2)
+        }
     }
     Scaffold(
+        modifier,
         topBar = { if (!low) TopAppBar(title = { ScreenTitle(title) }, navigationIcon = { BackButton(onClick = { close() }) }) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
@@ -227,9 +234,9 @@ private const val LOW_SCREEN_DP = 480
 
 /** A message for several fields at once, laid out as if it were below one. */
 @Composable
-internal fun FieldsMessage(error: String?, otherwise: String) {
+internal fun FieldsMessage(error: String?, otherwise: String, minLines: Int = 2) {
     Text(
-        error ?: otherwise, minLines = 2, style = MaterialTheme.typography.bodySmall,
+        error ?: otherwise, minLines = minLines, style = MaterialTheme.typography.bodySmall,
         color = if (error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp).announced(error, afterPause = true, merge = false),
     )

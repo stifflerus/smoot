@@ -2,7 +2,24 @@ package us.stiffler.smoot.ui
 
 import android.content.ClipData
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeIn
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,7 +149,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun UnitsScreen(
     vm: UnitsViewModel,
@@ -168,6 +185,8 @@ fun UnitsScreen(
     // Returning from a field's page to the main screen, with Enter or Back, records the query it
     // shows: a conversion, or a definition while "You want" is empty.
     val closeEditor = { vm.freeze(); editing = null }
+    // Enter in "You have": its page shrinks back first, and then "You want" grows.
+    var wantNext by rememberSaveable { mutableStateOf(false) }
     // Leaving the app records what the main screen shows, if it isn't recorded yet, but not a
     // query that is still being typed.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (editing == null) vm.freeze() }
@@ -181,22 +200,8 @@ fun UnitsScreen(
         Unit
     }
 
-    editing?.let { field ->
-        details?.let {
-            UnitDetailsScreen(vm, it, onBack = { details = null }, onUse = null)
-            return
-        }
-        key(field) {
-            fieldPages.SaveableStateProvider(field.name) {
-                FieldPage(
-                    vm,
-                    field,
-                    onNext = { fieldPages.removeState(field.name); editing = Answer.Field.WANT },
-                    onClose = { fieldPages.removeState(field.name); closeEditor() },
-                    onDetails = { details = it },
-                )
-            }
-        }
+    details?.let {
+        UnitDetailsScreen(vm, it, onBack = { details = null }, onUse = null)
         return
     }
     editingVariable?.let { name ->
@@ -204,39 +209,70 @@ fun UnitsScreen(
         return
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { AppName(onClick = { showAbout = true }) },
-                actions = {
-                    TooltipIconButton(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.units), onClick = { vm.freeze(); onOpenUnits() })
-                    TooltipIconButton(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help), onClick = onOpenHelp)
-                    TooltipIconButton(Icons.Filled.Settings, stringResource(R.string.settings), onClick = openSettings)
+    val pages = updateTransition(editing, label = "page")
+    LaunchedEffect(wantNext) {
+        if (!wantNext) return@LaunchedEffect
+        delay(SHRINK_MS)
+        wantNext = false
+        if (editing == null) editing = Answer.Field.WANT
+    }
+    SharedTransitionLayout {
+        pages.AnimatedContent(
+            // Only the box moves, over a main screen that stays as it is.
+            transitionSpec = { EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished using null },
+        ) { field ->
+            if (field != null) {
+                fieldPages.SaveableStateProvider(field.name) {
+                    FieldPage(
+                        vm,
+                        field,
+                        // While the page shrinks, Enter does nothing more.
+                        onNext = { if (editing == field) { fieldPages.removeState(field.name); wantNext = true; editing = null } },
+                        onClose = { if (editing == field) { fieldPages.removeState(field.name); closeEditor() } },
+                        onDetails = { details = it },
+                        modifier = Modifier.growing(field, isPage = true, this@SharedTransitionLayout, this@AnimatedContent),
+                        fieldModifier = Modifier.staying(field, this@SharedTransitionLayout, this@AnimatedContent),
+                    )
+                }
+                return@AnimatedContent
+            }
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { AppName(onClick = { showAbout = true }) },
+                        actions = {
+                            TooltipIconButton(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.units), onClick = { vm.freeze(); onOpenUnits() })
+                            TooltipIconButton(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help), onClick = onOpenHelp)
+                            TooltipIconButton(Icons.Filled.Settings, stringResource(R.string.settings), onClick = openSettings)
+                        },
+                        scrollBehavior = scrollBehavior,
+                    )
                 },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (vm.settings.unitSystem != UnitSystem.DEFAULT) {
-                item { UnitSystemBanner(vm.settings.unitSystem, openSettings) }
-            }
-            item {
-                QueryFields(
-                    vm,
-                    onEdit = { editing = it },
-                    onClearBoth = vm::clearFields, // opens neither field
-                    onOpenHistory = { showHistory = true },
-                    onOpenVariables = { showVariables = true },
-                )
-            }
-            item {
-                StatusOrResult(vm, onCopy = copy)
+                snackbarHost = { SnackbarHost(snackbar) },
+            ) { padding ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (vm.settings.unitSystem != UnitSystem.DEFAULT) {
+                        item { UnitSystemBanner(vm.settings.unitSystem, openSettings) }
+                    }
+                    item {
+                        QueryFields(
+                            vm,
+                            onEdit = { editing = it },
+                            onClearBoth = vm::clearFields, // opens neither field
+                            onOpenHistory = { showHistory = true },
+                            onOpenVariables = { showVariables = true },
+                            boxModifier = { Modifier.growing(it, isPage = false, this@SharedTransitionLayout, this@AnimatedContent) },
+                            fieldModifier = { Modifier.staying(it, this@SharedTransitionLayout, this@AnimatedContent) },
+                        )
+                    }
+                    item {
+                        StatusOrResult(vm, onCopy = copy)
+                    }
+                }
             }
         }
     }
@@ -286,6 +322,8 @@ private fun QueryFields(
     onClearBoth: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
+    boxModifier: @Composable (Answer.Field) -> Modifier,
+    fieldModifier: @Composable (Answer.Field) -> Modifier,
 ) {
     // The box at fault is outlined in red; the message is below, in place of the result.
     val errorField = vm.result?.takeIf { it.isError }?.errorField
@@ -293,6 +331,7 @@ private fun QueryFields(
         FieldButton(
             stringResource(R.string.you_have), vm.have, isError = errorField == Answer.Field.HAVE,
             onClick = { onEdit(Answer.Field.HAVE) }, onClear = { vm.onHaveChange("") },
+            boxModifier = boxModifier(Answer.Field.HAVE), fieldModifier = fieldModifier(Answer.Field.HAVE),
         )
         // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
         // Clear both sits at the end, in line with the fields' own clear buttons. The equal
@@ -328,6 +367,7 @@ private fun QueryFields(
         FieldButton(
             stringResource(R.string.you_want), vm.want, isError = errorField == Answer.Field.WANT,
             onClick = { onEdit(Answer.Field.WANT) }, onClear = vm::clearWant,
+            boxModifier = boxModifier(Answer.Field.WANT), fieldModifier = fieldModifier(Answer.Field.WANT),
         )
     }
 }
@@ -347,7 +387,9 @@ private val ButtonGap = 8.dp
  * [FieldPage], where the suggestions have room above the keyboard.
  */
 @Composable
-private fun FieldButton(label: String, text: String, isError: Boolean, onClick: () -> Unit, onClear: () -> Unit) {
+private fun FieldButton(
+    label: String, text: String, isError: Boolean, onClick: () -> Unit, onClear: () -> Unit, boxModifier: Modifier, fieldModifier: Modifier,
+) {
     val description = if (text.isEmpty()) label else "$label: $text"
     Box {
         OutlinedTextField(
@@ -360,9 +402,10 @@ private fun FieldButton(label: String, text: String, isError: Boolean, onClick: 
             trailingIcon = if (text.isEmpty()) null else { { Spacer(Modifier.size(48.dp)) } },
             textStyle = monospace(),
             visualTransformation = BreakBetweenTokens,
-            modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
+            modifier = Modifier.fillMaxWidth().then(fieldModifier).focusProperties { canFocus = false }.clearAndSetSemantics {},
         )
         // The outline starts 8 dp down, below the room for the label.
+        Box(Modifier.matchParentSize().padding(top = 8.dp).then(boxModifier))
         Box(
             Modifier.matchParentSize().padding(top = 8.dp).clip(MaterialTheme.shapes.extraSmall)
                 .clickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onClick = onClick)
@@ -370,6 +413,48 @@ private fun FieldButton(label: String, text: String, isError: Boolean, onClick: 
         )
         Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(label, text.isNotEmpty(), onClear) }
     }
+}
+
+/**
+ * How long "You have" shrinks before "You want" grows. The spring looks finished by then but still
+ * settles, so the first page is there to hand the keyboard over, which would otherwise close and reopen.
+ */
+private const val SHRINK_MS = 350L
+
+/** Leaves the clipping to the page itself: the clip in the overlay is a frame behind and would cut off the outline. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+private object NoOverlayClip : SharedTransitionScope.OverlayClip {
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState, bounds: Rect, layoutDirection: LayoutDirection, density: Density,
+    ): Path? = null
+}
+
+/** The box of [field] on the main screen and its page, which grow and shrink into each other. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.growing(field: Answer.Field, isPage: Boolean, shared: SharedTransitionScope, visibility: AnimatedVisibilityScope): Modifier = with(shared) {
+    val shape = MaterialTheme.shapes.extraSmall
+    // The page has the color of the main screen, so its edge shows only by an outline.
+    val moving = visibility.transition.run { currentState != targetState }
+    val edge = if (moving) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape) else Modifier
+    // The page covers the main screen from the start; only what is on it fades.
+    this@growing.sharedBounds(
+        rememberSharedContentState("page " + field.name), visibility, EnterTransition.None, ExitTransition.None,
+        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds, clipInOverlayDuringTransition = NoOverlayClip,
+    )
+        .clip(shape)
+        .then(if (isPage) Modifier.background(MaterialTheme.colorScheme.background).then(edge) else Modifier)
+        .then(with(visibility) { Modifier.animateEnterExit(fadeIn(), fadeOut()) })
+}
+
+/** The text field of [field], which moves between its place on the main screen and on its page. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.staying(field: Answer.Field, shared: SharedTransitionScope, visibility: AnimatedVisibilityScope): Modifier = with(shared) {
+    this@staying.sharedBounds(
+        rememberSharedContentState("field " + field.name), visibility,
+        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds, zIndexInOverlay = 1f,
+    )
 }
 
 /** Typing "You have" or "You want" on its [ExpressionPage]. */
@@ -380,6 +465,8 @@ private fun FieldPage(
     onNext: () -> Unit,
     onClose: () -> Unit,
     onDetails: (String) -> Unit,
+    modifier: Modifier,
+    fieldModifier: Modifier,
 ) {
     val isHave = field == Answer.Field.HAVE
     val error = vm.result?.takeIf { it.isError && it.errorField == field }
@@ -396,6 +483,8 @@ private fun FieldPage(
         onNext = onNext.takeIf { isHave && vm.want.isBlank() },
         fitting = !isHave,
         onDetails = onDetails,
+        modifier = modifier,
+        fieldModifier = fieldModifier,
     )
 }
 
