@@ -19,11 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -32,14 +30,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import us.stiffler.smoot.BuildConfig
 import us.stiffler.smoot.R
 
-/** What the app is, whose it is, and where to get its source, which its license asks an app to say. */
+/**
+ * What the app is, whose it is, and where to get its source, which its license asks an app to say.
+ * A build that isn't a release has a [commit], which stands in for the [version] and links to GitHub.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AboutSheet(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+internal fun AboutSheet(version: String = BuildConfig.VERSION_NAME, commit: String = BuildConfig.COMMIT, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -49,15 +49,19 @@ internal fun AboutSheet(onDismiss: () -> Unit) {
             Logo()
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    stringResource(R.string.about_version, version),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (commit.isEmpty()) {
+                    Text(
+                        stringResource(R.string.about_version, version),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Link(stringResource(R.string.about_version, commit.take(7)), "$SOURCE_URL/commit/$commit")
+                }
             }
             Paragraph(R.string.about_description)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Link(R.string.about_source, SOURCE_URL)
-                Link(R.string.about_license_link, "$SOURCE_URL/blob/main/LICENSE")
+                Link(stringResource(R.string.about_source), SOURCE_URL)
+                Link(stringResource(R.string.about_license_link), "$SOURCE_URL/blob/main/LICENSE")
             }
             Paragraph(R.string.about_copyright)
             Paragraph(R.string.about_database)
@@ -82,10 +86,10 @@ private fun Paragraph(@StringRes text: Int) =
     Text(stringResource(text), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
 
 @Composable
-private fun Link(@StringRes text: Int, url: String) {
+private fun Link(text: String, url: String) {
     val browser = LocalUriHandler.current
     // Without a browser there is nothing to open it with.
-    TextButton(onClick = { try { browser.openUri(url) } catch (_: IllegalArgumentException) {} }) { Text(stringResource(text)) }
+    TextButton(onClick = { try { browser.openUri(url) } catch (_: IllegalArgumentException) {} }) { Text(text) }
 }
 
 private const val SOURCE_URL = "https://github.com/stifflerus/smoot"

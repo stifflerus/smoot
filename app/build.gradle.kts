@@ -4,6 +4,15 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/** What git prints for [args], or an empty string if it fails, as it does outside a git checkout. */
+fun git(vararg args: String): String = runCatching {
+    providers.exec {
+        workingDir = rootDir
+        commandLine("git", *args)
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrDefault("")
+
 android {
     namespace = "us.stiffler.smoot"
     compileSdk = 36
@@ -13,7 +22,13 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
+        // Keep both as plain literals: F-Droid reads them from this file to find new versions.
         versionName = "1.0.0"
+
+        // The commit that About shows in place of the version. Empty for a release, whose commit is tagged
+        // with the version name (v1.0.0 or 1.0.0), and where git can't tell, as in a source archive.
+        val released = git("tag", "--points-at", "HEAD").lines().any { it.removePrefix("v") == versionName }
+        buildConfigField("String", "COMMIT", if (released) "\"\"" else "\"${git("rev-parse", "--verify", "HEAD")}\"")
     }
 
     buildTypes {
@@ -30,6 +45,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {

@@ -79,6 +79,7 @@ App ID: `us.stiffler.smoot`.
     `3 * 1|2 cup` instead of `3|2 cup`.
   - **Online data**: see below.
 - **About**, opened by tapping the app's name on the main screen: the version, copyright, license and source code.
+  A build that isn't a release shows its commit instead of a version; tap it to see the commit on GitHub.
 - **Online data**: four items, updated together by "Update all" in Settings. Each shows the date of its
   data and the result of the last update, and fails on its own. The bundled files stay as the fallback.
   - **Currency exchange rates** from exchangerate-api.com's open endpoint (`currency.units`), fetched at
@@ -179,6 +180,10 @@ have the size and format that Google Play asks for (1080 x 1920, 24-bit PNG).
 ```
 
 The app needs the Android SDK (platform 36). Set `sdk.dir` in `local.properties` or `ANDROID_HOME`.
+
+To release a version, raise `versionCode` and `versionName` in `app/build.gradle.kts`, then tag that commit with
+the version name, such as `v1.0.0`. The build looks for that tag in git, so it needs no flag: About shows the
+version for a build of the tagged commit, and the commit's short hash for any other build.
 
 ## License
 

@@ -210,13 +210,15 @@ class UndoTest {
 
     @Test
     fun theAppsNameOpensAbout() {
+        // The tests run on tagged commits as well as on others.
+        val version = hasText("Version " + BuildConfig.COMMIT.take(7).ifEmpty { BuildConfig.VERSION_NAME })
         waitLoaded()
         click(hasText("Smoot"))
-        waitFor(hasText("Version 1.0.0"))
+        waitFor(version)
         click(hasText("Source code"))
         assertEquals("https://github.com/stifflerus/smoot", shadowOf(rule.activity).nextStartedActivity.dataString)
         rule.activityRule.scenario.recreate()
-        waitFor(hasText("Version 1.0.0"))
+        waitFor(version)
         rule.waitForIdle()
         shot("98_about")
     }
