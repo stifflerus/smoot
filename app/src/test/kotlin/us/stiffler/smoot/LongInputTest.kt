@@ -142,7 +142,7 @@ class LongInputTest {
         open("You have")
         editor("You have").performTextInput("3 ft")
         rule.runOnIdle {
-            val view = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+            val view = rule.activity.window.decorView
             view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         }
         rule.waitUntilAtLeastOneExists(hasContentDescription("You want") and hasSetTextAction(), 10_000)

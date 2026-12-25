@@ -45,11 +45,7 @@ class UnitBrowserTest {
     private val search get() = rule.onNode(hasContentDescription("Search names and notes") and hasSetTextAction())
 
     private fun back() {
-        // Android sends it to the window in front, which is a dialog's while typing on the main screen.
-        rule.runOnUiThread {
-            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
-            dialog?.onBackPressed() ?: rule.activity.onBackPressedDispatcher.onBackPressed()
-        }
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
     }
 

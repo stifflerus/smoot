@@ -3,12 +3,9 @@ package us.stiffler.smoot.ui
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -46,7 +43,6 @@ internal fun WrappingTextField(
     maxLines: Int = Int.MAX_VALUE,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
-    leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     prefix: @Composable (() -> Unit)? = null,
     suffix: @Composable (() -> Unit)? = null,
@@ -54,82 +50,49 @@ internal fun WrappingTextField(
     enabled: Boolean = true,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = PlainText,
-    /** Leaves the background and outline to the search bar around it. */
-    inSearchBar: Boolean = false,
 ) {
     val focus = LocalFocusManager.current
     val enter = onEnter ?: { focus.moveFocus(FocusDirection.Next); Unit }
-    val change = { new: TextFieldValue -> if (isEnter(value, new)) enter() else onValueChange(onOneLine(new)) }
-    val actions = KeyboardActions { enter() }
-    val keys = modifier
-        // In a field with several lines, these keys of a hardware keyboard would type a line break and a tab.
-        .onPreviewKeyEvent {
-            val pressed = it.type == KeyEventType.KeyDown
-            when (it.key) {
-                Key.Enter, Key.NumPadEnter -> { if (pressed) enter(); true }
-                Key.Tab -> { if (pressed) focus.moveFocus(if (it.isShiftPressed) FocusDirection.Previous else FocusDirection.Next); true }
-                else -> false
-            }
-        }
-        // Screen readers get the text without the invisible characters, and so count positions in it.
-        .semantics {
-            editableText = AnnotatedString(value.text)
-            if (enabled) {
-                setSelection { start, end, _ ->
-                    val inText = start in 0..value.text.length && end in 0..value.text.length
-                    if (inText) onValueChange(value.copy(selection = TextRange(start, end)))
-                    inText
+    OutlinedTextField(
+        value = value,
+        onValueChange = { new -> if (isEnter(value, new)) enter() else onValueChange(onOneLine(new)) },
+        minLines = minLines,
+        maxLines = maxLines,
+        label = label,
+        placeholder = placeholder,
+        trailingIcon = trailingIcon,
+        prefix = prefix,
+        suffix = suffix,
+        supportingText = supportingText,
+        enabled = enabled,
+        isError = isError,
+        textStyle = monospace(),
+        visualTransformation = BreakBetweenTokens,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = KeyboardActions { enter() },
+        modifier = modifier
+            // In a field with several lines, these keys of a hardware keyboard would type a line break and a tab.
+            .onPreviewKeyEvent {
+                val pressed = it.type == KeyEventType.KeyDown
+                when (it.key) {
+                    Key.Enter, Key.NumPadEnter -> { if (pressed) enter(); true }
+                    Key.Tab -> { if (pressed) focus.moveFocus(if (it.isShiftPressed) FocusDirection.Previous else FocusDirection.Next); true }
+                    else -> false
                 }
             }
-        }
-    if (inSearchBar) TextField(
-        value = value,
-        onValueChange = change,
-        minLines = minLines,
-        maxLines = maxLines,
-        label = label,
-        placeholder = placeholder,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        prefix = prefix,
-        suffix = suffix,
-        supportingText = supportingText,
-        enabled = enabled,
-        isError = isError,
-        textStyle = monospace(),
-        visualTransformation = BreakBetweenTokens,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = actions,
-        colors = searchBarFieldColors(),
-        modifier = keys,
-    ) else OutlinedTextField(
-        value = value,
-        onValueChange = change,
-        minLines = minLines,
-        maxLines = maxLines,
-        label = label,
-        placeholder = placeholder,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        prefix = prefix,
-        suffix = suffix,
-        supportingText = supportingText,
-        enabled = enabled,
-        isError = isError,
-        textStyle = monospace(),
-        visualTransformation = BreakBetweenTokens,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = actions,
-        modifier = keys,
+            // Screen readers get the text without the invisible characters, and so count positions in it.
+            .semantics {
+                editableText = AnnotatedString(value.text)
+                if (enabled) {
+                    setSelection { start, end, _ ->
+                        val inText = start in 0..value.text.length && end in 0..value.text.length
+                        if (inText) onValueChange(value.copy(selection = TextRange(start, end)))
+                        inText
+                    }
+                }
+            },
     )
 }
-
-/** Lets the search bar's own background show through the text field in it. */
-@Composable
-internal fun searchBarFieldColors() = TextFieldDefaults.colors(
-    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, errorContainerColor = Color.Transparent,
-    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent,
-)
 
 /** True if the edit from [old] to [new] only typed a line break, as some keyboards do for Enter. */
 internal fun isEnter(old: TextFieldValue, new: TextFieldValue): Boolean =
