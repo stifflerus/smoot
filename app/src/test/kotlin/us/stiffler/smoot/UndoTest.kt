@@ -210,13 +210,15 @@ class UndoTest {
 
     @Test
     fun theAppsNameOpensAbout() {
+        // The version is set in app/build.gradle.kts only.
+        val version = hasText("Version " + rule.activity.packageManager.getPackageInfo(rule.activity.packageName, 0).versionName)
         waitLoaded()
         click(hasText("Smoot"))
-        waitFor(hasText("Version 1.0.0"))
+        waitFor(version)
         click(hasText("Source code"))
         assertEquals("https://github.com/stifflerus/smoot", shadowOf(rule.activity).nextStartedActivity.dataString)
         rule.activityRule.scenario.recreate()
-        waitFor(hasText("Version 1.0.0"))
+        waitFor(version)
         rule.waitForIdle()
         shot("98_about")
     }
