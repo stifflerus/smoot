@@ -239,7 +239,7 @@
     <string name="help_button_clear">Clear both fields starts over. It appears when both fields have text.</string>
     <string name="help_button_copy">Copy puts the result on the clipboard.</string>
     <string name="help_finding">Finding units</string>
-    <string name="help_finding_typing">As you type, a list shows the units that match. Tap one to insert it, and keep typing. Smoot adds a space if another name follows. Functions such as sqrt and sin are listed too, and come with parentheses for their input.</string>
+    <string name="help_finding_typing">As you type, a list shows the units that match. Tap one to insert it, and keep typing. Functions such as sqrt and tempF are listed too.</string>
     <string name="help_finding_compatible">Not sure what to convert to? Fill in “You have”, then open “You want” and leave it empty. It lists every unit that fits, everyday ones first.</string>
     <string name="help_finding_names">Most units have a short and a long name, singular or plural: ft, foot and feet are the same. Capitals matter: mW is a milliwatt and MW is a megawatt. Prefixes such as kilo and micro go directly before a unit, as in kilometer or km.</string>
     <string name="help_button_units">At the top of the main screen, this opens the whole units database. Search it by name or by what its notes say, or show only one kind, such as prefixes. Tap a unit to read about it or use it in a field. The names in its definition can be tapped too.</string>

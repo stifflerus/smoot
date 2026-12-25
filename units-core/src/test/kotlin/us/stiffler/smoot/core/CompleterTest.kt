@@ -52,14 +52,45 @@ class CompleterTest {
         }
     }
 
-    @Test fun aPickedBuiltInFunctionGetsParentheses() {
-        fun pick(text: String, cursor: Int) =
-            Completer.insertPicked(text, cursor, Completer.Suggestion("sqrt", Completer.Kind.BUILTIN_FUNCTION, ""))
+    @Test fun aPickedFunctionGetsParentheses() {
+        fun pick(text: String, cursor: Int, name: String = "sqrt", kind: Completer.Kind = Completer.Kind.BUILTIN_FUNCTION) =
+            Completer.insertPicked(text, cursor, Completer.Suggestion(name, kind, ""))
         assertEquals("sqrt()" to 5, pick("sqr", 3))
         assertEquals("2 sqrt() + 1" to 7, pick("2 sq + 1", 4))
         // Parentheses already there are used.
         assertEquals("sqrt(9 m^2)" to 5, pick("sq(9 m^2)", 2))
         assertEquals("sqrt (9)" to 6, pick("sq (9)", 2))
+        // Functions from the data files are no different.
+        assertEquals("tempF()" to 6, pick("temp", 4, "tempF", Completer.Kind.FUNCTION))
+        assertEquals("tempF(75)" to 6, pick("tem(75)", 3, "tempF", Completer.Kind.FUNCTION))
+    }
+
+    @Test fun deletingTheOpeningOfEmptyParenthesesLeavesTheClosingOne() {
+        assertTrue(Completer.opensNothing("tempF()", 6, "tempF)"))
+        assertTrue(Completer.opensNothing("2 bmi() + 1", 6, "2 bmi) + 1"))
+        assertTrue(!Completer.opensNothing("tempF(75)", 6, "tempF75)")) // not empty
+        assertTrue(!Completer.opensNothing("tempF()", 6, "tempF(")) // the closing one was deleted
+        assertTrue(!Completer.opensNothing("tempF()", 7, "tempF(")) // likewise
+        assertTrue(!Completer.opensNothing("tempF()", 6, "tempF(7)"))
+        assertTrue(!Completer.opensNothing("", 0, ""))
+    }
+
+    @Test fun aTypedOpeningParenthesisGetsItsClosingOne() {
+        fun opens(old: String, start: Int = old.length, end: Int = start) =
+            Completer.opensParentheses(old, start, end, old.replaceRange(start, end, "("))
+        assertTrue(opens(""))
+        assertTrue(opens("tempF"))
+        assertTrue(opens("3 * s", 1))
+        assertTrue(opens("m/*s", 2))
+        assertTrue(opens("m/×s", 2))
+        assertTrue(opens("sqrt()", 5)) // nested
+        assertTrue(opens("3 ft", 2, 4)) // in place of the selected "ft"
+        assertTrue(!opens("3 ft", 0)) // about to enclose what follows
+        assertTrue(!opens("3 ft", 2))
+        assertTrue(!opens("(3 ft)", 0))
+        assertTrue(!opens("ft)", 2)) // closed already
+        assertTrue(!Completer.opensParentheses("", 0, 0, "(3")) // pasted
+        assertTrue(!Completer.opensParentheses("((", 2, 2, "(")) // deleted
     }
 
     @Test fun aClosingParenthesisIsNotDoubled() {
@@ -193,7 +224,6 @@ class CompleterTest {
         assertEquals("km" to 2, pick("", 0, "km"))
         assertEquals("joule*s" to 5, pick("jou*s", 3, "joule"))
         assertEquals("foot lbf" to 4, pick("foo lbf", 3, "foot"))
-        assertEquals("tempF " to 6, pick("tempF", 5, "tempF", Completer.Kind.FUNCTION))
         assertEquals("kilo" to 4, pick("kil", 3, "kilo", Completer.Kind.PREFIX))
     }
 

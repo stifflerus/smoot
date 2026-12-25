@@ -139,7 +139,7 @@ internal fun ExpressionPage(
     // taken it over, on the next recomposition, the keyboard may still report its unfinished word
     // ("jou"), which would undo the pick ("joule").
     var replacing by remember { mutableStateOf(false) }
-    // The text up to the end of the name picked last, if it is a unit or variable. That name is
+    // The text up to the end of the name picked last, unless it is a prefix. That name is
     // finished: nothing is suggested for it, and a name typed right after it gets a space in between.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val replace = { new: TextFieldValue, pick: String? -> replacing = true; picked = pick; change(new) }
@@ -149,16 +149,25 @@ internal fun ExpressionPage(
     // longer counts as picked, so deleting the space joins the two.
     var unspaced by remember { mutableStateOf<TextFieldValue?>(null) }
     if (unspaced != null) SideEffect { unspaced = null; picked = null }
-    val type = { new: TextFieldValue ->
+    // The text after the cursor as the keyboard has it, and as it is since [typed] added or removed
+    // a parenthesis there. Until the text field has taken that over, further edits, as while
+    // backspace is held, still come with the first.
+    var rest by remember { mutableStateOf<Pair<String, String>?>(null) }
+    if (rest != null) SideEffect { rest = null }
+    val type = { sent: TextFieldValue ->
         val old = unspaced ?: value
+        val new = rest?.takeIf { (theirs, _) -> sent.text.endsWith(theirs) }
+            ?.let { (theirs, ours) -> TextFieldValue(sent.text.removeSuffix(theirs) + ours, sent.selection) } ?: sent
         val spaced = picked?.takeIf { old.selection.collapsed }?.let { Completer.separate(old.text, old.selection.start, new.text, it) }
         if (spaced != null) {
             unspaced = old
             change(TextFieldValue(spaced, TextRange(new.selection.start + 1, new.selection.end + 1)))
         } else {
             unspaced = null
-            change(typed(old, new))
-            if (picked?.let { new.text.startsWith(it) } == false) picked = null
+            val result = typed(old, new)
+            if (result != new) rest = sent.text.substring(sent.selection.max) to result.text.substring(result.selection.max)
+            change(result)
+            if (picked?.let { result.text.startsWith(it) } == false) picked = null
         }
     }
     // As the page closes, the text field reports the keyboard's unfinished word once more, which
