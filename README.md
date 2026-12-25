@@ -103,7 +103,8 @@ python3 tools/make_golden.py /path/to/gnu/units units-core/src/main/resources/us
   row, appears when both have text.
 - **Finding units** while typing: the list holds the names starting with the word at the cursor,
   commoner units first, then those containing it, then prefixed units (`kilosec` → `kilosecond`). Picking one replaces only that word and
-  adds a space (not after a prefix), ready for the next name. The page stays open until Enter or Back.
+  clears the list. No space is added until another name follows: after picking `foot`, typing `^2` gives
+  `foot^2` and typing `p` gives `foot p`. The page stays open until Enter or Back.
   Every field for an expression or a unit, also in the forms for variables and your own units, opens this
   same page.
 - **Units** (book icon): the whole database, to search by name or by what its notes say, and to filter by

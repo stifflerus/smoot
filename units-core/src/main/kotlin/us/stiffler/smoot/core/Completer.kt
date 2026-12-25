@@ -235,21 +235,54 @@ class Completer(private val db: Database) {
         }
 
         /**
-         * [replaceWord] with a picked suggestion, and the cursor past a space after it, ready for the
-         * next name. A prefix gets no space, since its unit has to follow directly. A built-in function
-         * gets parentheses instead, with the cursor inside, or uses the ones already there.
+         * [replaceWord] with a picked suggestion, and the cursor after it. A unit gets no space: see
+         * [isFinished] and [separate] for how typing goes on. A function from the data files gets
+         * one, with the cursor past it. A built-in function gets parentheses, with the cursor inside,
+         * or uses the ones already there.
          */
         fun insertPicked(text: String, cursor: Int, picked: Suggestion): Pair<String, Int> {
             val (new, end) = replaceWord(text, cursor, picked.name)
-            if (picked.kind == Kind.PREFIX) return new to end
             if (picked.kind == Kind.BUILTIN_FUNCTION) {
                 val next = (end until new.length).firstOrNull { new[it] != ' ' }
                 if (next != null && new[next] == '(') return new to next + 1
                 return new.substring(0, end) + "()" + new.substring(end) to end + 1
             }
+            if (picked.kind != Kind.FUNCTION) return new to end
             val spaced = if (new.getOrNull(end) == ' ') new else new.substring(0, end) + " " + new.substring(end)
             return spaced to end + 1
         }
+
+        /**
+         * True if the cursor is right after a name that was picked rather than typed, so that there is
+         * nothing left to suggest for it. [picked] is the text up to the end of that name. A power
+         * written against the name (`foot2`, which is `foot^2`) belongs to it.
+         */
+        fun isFinished(text: String, cursor: Int, picked: String): Boolean {
+            if (!text.startsWith(picked) || cursor < picked.length) return false
+            if (cursor < text.length && !endsName(text[cursor])) return false
+            return when (cursor - picked.length) {
+                0 -> true
+                1 -> text[picked.length] in '2'..'9' && !picked.last().isDigit()
+                else -> false
+            }
+        }
+
+        /**
+         * [new] with a space after the picked name if the edit from [old], with the cursor at
+         * [cursor], typed another name right against it: `foot` and `p` give `foot p`, not `footp`.
+         * Null if no space is needed, as before an operator or a power. See [isFinished] for [picked].
+         */
+        fun separate(old: String, cursor: Int, new: String, picked: String): String? {
+            if (!isFinished(old, cursor, picked) || new.length <= old.length) return null
+            val before = old.substring(0, cursor)
+            if (!new.startsWith(before) || !new.endsWith(old.substring(cursor)) || !startsName(new[cursor])) return null
+            return before + " " + new.substring(cursor)
+        }
+
+        /** Also for symbols such as `×`, which are read as operators. */
+        private fun endsName(c: Char) = Database.replaceOperators(c.toString()).all { it in DELIMITERS }
+
+        private fun startsName(c: Char) = !endsName(c) && !c.isDigit() && c != '.' && c.category != CharCategory.OTHER_NUMBER
 
         /**
          * True if the edit from [old] to [new] only typed a `)` in front of another, leaving one too

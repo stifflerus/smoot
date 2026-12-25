@@ -27,12 +27,14 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.ViewModelProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -607,7 +609,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasText("nanometer") and hasClickAction(), 10_000)
         rule.onRoot().captureRoboImage("screenshots/19_new_variable.png")
         rule.onNode(hasText("nanometer") and hasClickAction() and !hasSetTextAction()).performClick()
-        waitForEditor("632.8 nanometer ")
+        waitForEditor("632.8 nanometer")
         closeValue()
         rule.onRoot().captureRoboImage("screenshots/19a_new_variable_form.png")
         save()
@@ -620,7 +622,7 @@ class UnitsScreenTest {
         valueField.performTextInput("c / lam")
         rule.waitUntilAtLeastOneExists(variable("_lambda", "632.8 nanometer"), 10_000)
         rule.onNode(variable("_lambda", "632.8 nanometer")).performClick()
-        waitForEditor("c / _lambda ")
+        waitForEditor("c / _lambda")
         closeValue()
         save()
         rule.waitUntilAtLeastOneExists(variable("_nu", "c / _lambda"), 10_000)
@@ -801,22 +803,22 @@ class UnitsScreenTest {
         assertEquals(place, wantField().editor.fetchSemanticsNode().boundsInRoot) // nothing moves
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(suggestion("yard", "3 ft"))
 
-        // Picking a unit puts it in the field, and the page stays open. The space
-        // after it ends the word, so the list clears.
+        // Picking a unit puts it in the field, and the page stays open. The name
+        // is finished, so the list clears.
         rule.onNode(suggestion("yard", "3 ft")).performClick()
-        waitForEditor("yard ")
+        waitForEditor("yard")
         waitForResult("1 yard")
         waitGone("3 irishfeet")
         rule.onNode(hasText("Compatible with", substring = true)).assertDoesNotExist()
         rule.onRoot().captureRoboImage("screenshots/23_picked.png")
 
-        // Back drops the space, so on returning the list is there to pick another.
+        // On returning after Back, the list is there to pick another.
         back()
         rule.onNode(shows("yard")).assertExists()
         wantField().open()
         rule.waitUntilAtLeastOneExists(suggestion("irishyard", "3 irishfeet"), 10_000)
         rule.onNode(suggestion("irishyard", "3 irishfeet")).performClick()
-        waitForEditor("irishyard ")
+        waitForEditor("irishyard")
         wantField().editor.assertIsFocused()
 
         // Enter closes it.
@@ -830,7 +832,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(suggestion("year", "tropicalyear"), 10_000)
         rule.onNode(hasText("Compatible with 3 ft")).assertDoesNotExist()
         rule.onNode(suggestion("year", "tropicalyear")).performClick()
-        waitForEditor("m/year ")
+        waitForEditor("m/year")
 
         // System Back returns too, keeping the text.
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -881,7 +883,7 @@ class UnitsScreenTest {
             rule.waitUntilAtLeastOneExists(variable("_lambda", "632.8 nm"), 10_000)
             rule.onRoot().captureRoboImage("screenshots/22_variable_typed_$typed.png")
             rule.onNode(variable("_lambda", "632.8 nm")).performClick()
-            waitForEditor("c / _lambda ")
+            waitForEditor("c / _lambda")
         }
         // Only the start of the name counts, so that units aren't pushed down.
         haveField().editor.performTextReplacement("bda")
@@ -1377,7 +1379,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(suggestion("fortnight", "14 day"), 10_000)
         rule.onRoot().captureRoboImage("screenshots/12_suggestions.png")
         rule.onNode(suggestion("fortnight", "14 day")).performClick()
-        waitForEditor("3 fortnight ")
+        waitForEditor("3 fortnight")
         back()
         rule.onNode(shows("3 fortnight")).assertExists()
 
@@ -1390,7 +1392,7 @@ class UnitsScreenTest {
         want.performTextInput("sec")
         rule.waitUntilAtLeastOneExists(hasText("kilosecond") and hasClickAction(), 10_000)
         rule.onNode(hasText("kilosecond") and hasClickAction()).performClick()
-        waitForEditor("kilosecond ")
+        waitForEditor("kilosecond")
         back()
         rule.waitUntilAtLeastOneExists(hasText("3628.8 kilosecond"), 10_000)
     }
@@ -1403,12 +1405,78 @@ class UnitsScreenTest {
         haveField().editor.performTextInput("ft*2lb")
         rule.waitUntilAtLeastOneExists(suggestion("lbf", "lb force"), 10_000)
         rule.onNode(suggestion("lbf", "lb force")).performClick()
-        waitForEditor("ft*2lbf ")
+        waitForEditor("ft*2lbf")
         // Typing goes on right after the name.
         haveField().editor.performTextInput("*f")
         rule.waitUntilAtLeastOneExists(suggestion("ft", "foot"), 10_000)
         rule.onNode(suggestion("ft", "foot")).performClick()
-        waitForEditor("ft*2lbf *ft ")
+        waitForEditor("ft*2lbf*ft")
+    }
+
+    /** After a picked unit a space is added only once another name follows, and the list stays clear until then. */
+    @Test
+    fun addsASpaceAfterAPickedUnitOnlyBeforeAnotherName() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        rule.runOnUiThread { vm().saveVariable("_lambda", "632.8 nm") }
+        haveField().open()
+        val editor = haveField().editor
+        fun pickFoot() {
+            editor.performTextReplacement("")
+            editor.performTextInput("foo")
+            rule.waitUntilAtLeastOneExists(suggestion("foot", "12 inch"), 10_000)
+            rule.onNode(suggestion("foot", "12 inch")).performClick()
+            waitForEditor("foot")
+            waitGone("12 inch")
+        }
+        for ((typed, text) in listOf("^2" to "foot^2", "2" to "foot2", "/s" to "foot/s", ")" to "foot)", " s" to "foot s", "p" to "foot p")) {
+            pickFoot()
+            editor.performTextInput(typed)
+            waitForEditor(text)
+        }
+        // The new name gets its own suggestions. Deleting the added space joins the two.
+        rule.waitUntilAtLeastOneExists(suggestion("pound", "0.45359237 kg"), 10_000)
+        editor.performTextReplacement("foot ")
+        editor.performTextReplacement("foot")
+        rule.waitUntilAtLeastOneExists(suggestion("foot", "12 inch"), 10_000)
+        editor.performTextInput("s")
+        waitForEditor("foots")
+
+        // Changing the name, or going back into it, lists units again.
+        pickFoot()
+        editor.performTextInputSelection(TextRange(2))
+        rule.waitUntilAtLeastOneExists(suggestion("foot", "12 inch"), 10_000)
+        pickFoot()
+        editor.performTextReplacement("foo")
+        rule.waitUntilAtLeastOneExists(suggestion("foot", "12 inch"), 10_000)
+
+        // A variable can follow right away, and is finished too.
+        pickFoot()
+        rule.onNode(chip("_lambda")).performClick()
+        waitForEditor("foot _lambda")
+        editor.performTextInput("m")
+        waitForEditor("foot _lambda m")
+    }
+
+    /** Letters that come faster than the screen is redrawn all end up after the added space. */
+    @Test
+    fun fastTypingAfterAPickedUnitKeepsEveryLetter() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().open()
+        haveField().editor.performTextInput("foo")
+        rule.waitUntilAtLeastOneExists(suggestion("foot", "12 inch"), 10_000)
+        rule.onNode(suggestion("foot", "12 inch")).performClick()
+        waitForEditor("foot")
+        val keyboard = keyboard()
+        rule.runOnUiThread { for (s in listOf("p", "po", "pou")) keyboard.setComposingText(s, 1) }
+        waitForEditor("foot pou")
+        // A keyboard may also take up the picked name as its unfinished word.
+        haveField().editor.performTextReplacement("foo")
+        rule.waitUntilAtLeastOneExists(suggestion("foot", "12 inch"), 10_000)
+        rule.onNode(suggestion("foot", "12 inch")).performClick()
+        waitForEditor("foot")
+        val again = keyboard()
+        rule.runOnUiThread { again.setComposingRegion(0, 4); again.setComposingText("footp", 1) }
+        waitForEditor("foot p")
     }
 
     /**
@@ -1426,17 +1494,17 @@ class UnitsScreenTest {
             rule.onNode(suggestion("joule", "N m")).performClick()
             rule.runOnUiThread { keyboard.finishComposingText() }
             rule.waitForIdle()
-            waitForEditor("joule ")
+            waitForEditor("joule")
             // Typing on adds to the picked name, and Back keeps it all.
             val restarted = keyboard()
             rule.runOnUiThread { restarted.commitText("*", 1); restarted.setComposingText("se", 1) }
-            waitForEditor("joule *se")
+            waitForEditor("joule*se")
             rule.waitUntilAtLeastOneExists(hasText("sec") and hasClickAction() and !hasSetTextAction(), 10_000)
             rule.onNode(hasText("sec") and hasClickAction() and !hasSetTextAction()).performClick()
             back()
             rule.runOnUiThread { restarted.finishComposingText() }
             rule.waitForIdle()
-            rule.onNode(hasContentDescription("${field.label}: joule *sec")).assertExists()
+            rule.onNode(hasContentDescription("${field.label}: joule*sec")).assertExists()
         }
     }
 

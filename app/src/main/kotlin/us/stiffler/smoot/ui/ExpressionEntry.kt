@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import us.stiffler.smoot.R
 import us.stiffler.smoot.UnitsViewModel
+import us.stiffler.smoot.core.Completer
 import us.stiffler.smoot.core.CustomCheck.Field
 
 /** A text being entered. */
@@ -138,13 +139,33 @@ internal fun ExpressionPage(
     // taken it over, on the next recomposition, the keyboard may still report its unfinished word
     // ("jou"), which would undo the pick ("joule").
     var replacing by remember { mutableStateOf(false) }
-    val replace = { new: TextFieldValue -> replacing = true; change(new) }
+    // The text up to the end of the name picked last, if it is a unit or variable. That name is
+    // finished: nothing is suggested for it, and a name typed right after it gets a space in between.
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val replace = { new: TextFieldValue, pick: String? -> replacing = true; picked = pick; change(new) }
     if (replacing) SideEffect { replacing = false }
+    // The value before that space was added. Until the text field has taken over the space, the
+    // keyboard's further letters come without it, as edits of this value. Afterwards the name no
+    // longer counts as picked, so deleting the space joins the two.
+    var unspaced by remember { mutableStateOf<TextFieldValue?>(null) }
+    if (unspaced != null) SideEffect { unspaced = null; picked = null }
+    val type = { new: TextFieldValue ->
+        val old = unspaced ?: value
+        val spaced = picked?.takeIf { old.selection.collapsed }?.let { Completer.separate(old.text, old.selection.start, new.text, it) }
+        if (spaced != null) {
+            unspaced = old
+            change(TextFieldValue(spaced, TextRange(new.selection.start + 1, new.selection.end + 1)))
+        } else {
+            unspaced = null
+            change(typed(old, new))
+            if (picked?.let { new.text.startsWith(it) } == false) picked = null
+        }
+    }
     // As the page closes, the text field reports the keyboard's unfinished word once more, which
     // must not change the text any more.
     var closed by remember { mutableStateOf(false) }
     val leave = {
-        // Without the space after a picked unit, coming back lists units for that word again.
+        // Without a space at the end, coming back lists units for the last word again.
         val trimmed = value.text.trimEnd()
         if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
         closed = true
@@ -158,19 +179,19 @@ internal fun ExpressionPage(
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             OutlinedTextField(
                 value = value,
-                onValueChange = { if (!closed && !replacing) change(typed(value, it)) },
+                onValueChange = { if (!closed && !replacing) type(it) },
                 placeholder = hint?.let { { Text(it) } },
                 singleLine = true,
                 isError = error != null,
                 supportingText = { SupportingText(error) },
-                trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue("")) } },
+                trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue(""), null) } },
                 keyboardOptions = PlainText.copy(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Done),
                 keyboardActions = KeyboardActions(onNext = { leave(); onNext?.invoke() }, onDone = { close() }),
                 textStyle = monospace(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
                     .semantics { contentDescription = title }.errorMessage(error),
             )
-            NameList(vm, value, fitting, onReplace = replace, Modifier.fillMaxWidth().weight(1f), exclude, withVariables, onDetails)
+            NameList(vm, value, picked, fitting, onReplace = replace, Modifier.fillMaxWidth().weight(1f), exclude, withVariables, onDetails)
         }
     }
 }
