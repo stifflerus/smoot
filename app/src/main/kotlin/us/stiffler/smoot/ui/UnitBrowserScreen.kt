@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -72,6 +73,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -149,7 +151,9 @@ fun UnitBrowserScreen(vm: UnitsViewModel, onBack: () -> Unit, onUse: (UnitCatalo
 
     BackHandler(onBack = onBack)
     if (choosing) KindSheet(onPick = { choosing = false; adding = it }, onDismiss = { choosing = false })
+    val title = stringResource(R.string.units)
     Scaffold(
+        Modifier.screen(title),
         floatingActionButton = {
             val name = stringResource(R.string.custom_add)
             WithTooltip(name) {
@@ -157,24 +161,29 @@ fun UnitBrowserScreen(vm: UnitsViewModel, onBack: () -> Unit, onUse: (UnitCatalo
             }
         },
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.units)) }, navigationIcon = { BackButton(onBack) })
+            TopAppBar(title = { ScreenTitle(title) }, navigationIcon = { BackButton(onBack) })
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             SearchField(query, onChange = { query = it })
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (f in KindFilter.entries) {
-                    FilterChip(selected = f == filter, onClick = { filter = f }, label = { Text(stringResource(f.label)) })
+                    FilterChip(
+                        selected = f == filter, onClick = { filter = f }, label = { Text(stringResource(f.label)) },
+                        modifier = Modifier.semantics { role = Role.RadioButton }, // one at a time, not a checkbox each
+                    )
                 }
             }
             val found = results
             when {
                 found == null -> Loading()
-                found.isEmpty() ->
-                    EmptyListText(if (filter == KindFilter.CUSTOM && vm.customUnits.isEmpty()) R.string.custom_none else R.string.units_none)
+                found.isEmpty() -> {
+                    val none = if (filter == KindFilter.CUSTOM && vm.customUnits.isEmpty()) R.string.custom_none else R.string.units_none
+                    EmptyListText(none, Modifier.announced(stringResource(none), afterPause = true, merge = false))
+                }
                 // Room at the end to scroll the last unit clear of the add button.
                 else -> LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
                     // While nothing is searched for, the custom ones are apart at the top.
@@ -300,11 +309,10 @@ internal fun UnitDetailsScreen(
             )
         }
         Scaffold(
+            Modifier.screen(shown),
             topBar = {
                 TopAppBar(
-                    title = {
-                        Text(details?.title ?: shown, fontFamily = FontFamily.Monospace, modifier = Modifier.semantics { heading() })
-                    },
+                    title = { ScreenTitle(details?.title ?: shown, FontFamily.Monospace) },
                     navigationIcon = { BackButton(back) },
                     actions = {
                         if (custom != null) {

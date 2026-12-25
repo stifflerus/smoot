@@ -91,10 +91,12 @@ fun SettingsScreen(
     currencyRefresh: CurrencyRefresh = CurrencyRefresh.Idle,
     onRefreshCurrency: () -> Unit = {},
 ) {
+    val title = stringResource(R.string.settings)
     Scaffold(
+        Modifier.screen(title),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
+                title = { ScreenTitle(title) },
                 navigationIcon = { BackButton(onBack) },
             )
         },

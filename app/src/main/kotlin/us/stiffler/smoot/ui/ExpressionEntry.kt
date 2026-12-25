@@ -175,7 +175,7 @@ internal fun ExpressionPage(
     LaunchedEffect(Unit) { focus.requestFocus() }
     BackHandler { close() }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { BackButton(onClick = { close() }) }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { ScreenTitle(title) }, navigationIcon = { BackButton(onClick = { close() }) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             WrappingTextField(
                 value = value,
@@ -202,7 +202,7 @@ internal fun FieldsMessage(error: String?, otherwise: String) {
     Text(
         error ?: otherwise, minLines = 2, style = MaterialTheme.typography.bodySmall,
         color = if (error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp),
+        modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp).announced(error, afterPause = true, merge = false),
     )
 }
 

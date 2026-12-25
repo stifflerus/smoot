@@ -146,10 +146,12 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
     val errorOf = { e: Entry -> errors[e.error].takeIf { e.input < 0 || e.input == errorInput } }
     entry?.let { return EntryPage(vm, it, errorOf(it), onClose = { entry = null }) }
 
+    val title = stringResource(title(kind, editing != null))
     Scaffold(
+        Modifier.screen(title),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(title(kind, editing != null))) },
+                title = { ScreenTitle(title) },
                 // Not an arrow: on the entry pages that keeps what was typed.
                 navigationIcon = { TooltipIconButton(Icons.Filled.Close, stringResource(R.string.cancel), onClick = close) },
                 actions = {
@@ -184,7 +186,7 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
                 )
-                if (check?.example != null) Preview(check)
+                Preview(check?.takeIf { it.example != null })
             }
         }
     }
@@ -213,9 +215,10 @@ private fun NameField(form: CustomForm, error: String?, replaces: String?, onNex
                 val name = form.name.text.trim() + if (form.kind == Kind.PREFIX) "-" else ""
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.WarningAmber, contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
+                    val warning = if (replaces.isEmpty()) stringResource(R.string.custom_replaces_base, name) else stringResource(R.string.custom_replaces, name, replaces)
                     Text(
-                        if (replaces.isEmpty()) stringResource(R.string.custom_replaces_base, name) else stringResource(R.string.custom_replaces, name, replaces),
-                        minLines = 2, color = MaterialTheme.colorScheme.tertiary,
+                        warning, minLines = 2, color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.announced(warning, afterPause = true, merge = false),
                     )
                 }
             } else {
@@ -361,12 +364,19 @@ private fun NumberField(field: FormField, description: String, modifier: Modifie
     )
 }
 
-/** What the unit does, laid out like a result. */
+/** What the unit does, laid out like a result, once there is a [check] of a valid one. */
 @Composable
-private fun Preview(check: CustomCheck) {
+private fun Preview(check: CustomCheck?) {
+    val title = stringResource(R.string.custom_preview)
+    val spoken = check?.let { listOfNotNull(title, it.example, it.reverse, it.warning).joinToString("\n") }
+    Box(Modifier.announced(spoken, afterPause = true)) { if (check != null) PreviewCard(title, check) }
+}
+
+@Composable
+private fun PreviewCard(title: String, check: CustomCheck) {
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.custom_preview), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text(check.example.orEmpty(), style = MaterialTheme.typography.titleLarge)
             check.reverse?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
