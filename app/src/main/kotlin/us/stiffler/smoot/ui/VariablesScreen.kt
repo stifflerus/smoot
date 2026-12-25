@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ClearAll
@@ -23,8 +21,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,8 +40,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import us.stiffler.smoot.DatabaseStatus
@@ -113,7 +107,8 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(editing?.drop(1).orEmpty()) }
+    val nameField = rememberSaveable(saver = Saver({ it.text }, ::FormField)) { FormField(editing?.drop(1).orEmpty()) }
+    val name = nameField.text
     val value = rememberSaveable(saver = Saver({ it.text }, ::FormField)) {
         FormField(vm.variables.firstOrNull { it.name == editing }?.expression.orEmpty())
     }
@@ -177,14 +172,11 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            val textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace)
-            val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
+            WrappingTextField(
+                value = nameField.value,
+                onValueChange = { nameField.value = it },
                 label = { Text(stringResource(R.string.variable_name)) },
                 prefix = { Text("_", fontFamily = FontFamily.Monospace) },
-                singleLine = true,
                 // The name is how expressions refer to the variable, so it stays.
                 enabled = editing == null,
                 isError = nameError != null,
@@ -193,9 +185,7 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                     // The value being replaced can be any length, and isn't an error to be read in full.
                     if (nameError == null && replacing != null) SupportingText(replacing, maxLines = 2) else SupportingText(nameError)
                 },
-                textStyle = textStyle,
-                keyboardOptions = keyboard.copy(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { typing = true }),
+                onEnter = { typing = true },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(nameFocus).errorMessage(nameError),
             )
             ExpressionField(entry, valueError, onOpen = { typing = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp))

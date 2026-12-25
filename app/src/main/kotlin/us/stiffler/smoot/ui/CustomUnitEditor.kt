@@ -3,6 +3,7 @@ package us.stiffler.smoot.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -180,6 +180,7 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
                     value = form.note.value,
                     onValueChange = { form.note.value = it },
                     label = { Text(stringResource(R.string.custom_note)) },
+                    minLines = 2,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
                 )
@@ -201,12 +202,11 @@ private fun title(kind: Kind, editing: Boolean): Int = when (kind) {
 /** The name, with a warning if it is taken by something built in. */
 @Composable
 private fun NameField(form: CustomForm, error: String?, replaces: String?, onNext: (() -> Unit)?, modifier: Modifier) {
-    OutlinedTextField(
+    WrappingTextField(
         value = form.name.value,
         onValueChange = { form.name.value = it },
         label = { Text(stringResource(R.string.variable_name)) },
         suffix = if (form.kind == Kind.PREFIX) { { Text("-", style = monospace()) } } else null,
-        singleLine = true,
         isError = error != null,
         supportingText = {
             if (error == null && replaces != null) {
@@ -222,9 +222,7 @@ private fun NameField(form: CustomForm, error: String?, replaces: String?, onNex
                 SupportingText(error)
             }
         },
-        textStyle = monospace(),
-        keyboardOptions = PlainText,
-        keyboardActions = if (onNext == null) KeyboardActions.Default else KeyboardActions(onNext = { onNext() }),
+        onEnter = onNext,
         modifier = modifier.fillMaxWidth().errorMessage(error),
     )
 }
@@ -265,21 +263,25 @@ private fun ColumnScope.FunctionFields(form: CustomForm, errors: Map<Field, Stri
             val unitLabel = if (several) stringResource(R.string.custom_input_n_unit, i + 1) else stringResource(R.string.custom_input_unit)
             val nameError = errorOf(Entry(input.first, nameLabel, Field.INPUT, i))
             val name = @Composable { m: Modifier ->
-                OutlinedTextField(
-                    value = input.first.value, onValueChange = { input.first.value = it }, label = { Text(nameLabel, maxLines = 1) }, singleLine = true,
-                    isError = nameError != null, textStyle = monospace(), keyboardOptions = PlainText, modifier = m.errorMessage(nameError),
+                WrappingTextField(
+                    value = input.first.value, onValueChange = { input.first.value = it }, label = { Text(nameLabel, maxLines = 1) },
+                    isError = nameError != null, modifier = m.errorMessage(nameError),
                 )
             }
             val unitEntry = Entry(input.second, unitLabel, Field.INPUT_UNIT, i)
             val unit = @Composable { m: Modifier -> ExpressionField(unitEntry, errorOf(unitEntry), onOpen, m, below = null) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (large) {
                     Column(Modifier.weight(1f)) { name(Modifier.fillMaxWidth()); unit(Modifier.fillMaxWidth()) }
                 } else {
                     name(Modifier.weight(1f))
                     unit(Modifier.weight(1f))
                 }
-                if (several) TooltipIconButton(Icons.Filled.Close, stringResource(R.string.custom_input_remove, i + 1)) { form.inputs.remove(input) }
+                if (several) {
+                    Box(Modifier.align(Alignment.CenterVertically)) {
+                        TooltipIconButton(Icons.Filled.Close, stringResource(R.string.custom_input_remove, i + 1)) { form.inputs.remove(input) }
+                    }
+                }
             }
         }
     }
@@ -349,13 +351,12 @@ private fun ColumnScope.TableFields(form: CustomForm, errors: Map<Field, String>
 
 @Composable
 private fun NumberField(field: FormField, description: String, modifier: Modifier, onNext: (() -> Unit)? = null) {
-    OutlinedTextField(
+    WrappingTextField(
         value = field.value,
         onValueChange = { field.value = it },
-        singleLine = true,
-        textStyle = monospace(),
+        minLines = 1, // to keep the table compact
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-        keyboardActions = if (onNext == null) KeyboardActions.Default else KeyboardActions(onNext = { onNext() }),
+        onEnter = onNext,
         modifier = modifier.semantics { contentDescription = description },
     )
 }
