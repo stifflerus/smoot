@@ -49,7 +49,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
@@ -101,6 +100,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExpandedFullScreenSearchBar
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarState
+import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.TextField
+import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.input.ImeAction
 import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.HistoryEntry
 import us.stiffler.smoot.Variable
@@ -147,8 +158,13 @@ fun UnitsScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val copiedText = stringResource(R.string.copied)
-    // The field open on its own page for typing, or null on the main screen.
-    var editing by rememberSaveable { mutableStateOf(startIn) }
+    // The search bars of the two fields. Expanded, one fills the screen for typing.
+    val openFirst by rememberSaveable { mutableStateOf(startIn) }
+    val haveBar = rememberSearchBarState(if (openFirst == Answer.Field.HAVE) SearchBarValue.Expanded else SearchBarValue.Collapsed)
+    val wantBar = rememberSearchBarState(if (openFirst == Answer.Field.WANT) SearchBarValue.Expanded else SearchBarValue.Collapsed)
+    fun bar(field: Answer.Field) = if (field == Answer.Field.HAVE) haveBar else wantBar
+    // True while Enter goes on from "You have" to "You want", which isn't the end of the query yet.
+    var goingOn by remember { mutableStateOf(false) }
     // The suggestion whose details are open over the field's page. The holder keeps what that page
     // remembers, such as the cursor, meanwhile.
     var details by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,12 +181,14 @@ fun UnitsScreen(
     val resources = LocalResources.current
     val deleteVariable = { name: String -> offerVariableUndo(resources.getString(R.string.variable_deleted, name), vm.removeVariable(name)) }
 
-    // Returning from a field's page to the main screen, with Enter or Back, records the query it
-    // shows: a conversion, or a definition while "You want" is empty.
-    val closeEditor = { vm.freeze(); editing = null }
+    val open: (Answer.Field) -> Unit = { field ->
+        fieldPages.removeState(field.name) // start from the field's text, not from where typing ended last time
+        scope.launch { bar(field).animateToExpanded() }
+    }
+    val typing = haveBar.currentValue == SearchBarValue.Expanded || wantBar.currentValue == SearchBarValue.Expanded
     // Leaving the app records what the main screen shows, if it isn't recorded yet, but not a
     // query that is still being typed.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (editing == null) vm.freeze() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!typing) vm.freeze() }
     val openSettings = { vm.freeze(); onOpenSettings() }
     val copy = { text: String ->
         vm.freeze()
@@ -181,22 +199,8 @@ fun UnitsScreen(
         Unit
     }
 
-    editing?.let { field ->
-        details?.let {
-            UnitDetailsScreen(vm, it, onBack = { details = null }, onUse = null)
-            return
-        }
-        key(field) {
-            fieldPages.SaveableStateProvider(field.name) {
-                FieldPage(
-                    vm,
-                    field,
-                    onNext = { fieldPages.removeState(field.name); editing = Answer.Field.WANT },
-                    onClose = { fieldPages.removeState(field.name); closeEditor() },
-                    onDetails = { details = it },
-                )
-            }
-        }
+    details?.let {
+        UnitDetailsScreen(vm, it, onBack = { details = null }, onUse = null)
         return
     }
     editingVariable?.let { name ->
@@ -219,7 +223,8 @@ fun UnitsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
+            // Behind an expanded search bar, there is nothing here for screen readers.
+            modifier = Modifier.fillMaxSize().padding(padding).imePadding().then(if (typing) Modifier.clearAndSetSemantics {} else Modifier),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -229,18 +234,47 @@ fun UnitsScreen(
             item {
                 QueryFields(
                     vm,
-                    onEdit = { editing = it },
+                    haveBar, wantBar,
+                    onEdit = open,
                     onClearBoth = vm::clearFields, // opens neither field
                     onOpenHistory = { showHistory = true },
                     onOpenVariables = { showVariables = true },
                 )
             }
             item {
-                StatusOrResult(vm, onCopy = copy)
+                StatusOrResult(vm, announce = !typing, onCopy = copy)
             }
         }
     }
 
+    for (field in listOf(Answer.Field.HAVE, Answer.Field.WANT)) {
+        if (bar(field).currentValue == SearchBarValue.Collapsed) continue
+        key(field) {
+            fieldPages.SaveableStateProvider(field.name) {
+                ExpandedField(
+                    vm, field, bar(field),
+                    onClose = { scope.launch { bar(field).animateToCollapsed() } },
+                    onNext = {
+                        goingOn = true
+                        scope.launch {
+                            haveBar.animateToCollapsed()
+                            goingOn = false
+                            open(Answer.Field.WANT)
+                        }
+                    },
+                    // Returning to the main screen, with Enter or Back, records the query it shows:
+                    // a conversion, or a definition while "You want" is empty.
+                    onClosing = { if (!goingOn) vm.freeze() },
+                    onDetails = {
+                        // The main screen goes away meanwhile, and these with it.
+                        haveBar.collapsedCoords = null
+                        wantBar.collapsedCoords = null
+                        details = it
+                    },
+                )
+            }
+        }
+    }
     if (showHistory) {
         HistorySheet(
             entries = vm.history,
@@ -279,26 +313,29 @@ private fun AppName(onClick: () -> Unit) {
     ) { Text(stringResource(R.string.app_name)) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QueryFields(
     vm: UnitsViewModel,
+    haveBar: SearchBarState,
+    wantBar: SearchBarState,
     onEdit: (Answer.Field) -> Unit,
     onClearBoth: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
 ) {
-    // The box at fault is outlined in red; the message is below, in place of the result.
+    // The label of the box at fault is red; the message is below, in place of the result.
     val errorField = vm.result?.takeIf { it.isError }?.errorField
     Column {
-        FieldButton(
-            stringResource(R.string.you_have), vm.have, isError = errorField == Answer.Field.HAVE,
+        CollapsedField(
+            haveBar, stringResource(R.string.you_have), vm.have, isError = errorField == Answer.Field.HAVE,
             onClick = { onEdit(Answer.Field.HAVE) }, onClear = { vm.onHaveChange("") },
         )
         // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
         // Clear both sits at the end, in line with the fields' own clear buttons. The equal
         // weights on either side keep Swap centered whether or not it is shown.
         Row(
-            Modifier.fillMaxWidth().padding(top = spaceAboveButtons(), bottom = ButtonGap),
+            Modifier.fillMaxWidth().padding(vertical = ButtonGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.weight(1f))
@@ -325,78 +362,104 @@ private fun QueryFields(
                 }
             }
         }
-        FieldButton(
-            stringResource(R.string.you_want), vm.want, isError = errorField == Answer.Field.WANT,
+        CollapsedField(
+            wantBar, stringResource(R.string.you_want), vm.want, isError = errorField == Answer.Field.WANT,
             onClick = { onEdit(Answer.Field.WANT) }, onClear = vm::clearWant,
         )
     }
 }
 
-/**
- * Room above the buttons that puts them midway between the outlines of the two fields: "You want"
- * already has some above its outline, for half of its label, which follows the font size.
- */
-@Composable
-private fun spaceAboveButtons(): Dp =
-    ButtonGap + with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2 }
-
 private val ButtonGap = 8.dp
 
-/**
- * "You have" or "You want" on the main screen. It looks like a text field but opens
- * [FieldPage], where the suggestions have room above the keyboard.
- */
+/** "You have" or "You want" on the main screen: a search bar that grows into [ExpandedField]. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldButton(label: String, text: String, isError: Boolean, onClick: () -> Unit, onClear: () -> Unit) {
+private fun CollapsedField(state: SearchBarState, label: String, text: String, isError: Boolean, onClick: () -> Unit, onClear: () -> Unit) {
     val description = if (text.isEmpty()) label else "$label: $text"
-    Box {
-        OutlinedTextField(
-            value = text,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            minLines = EXPRESSION_LINES,
-            isError = isError,
-            trailingIcon = if (text.isEmpty()) null else { { Spacer(Modifier.size(48.dp)) } },
-            textStyle = monospace(),
-            visualTransformation = BreakBetweenTokens,
-            modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
-        )
-        // The outline starts 8 dp down, below the room for the label.
-        Box(
-            Modifier.matchParentSize().padding(top = 8.dp).clip(MaterialTheme.shapes.extraSmall)
-                .clickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = description },
-        )
-        Box(Modifier.align(Alignment.CenterEnd).padding(top = 8.dp)) { ClearButton(label, text.isNotEmpty(), onClear) }
-    }
+    SearchBar(
+        state,
+        // The corners that the default shape has while the search bar grows.
+        shape = RoundedCornerShape(28.dp),
+        // As the text gets more lines while it is typed, this grows behind the expanded search bar,
+        // which takes its height from here but doesn't notice a change unless the position is set anew.
+        modifier = Modifier.fillMaxWidth().onSizeChanged { state.collapsedCoords = null },
+        inputField = {
+            Box {
+                TextField(
+                    value = text,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(label) },
+                    minLines = EXPRESSION_LINES,
+                    isError = isError,
+                    trailingIcon = if (text.isEmpty()) null else { { Spacer(Modifier.size(48.dp)) } },
+                    textStyle = monospace(),
+                    visualTransformation = BreakBetweenTokens,
+                    colors = searchBarFieldColors(),
+                    modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
+                )
+                Box(
+                    Modifier.matchParentSize()
+                        .clickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onClick = onClick)
+                        .semantics { contentDescription = description },
+                )
+                Box(Modifier.align(Alignment.CenterEnd)) { ClearButton(label, text.isNotEmpty(), onClear) }
+            }
+        },
+    )
 }
 
-/** Typing "You have" or "You want" on its [ExpressionPage]. */
+/**
+ * Typing "You have" or "You want": its search bar grown to the whole screen, with the names that
+ * match below. [onClosing] is called as it starts to shrink back, however that came about.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldPage(
+private fun ExpandedField(
     vm: UnitsViewModel,
     field: Answer.Field,
-    onNext: () -> Unit,
+    state: SearchBarState,
     onClose: () -> Unit,
+    onNext: () -> Unit,
+    onClosing: () -> Unit,
     onDetails: (String) -> Unit,
 ) {
     val isHave = field == Answer.Field.HAVE
-    val error = vm.result?.takeIf { it.isError && it.errorField == field }
-    ExpressionPage(
-        vm,
-        title = stringResource(if (isHave) R.string.you_have else R.string.you_want),
-        text = if (isHave) vm.have else vm.want,
-        onChange = if (isHave) vm::onHaveChange else vm::onWantChange,
-        // Errors only: the answer is for the main screen.
-        error = error?.let { errorParts(it).message },
-        hint = stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint),
-        onClose = onClose,
-        // With "You want" filled in, a changed "You have" can be all there is to do.
-        onNext = onNext.takeIf { isHave && vm.want.isBlank() },
-        fitting = !isHave,
-        onDetails = onDetails,
-    )
+    val title = stringResource(if (isHave) R.string.you_have else R.string.you_want)
+    // Errors only: the answer is for the main screen.
+    val error = vm.result?.takeIf { it.isError && it.errorField == field }?.let { errorParts(it).message }
+    val edit = rememberExpressionEdit(if (isHave) vm.have else vm.want, if (isHave) vm::onHaveChange else vm::onWantChange)
+    // With "You want" filled in, a changed "You have" can be all there is to do.
+    val goesOn = isHave && vm.want.isBlank()
+    LaunchedEffect(state.targetValue) {
+        if (state.targetValue == SearchBarValue.Collapsed) { edit.leave(); onClosing() }
+    }
+    ExpandedFullScreenSearchBar(
+        state,
+        inputField = {
+            // The search bar opens in a window of its own, where asking for the keyboard has no
+            // effect until that window is in front, which can be after the text field got the focus.
+            val inFront = LocalWindowInfo.current.isWindowFocused
+            val keyboard = LocalSoftwareKeyboardController.current
+            LaunchedEffect(inFront) { if (inFront) keyboard?.show() }
+            WrappingTextField(
+                value = edit.value,
+                onValueChange = edit::onType,
+                label = { Text(title) },
+                placeholder = { Text(stringResource(if (isHave) R.string.you_have_hint else R.string.you_want_hint)) },
+                leadingIcon = { BackButton(onClick = onClose) },
+                trailingIcon = { ClearButton(title, edit.value.text.isNotEmpty()) { edit.replace(TextFieldValue(""), null) } },
+                isError = error != null,
+                keyboardOptions = PlainText.copy(imeAction = if (goesOn) ImeAction.Next else ImeAction.Done),
+                onEnter = if (goesOn) onNext else onClose,
+                inSearchBar = true,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = title }.errorMessage(error),
+            )
+        },
+    ) {
+        FieldsMessage(error, "", minLines = if (LocalConfiguration.current.screenHeightDp < LOW_SCREEN_DP) 1 else 2)
+        NameList(vm, edit.value, edit.picked, fitting = !isHave, onReplace = edit::replace, Modifier.fillMaxWidth().weight(1f), onDetails = onDetails)
+    }
 }
 
 /**
@@ -710,7 +773,7 @@ private fun UnitSystemBanner(system: UnitSystem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit) {
+private fun StatusOrResult(vm: UnitsViewModel, announce: Boolean, onCopy: (String) -> Unit) {
     when (val s = vm.status) {
         DatabaseStatus.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -719,7 +782,7 @@ private fun StatusOrResult(vm: UnitsViewModel, onCopy: (String) -> Unit) {
         }
         is DatabaseStatus.Ready -> {
             val r = vm.result
-            Box(Modifier.announced(r?.let { spokenResult(it) })) {
+            Box(Modifier.announced(r?.takeIf { announce }?.let { spokenResult(it) })) {
                 // The box has to be there before the result, so AnimatedVisibility goes inside it.
                 AnimatedVisibility(visible = r != null) {
                     if (r != null) ResultCard(r, onCopy)

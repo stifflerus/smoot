@@ -17,6 +17,10 @@ android {
     }
 
     buildTypes {
+        // Installs next to the released app, to compare the two.
+        debug {
+            applicationIdSuffix = ".searchbar"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

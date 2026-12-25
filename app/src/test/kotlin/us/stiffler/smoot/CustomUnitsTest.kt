@@ -67,7 +67,11 @@ class CustomUnitsTest {
     }
 
     private fun back() {
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        // Android sends it to the window in front, which is a dialog's while typing on the main screen.
+        rule.runOnUiThread {
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+            dialog?.onBackPressed() ?: rule.activity.onBackPressedDispatcher.onBackPressed()
+        }
         rule.waitForIdle()
     }
 

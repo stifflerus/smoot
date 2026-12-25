@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -128,60 +129,9 @@ internal fun ExpressionPage(
     exclude: String? = null,
     onDetails: ((String) -> Unit)? = null,
 ) {
-    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        // A function that was put in without its input is ready for it.
-        mutableStateOf(TextFieldValue(text, TextRange(if (text.endsWith("()")) text.length - 1 else text.length)))
-    }
-    val change = { new: TextFieldValue ->
-        val edited = new.text != value.text
-        value = new
-        if (edited) onChange(new.text)
-    }
-    // Changes the text other than by typing, such as with a picked unit. Until the text field has
-    // taken it over, on the next recomposition, the keyboard may still report its unfinished word
-    // ("jou"), which would undo the pick ("joule").
-    var replacing by remember { mutableStateOf(false) }
-    // The text up to the end of the name picked last, unless it is a prefix. That name is
-    // finished: nothing is suggested for it, and a name typed right after it gets a space in between.
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val replace = { new: TextFieldValue, pick: String? -> replacing = true; picked = pick; change(new) }
-    if (replacing) SideEffect { replacing = false }
-    // The value before that space was added. Until the text field has taken over the space, the
-    // keyboard's further letters come without it, as edits of this value. Afterwards the name no
-    // longer counts as picked, so deleting the space joins the two.
-    var unspaced by remember { mutableStateOf<TextFieldValue?>(null) }
-    if (unspaced != null) SideEffect { unspaced = null; picked = null }
-    // The text after the cursor as the keyboard has it, and as it is since [typed] added or removed
-    // a parenthesis there. Until the text field has taken that over, further edits, as while
-    // backspace is held, still come with the first.
-    var rest by remember { mutableStateOf<Pair<String, String>?>(null) }
-    if (rest != null) SideEffect { rest = null }
-    val type = { sent: TextFieldValue ->
-        val old = unspaced ?: value
-        val new = rest?.takeIf { (theirs, _) -> sent.text.endsWith(theirs) }
-            ?.let { (theirs, ours) -> TextFieldValue(sent.text.removeSuffix(theirs) + ours, sent.selection) } ?: sent
-        val spaced = picked?.takeIf { old.selection.collapsed }?.let { Completer.separate(old.text, old.selection.start, new.text, it) }
-        if (spaced != null) {
-            unspaced = old
-            change(TextFieldValue(spaced, TextRange(new.selection.start + 1, new.selection.end + 1)))
-        } else {
-            unspaced = null
-            val result = typed(old, new)
-            if (result != new) rest = sent.text.substring(sent.selection.max) to result.text.substring(result.selection.max)
-            change(result)
-            if (picked?.let { result.text.startsWith(it) } == false) picked = null
-        }
-    }
-    // As the page closes, the text field reports the keyboard's unfinished word once more, which
-    // must not change the text any more.
-    var closed by remember { mutableStateOf(false) }
-    val leave = {
-        // Without a space at the end, coming back lists units for the last word again.
-        val trimmed = value.text.trimEnd()
-        if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
-        closed = true
-    }
-    val close = { leave(); onClose() }
+    val edit = rememberExpressionEdit(text, onChange)
+    val value = edit.value
+    val close = { edit.leave(); onClose() }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     BackHandler { close() }
@@ -191,7 +141,7 @@ internal fun ExpressionPage(
     val field = @Composable { modifier: Modifier ->
         WrappingTextField(
             value = value,
-            onValueChange = { if (!closed && !replacing) type(it) },
+            onValueChange = edit::onType,
             label = if (low) { { Text(title) } } else null,
             placeholder = hint?.let { { Text(it) } },
             minLines = if (low) 1 else EXPRESSION_LINES,
@@ -199,9 +149,9 @@ internal fun ExpressionPage(
             maxLines = if (low) 2 else 6,
             isError = error != null,
             supportingText = { SupportingText(error, minLines = if (low) 1 else 2) },
-            trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue(""), null) } },
+            trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { edit.replace(TextFieldValue(""), null) } },
             keyboardOptions = PlainText.copy(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Done),
-            onEnter = { if (onNext != null) { leave(); onNext() } else close() },
+            onEnter = { if (onNext != null) { edit.leave(); onNext() } else close() },
             modifier = modifier.focusRequester(focus).semantics { contentDescription = title }.errorMessage(error),
         )
     }
@@ -217,19 +167,109 @@ internal fun ExpressionPage(
             } else {
                 field(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             }
-            NameList(vm, value, picked, fitting, onReplace = replace, Modifier.fillMaxWidth().weight(1f), exclude, withVariables, onDetails)
+            NameList(vm, value, edit.picked, fitting, onReplace = edit::replace, Modifier.fillMaxWidth().weight(1f), exclude, withVariables, onDetails)
         }
     }
 }
 
+/** The text while an expression is being typed. [onChange] gets every change of it. */
+internal class ExpressionEdit(value: MutableState<TextFieldValue>, picked: MutableState<String?>) {
+    var onChange: (String) -> Unit = {}
+
+    var value by value
+        private set
+
+    /**
+     * The text up to the end of the name picked last, unless it is a prefix. That name is finished:
+     * nothing is suggested for it, and a name typed right after it gets a space in between.
+     */
+    var picked by picked
+        private set
+
+    // Changes the text other than by typing, such as with a picked unit. Until the text field has
+    // taken it over, on the next recomposition, the keyboard may still report its unfinished word
+    // ("jou"), which would undo the pick ("joule").
+    private var replacing by mutableStateOf(false)
+
+    // The value before the space after a picked name was added. Until the text field has taken over
+    // the space, the keyboard's further letters come without it, as edits of this value. Afterwards
+    // the name no longer counts as picked, so deleting the space joins the two.
+    private var unspaced by mutableStateOf<TextFieldValue?>(null)
+
+    // The text after the cursor as the keyboard has it, and as it is since [typed] added or removed
+    // a parenthesis there. Until the text field has taken that over, further edits, as while
+    // backspace is held, still come with the first.
+    private var rest by mutableStateOf<Pair<String, String>?>(null)
+
+    // As the page closes, the text field reports the keyboard's unfinished word once more, which
+    // must not change the text any more.
+    private var closed by mutableStateOf(false)
+
+    /** To be called in the composition that shows the text field. */
+    @Composable
+    fun Settle() {
+        if (replacing) SideEffect { replacing = false }
+        if (unspaced != null) SideEffect { unspaced = null; picked = null }
+        if (rest != null) SideEffect { rest = null }
+    }
+
+    private fun change(new: TextFieldValue) {
+        val edited = new.text != value.text
+        value = new
+        if (edited) onChange(new.text)
+    }
+
+    fun replace(new: TextFieldValue, pick: String?) { replacing = true; picked = pick; change(new) }
+
+    fun onType(sent: TextFieldValue) {
+        if (closed || replacing) return
+        val old = unspaced ?: value
+        val new = rest?.takeIf { (theirs, _) -> sent.text.endsWith(theirs) }
+            ?.let { (theirs, ours) -> TextFieldValue(sent.text.removeSuffix(theirs) + ours, sent.selection) } ?: sent
+        val spaced = picked?.takeIf { old.selection.collapsed }?.let { Completer.separate(old.text, old.selection.start, new.text, it) }
+        if (spaced != null) {
+            unspaced = old
+            change(TextFieldValue(spaced, TextRange(new.selection.start + 1, new.selection.end + 1)))
+        } else {
+            unspaced = null
+            val result = typed(old, new)
+            if (result != new) rest = sent.text.substring(sent.selection.max) to result.text.substring(result.selection.max)
+            change(result)
+            if (picked?.let { result.text.startsWith(it) } == false) picked = null
+        }
+    }
+
+    /** Ends the typing. */
+    fun leave() {
+        // Without a space at the end, coming back lists units for the last word again.
+        val trimmed = value.text.trimEnd()
+        if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
+        closed = true
+    }
+}
+
+/** An [ExpressionEdit] that starts with [text]. */
+@Composable
+internal fun rememberExpressionEdit(text: String, onChange: (String) -> Unit): ExpressionEdit {
+    val value = rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        // A function that was put in without its input is ready for it.
+        mutableStateOf(TextFieldValue(text, TextRange(if (text.endsWith("()")) text.length - 1 else text.length)))
+    }
+    val picked = rememberSaveable { mutableStateOf<String?>(null) }
+    val edit = remember { ExpressionEdit(value, picked) }
+    edit.onChange = onChange
+    edit.Settle()
+    return edit
+}
+
 /** Below this height, in dp, the page for typing an expression does without its title bar. */
-private const val LOW_SCREEN_DP = 480
+internal const val LOW_SCREEN_DP = 480
 
 /** A message for several fields at once, laid out as if it were below one. */
 @Composable
-internal fun FieldsMessage(error: String?, otherwise: String) {
+internal fun FieldsMessage(error: String?, otherwise: String, minLines: Int = 2) {
     Text(
-        error ?: otherwise, minLines = 2, style = MaterialTheme.typography.bodySmall,
+        error ?: otherwise, minLines = minLines, style = MaterialTheme.typography.bodySmall,
         color = if (error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp).announced(error, afterPause = true, merge = false),
     )

@@ -275,7 +275,7 @@ class UnitsScreenTest {
         rule.onNode(previousChip("23.888889")).performTouchInput { longClick() }
         rule.waitUntilAtLeastOneExists(hasText("_ = 23.888889"), 10_000)
         rule.onNode(hasText("tempF(75) → tempC")).assertExists()
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.runOnUiThread { org.robolectric.shadows.ShadowDialog.getLatestDialog().onBackPressed() }
         rule.waitUntilAtLeastOneExists(hasContentDescription("Swap"), 10_000)
         haveField().performTextReplacement("2 in")
         wantField().performTextReplacement("cm")
@@ -838,7 +838,7 @@ class UnitsScreenTest {
         waitForEditor("m/year")
 
         // System Back returns too, keeping the text.
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.runOnUiThread { org.robolectric.shadows.ShadowDialog.getLatestDialog().onBackPressed() }
         rule.waitUntilAtLeastOneExists(shows("m/year"), 10_000)
 
         // Without a valid "You have" nothing is known to fit.
@@ -1596,7 +1596,7 @@ class UnitsScreenTest {
         fun find(v: android.view.View): android.view.inputmethod.InputConnection? =
             v.onCreateInputConnection(android.view.inputmethod.EditorInfo())
                 ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
-        return rule.runOnUiThread<android.view.inputmethod.InputConnection?> { find(rule.activity.window.decorView) }!!
+        return rule.runOnUiThread<android.view.inputmethod.InputConnection?> { find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) }!!
     }
 
     /** A recorded query's result is kept, not worked out again, but only while it is on screen. */
