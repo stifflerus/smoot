@@ -1508,6 +1508,41 @@ class UnitsScreenTest {
         waitForEditor("tempF")
         back()
         rule.waitUntilAtLeastOneExists(hasText("tempF(80.33)"), 10_000)
+
+        // Parentheses left empty there are dropped, since they could only be an error.
+        wantField().open()
+        wantField().editor.performTextReplacement("temp")
+        pickTempF()
+        wantField().editor.performImeAction()
+        rule.waitUntilAtLeastOneExists(hasContentDescription("You want: tempF"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("tempF(80.33)"), 10_000)
+    }
+
+    /** Typing `(` adds `)`, which typing `)` steps over, however fast the keys come. */
+    @Test
+    fun aTypedParenthesisIsClosed() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        haveField().open()
+        val have = haveField().editor
+        for (c in "2 (3 ft") have.performTextInput(c.toString())
+        waitForEditor("2 (3 ft)")
+        for (c in ") + (") have.performTextInput(c.toString())
+        waitForEditor("2 (3 ft) + ()")
+        have.performTextReplacement("")
+        fun fast(keys: String) {
+            val keyboard = keyboard()
+            rule.runOnUiThread { for (c in keys) if (c == '<') keyboard.deleteSurroundingText(1, 0) else keyboard.commitText(c.toString(), 1) }
+        }
+        for ((keys, text) in listOf("2 (3 ft) + 1 yd" to "2 (3 ft) + 1 yd", "((2 ft" to "((2 ft))", "ft (<" to "ft ", "ft (2<<m" to "ft m")) {
+            fast(keys)
+            waitForEditor(text)
+            have.performTextReplacement("")
+        }
+        // Enclosing what is there: nothing is added.
+        have.performTextInput("3 ft")
+        have.performTextInputSelection(TextRange(0))
+        have.performTextInput("(")
+        waitForEditor("(3 ft")
     }
 
     /** Letters that come faster than the screen is redrawn all end up after the added space. */

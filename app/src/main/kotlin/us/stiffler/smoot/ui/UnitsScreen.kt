@@ -353,6 +353,7 @@ private fun FieldPage(
         onNext = onNext.takeIf { isHave && vm.want.isBlank() },
         fitting = !isHave,
         onDetails = onDetails,
+        tidy = { text -> if (isHave) text else vm.completer?.conversionTarget(text) ?: text },
     )
 }
 
@@ -451,13 +452,22 @@ internal fun NameList(
     }
 }
 
-/** The field after an edit from [old] to [new], where typing a `)` that is already there steps over it. */
-internal fun typed(old: TextFieldValue, new: TextFieldValue): TextFieldValue =
-    if (old.selection.collapsed && Completer.closesTwice(old.text, old.selection.start, new.text)) {
-        old.copy(selection = TextRange(old.selection.start + 1), composition = null)
-    } else {
-        new
+/**
+ * The field after an edit from [old] to [new], with parentheses as in code editors: typing a `(`
+ * adds its `)`, typing a `)` that is already there steps over it, and deleting the `(` of an empty
+ * pair deletes both. The text up to the cursor is always that of [new].
+ */
+internal fun typed(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+    val at = old.selection.min
+    return when {
+        Completer.opensParentheses(old.text, at, old.selection.max, new.text) ->
+            TextFieldValue(new.text.replaceRange(at + 1, at + 1, ")"), TextRange(at + 1))
+        !old.selection.collapsed -> new
+        Completer.closesTwice(old.text, at, new.text) -> TextFieldValue(old.text, TextRange(at + 1))
+        Completer.opensNothing(old.text, at, new.text) -> TextFieldValue(old.text.removeRange(at - 1, at + 1), TextRange(at - 1))
+        else -> new
     }
+}
 
 /** True if [word], being typed, is the start of the variable [name], with or without its underscore. */
 private fun matchesVariable(name: String, word: String) =

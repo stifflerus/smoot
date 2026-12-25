@@ -157,6 +157,16 @@ class Completer(private val db: Database) {
 
     private fun suggestion(e: Entry) = Suggestion(e.name, e.kind, describe(e), custom = e.custom)
 
+    /**
+     * The function to convert to if [text] is only its name with empty parentheses, which are an
+     * error: `tempF` for `tempF()`. Otherwise [text], also for built-in functions, whose name alone
+     * is an error too.
+     */
+    fun conversionTarget(text: String): String {
+        val name = text.removeSuffix("()")
+        return if (name != text && byName[name]?.kind == Kind.FUNCTION) name else text
+    }
+
     private val byName by lazy { entries.associateBy { it.name } }
 
     /** A name from the database, or a prefixed unit such as `km`, described as "kilo- m". */
@@ -297,5 +307,16 @@ class Completer(private val db: Database) {
          */
         fun opensNothing(old: String, cursor: Int, new: String): Boolean =
             cursor > 0 && old.startsWith("()", cursor - 1) && new == old.removeRange(cursor - 1, cursor)
+
+        /**
+         * True if the edit from [old] to [new] only typed a `(`, in place of [start] until [end], that
+         * should get its `)` right away. Not directly before a name or number, which is probably
+         * about to be enclosed, nor if a `)` without a `(` is already there.
+         */
+        fun opensParentheses(old: String, start: Int, end: Int, new: String): Boolean {
+            if (new != old.replaceRange(start, end, "(")) return false
+            val next = old.getOrNull(end)
+            return (next == null || next != '(' && endsName(next)) && new.count { it == '(' } > new.count { it == ')' }
+        }
     }
 }

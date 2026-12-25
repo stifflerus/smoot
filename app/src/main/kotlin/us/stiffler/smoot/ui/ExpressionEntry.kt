@@ -108,7 +108,7 @@ internal fun EntryPage(
  * [fitting], [withVariables], [exclude] and [onDetails].
  *
  * Picking a name leaves the page open to go on typing, until the keyboard's Enter or Back. Enter
- * calls [onNext] instead of [onClose] if given.
+ * calls [onNext] instead of [onClose] if given. The text is left as [tidy] makes it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,6 +125,7 @@ internal fun ExpressionPage(
     withVariables: Boolean = true,
     exclude: String? = null,
     onDetails: ((String) -> Unit)? = null,
+    tidy: (String) -> String = { it },
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         // A function that was put in without its input is ready for it.
@@ -149,25 +150,25 @@ internal fun ExpressionPage(
     // longer counts as picked, so deleting the space joins the two.
     var unspaced by remember { mutableStateOf<TextFieldValue?>(null) }
     if (unspaced != null) SideEffect { unspaced = null; picked = null }
-    // The text from the `)` on that went with its deleted `(`. Until the text field has taken that
-    // over, the keyboard's further edits, as while backspace is held, still come with the `)`.
-    var unclosed by remember { mutableStateOf<String?>(null) }
-    if (unclosed != null) SideEffect { unclosed = null }
-    val type = { typed: TextFieldValue ->
+    // The text after the cursor as the keyboard has it, and as it is since [typed] added or removed
+    // a parenthesis there. Until the text field has taken that over, further edits, as while
+    // backspace is held, still come with the first.
+    var rest by remember { mutableStateOf<Pair<String, String>?>(null) }
+    if (rest != null) SideEffect { rest = null }
+    val type = { sent: TextFieldValue ->
         val old = unspaced ?: value
-        if (old.selection.collapsed && Completer.opensNothing(old.text, old.selection.start, typed.text)) {
-            unclosed = old.text.substring(old.selection.start)
-        }
-        val new = unclosed?.takeIf { typed.text.endsWith(it) }
-            ?.let { TextFieldValue(typed.text.removeSuffix(it) + it.drop(1), typed.selection) } ?: typed
+        val new = rest?.takeIf { (theirs, _) -> sent.text.endsWith(theirs) }
+            ?.let { (theirs, ours) -> TextFieldValue(sent.text.removeSuffix(theirs) + ours, sent.selection) } ?: sent
         val spaced = picked?.takeIf { old.selection.collapsed }?.let { Completer.separate(old.text, old.selection.start, new.text, it) }
         if (spaced != null) {
             unspaced = old
             change(TextFieldValue(spaced, TextRange(new.selection.start + 1, new.selection.end + 1)))
         } else {
             unspaced = null
-            change(typed(old, new))
-            if (picked?.let { new.text.startsWith(it) } == false) picked = null
+            val result = typed(old, new)
+            if (result != new) rest = sent.text.substring(sent.selection.max) to result.text.substring(result.selection.max)
+            change(result)
+            if (picked?.let { result.text.startsWith(it) } == false) picked = null
         }
     }
     // As the page closes, the text field reports the keyboard's unfinished word once more, which
@@ -175,7 +176,7 @@ internal fun ExpressionPage(
     var closed by remember { mutableStateOf(false) }
     val leave = {
         // Without a space at the end, coming back lists units for the last word again.
-        val trimmed = value.text.trimEnd()
+        val trimmed = tidy(value.text.trimEnd())
         if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
         closed = true
     }

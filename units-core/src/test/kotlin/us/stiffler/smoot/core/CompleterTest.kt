@@ -75,6 +75,29 @@ class CompleterTest {
         assertTrue(!Completer.opensNothing("", 0, ""))
     }
 
+    @Test fun aFunctionToConvertToNeedsNoParentheses() {
+        assertEquals("tempF", completer.conversionTarget("tempF()"))
+        for (s in listOf("tempF", "tempF(75)", "2 tempF()", "sqrt()", "ft()", "()", "")) assertEquals(s, completer.conversionTarget(s))
+    }
+
+    @Test fun aTypedOpeningParenthesisGetsItsClosingOne() {
+        fun opens(old: String, start: Int = old.length, end: Int = start) =
+            Completer.opensParentheses(old, start, end, old.replaceRange(start, end, "("))
+        assertTrue(opens(""))
+        assertTrue(opens("tempF"))
+        assertTrue(opens("3 * s", 1))
+        assertTrue(opens("m/*s", 2))
+        assertTrue(opens("m/×s", 2))
+        assertTrue(opens("sqrt()", 5)) // nested
+        assertTrue(opens("3 ft", 2, 4)) // in place of the selected "ft"
+        assertTrue(!opens("3 ft", 0)) // about to enclose what follows
+        assertTrue(!opens("3 ft", 2))
+        assertTrue(!opens("(3 ft)", 0))
+        assertTrue(!opens("ft)", 2)) // closed already
+        assertTrue(!Completer.opensParentheses("", 0, 0, "(3")) // pasted
+        assertTrue(!Completer.opensParentheses("((", 2, 2, "(")) // deleted
+    }
+
     @Test fun aClosingParenthesisIsNotDoubled() {
         assertTrue(Completer.closesTwice("sqrt(9)", 6, "sqrt(9))"))
         assertTrue(!Completer.closesTwice("((9)", 3, "((9))")) // still needed
