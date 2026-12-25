@@ -99,6 +99,51 @@ class AccessibilityTest {
     private val anyAnnounced = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
 
     @Test
+    fun theUnitsScreenSaysWhatChanges() {
+        fun screen(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
+        fun heading(text: String) = hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        waitLoaded()
+        described("Units").performClick()
+        waitFor(screen("Units"))
+        rule.onNode(heading("Units")).assertExists()
+        val filter = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        assertEquals(true, rule.onNode(hasText("All") and filter).property(SemanticsProperties.Selected))
+        assertEquals(false, rule.onNode(hasText("Prefixes") and filter).property(SemanticsProperties.Selected))
+        waitFor(hasText("Base unit"))
+        rule.onNode(hasSetTextAction()).performTextReplacement("nosuchname")
+        waitFor(announced("Nothing in the database matches."))
+        rule.onNode(hasSetTextAction()).performTextReplacement("smoot")
+        waitFor(hasText("5 ft + 7 in"))
+        rule.onNode(anyAnnounced).assertDoesNotExist()
+        rule.onNode(hasText("5 ft + 7 in")).performClick()
+        waitFor(screen("smoot"))
+        rule.onNode(heading("smoot")).assertExists()
+    }
+
+    @Test
+    fun theUnitFormSaysWhatIsWrongAndWhatTheUnitDoes() {
+        fun said(text: String) = rule.waitUntil(10_000) {
+            rule.onAllNodes(announced(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitLoaded()
+        described("Units").performClick()
+        waitFor(hasContentDescription("Add your own"))
+        described("Add your own").performClick()
+        waitFor(hasText("What do you want to add?"))
+        rule.onNode(hasText("Unit") and hasClickAction()).performClick()
+        waitFor(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "New unit"))
+        rule.onNode(hasSetTextAction() and hasText("Name")).performTextReplacement("pace")
+        said("Replaces the built-in pace (2.5 ft) everywhere. Delete yours to get it back.")
+        type("Definition", "78 nosuch")
+        said("Unknown unit 'nosuch'")
+        back()
+        said("Unknown unit 'nosuch'")
+        type("Definition", "78 cm")
+        back()
+        said("Preview\n1 pace = 0.78 m\n1 m = 1.2820513 pace")
+    }
+
+    @Test
     fun resultsAndErrorsAreAnnounced() {
         waitLoaded()
         rule.onNode(anyAnnounced).assertDoesNotExist() // the count of units isn't

@@ -71,10 +71,12 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
     }
 
     BackHandler(onBack = onBack)
+    val title = stringResource(R.string.variables)
     Scaffold(
+        Modifier.screen(title),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.variables)) },
+                title = { ScreenTitle(title) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (vm.variables.isNotEmpty()) {
@@ -154,10 +156,12 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
     var typing by rememberSaveable { mutableStateOf(false) }
     if (typing) return EntryPage(vm, entry, valueError, withVariables = true, exclude = fullName, onClose = { typing = false })
 
+    val title = stringResource(if (editing == null) R.string.variable_new else R.string.variable_edit)
     Scaffold(
+        Modifier.screen(title),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (editing == null) R.string.variable_new else R.string.variable_edit)) },
+                title = { ScreenTitle(title) },
                 navigationIcon = {
                     // Not an arrow: on the entry pages that keeps what was typed.
                     val name = stringResource(R.string.cancel)
