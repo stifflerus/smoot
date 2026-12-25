@@ -173,7 +173,7 @@ have the size and format that Google Play asks for (1080 x 1920, 24-bit PNG).
 
 ```bash
 ./gradlew :units-core:test                 # engine + golden tests
-./gradlew :app:assembleDebug               # APK in app/build/outputs/apk/debug/
+./gradlew :app:assembleDebug               # "Smoot debug" APK in app/build/outputs/apk/debug/
 ./gradlew :app:testDebugUnitTest           # UI test + screenshots
 ./gradlew -PcoreOnly :units-core:test      # engine only; no Android SDK needed
 ```

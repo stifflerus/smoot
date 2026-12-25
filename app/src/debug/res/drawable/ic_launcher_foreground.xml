@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The icon of test builds: the ruler from src/main with a bug beside it, on another background color.
+  The bug stands clear of the ruler so that it also shows in a themed icon, which has only one color.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-45">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M24,46h60v16h-60z" />
+        <path
+            android:fillColor="#C2410C"
+            android:pathData="M33.7463,46h2v8h-2zM44.4925,46h2v8h-2zM55.2388,46h2v8h-2zM65.9851,46h2v8h-2zM76.7313,46h2v8h-2z" />
+    </group>
+    <group android:pivotX="70" android:pivotY="70" android:rotation="45">
+        <!-- Legs and antennae -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M66,68l-4,-1.5l-1,-3M74,68l4,-1.5l1,-3M65,71.5h-5M75,71.5h5M66,75l-4,1.5l-1,3M74,75l4,1.5l1,3M68.5,62l-2.5,-3.5M71.5,62l2.5,-3.5" />
+        <!-- Head and body -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M66.5,64a3.5,3.5 0,0 1,7 0zM64.5,71.5a5.5,6.5 0,1 1,11 0a5.5,6.5 0,1 1,-11 0z" />
+        <!-- Wing line and spots -->
+        <path
+            android:fillColor="#C2410C"
+            android:pathData="M69.5,66.5h1v11.5h-1zM66.4,70a1.1,1.1 0,1 1,2.2 0a1.1,1.1 0,1 1,-2.2 0zM71.4,70a1.1,1.1 0,1 1,2.2 0a1.1,1.1 0,1 1,-2.2 0zM66.7,74a1.1,1.1 0,1 1,2.2 0a1.1,1.1 0,1 1,-2.2 0zM71.1,74a1.1,1.1 0,1 1,2.2 0a1.1,1.1 0,1 1,-2.2 0z" />
+    </group>
+</vector>
