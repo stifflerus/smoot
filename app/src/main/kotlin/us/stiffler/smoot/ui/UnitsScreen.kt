@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -137,7 +138,6 @@ fun UnitsScreen(
     vm: UnitsViewModel,
     onOpenSettings: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
-    onOpenVariables: () -> Unit = {},
     onOpenUnits: () -> Unit = {},
     /** The field to open right away for typing, if any. */
     startIn: Answer.Field? = null,
@@ -156,6 +156,14 @@ fun UnitsScreen(
     var confirmClearHistory by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showVariables by rememberSaveable { mutableStateOf(false) }
+    // The variable open in the editor: its name, or "" for a new one. The panel is back after it.
+    var editingVariable by rememberSaveable { mutableStateOf<String?>(null) }
+    // Kept here because deleting in the editor offers Undo in the panel.
+    val variablesSnackbar = remember { SnackbarHostState() }
+    val offerVariableUndo = rememberUndo(variablesSnackbar)
+    val resources = LocalResources.current
+    val deleteVariable = { name: String -> offerVariableUndo(resources.getString(R.string.variable_deleted, name), vm.removeVariable(name)) }
 
     // Returning from a field's page to the main screen, with Enter or Back, records the query it
     // shows: a conversion, or a definition while "You want" is empty.
@@ -191,6 +199,10 @@ fun UnitsScreen(
         }
         return
     }
+    editingVariable?.let { name ->
+        VariableEditor(vm, name.ifEmpty { null }, onDelete = { deleteVariable(name) }, onClose = { editingVariable = null })
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -220,7 +232,7 @@ fun UnitsScreen(
                     onEdit = { editing = it },
                     onClearBoth = vm::clearFields, // opens neither field
                     onOpenHistory = { showHistory = true },
-                    onOpenVariables = onOpenVariables,
+                    onOpenVariables = { showVariables = true },
                 )
             }
             item {
@@ -236,6 +248,18 @@ fun UnitsScreen(
             onDelete = vm::removeHistory,
             onClearAll = { confirmClearHistory = true },
             onDismiss = { showHistory = false },
+        )
+    }
+    if (showVariables) {
+        VariablesSheet(
+            vm,
+            variablesSnackbar,
+            onEdit = { editingVariable = it },
+            onDelete = deleteVariable,
+            onDismiss = {
+                variablesSnackbar.currentSnackbarData?.dismiss() // or it would wait for the panel to open again
+                showVariables = false
+            },
         )
     }
     if (showAbout) AboutSheet(onDismiss = { showAbout = false })
@@ -270,7 +294,7 @@ private fun QueryFields(
             stringResource(R.string.you_have), vm.have, isError = errorField == Answer.Field.HAVE,
             onClick = { onEdit(Answer.Field.HAVE) }, onClear = { vm.onHaveChange("") },
         )
-        // History opens its sheet and Variables its screen; Swap, the most used, is bigger in the middle.
+        // History and Variables open their sheets; Swap, the most used, is bigger in the middle.
         // Clear both sits at the end, in line with the fields' own clear buttons. The equal
         // weights on either side keep Swap centered whether or not it is shown.
         Row(
@@ -906,14 +930,15 @@ private fun NameChip(
     }
 }
 
-/** A bottom sheet's title with its Clear all button. */
+/** A bottom sheet's title with its Clear all button, and then any other [actions]. */
 @Composable
-private fun SheetHeader(title: Int, onClearAll: (() -> Unit)?) {
+internal fun SheetHeader(title: Int, onClearAll: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
         if (onClearAll != null) {
             TooltipIconButton(Icons.Filled.ClearAll, stringResource(R.string.clear_all), onClick = onClearAll)
         }
+        actions()
     }
 }
 

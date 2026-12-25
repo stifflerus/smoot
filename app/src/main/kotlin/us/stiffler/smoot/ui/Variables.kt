@@ -2,7 +2,6 @@ package us.stiffler.smoot.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,19 +12,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,63 +46,43 @@ import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.R
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.ui.platform.LocalResources
 import us.stiffler.smoot.UnitsViewModel
 import us.stiffler.smoot.usesVariables
 
 /**
  * The variables of the current unit system, most recently used first. Tap one to edit it, swipe
  * it away to delete it, or add one with the button. They are apart from queries and results:
- * nothing here reads or changes the fields on the main screen.
+ * nothing here reads or changes the fields on the main screen. [onEdit] gets the name of the
+ * variable to open in the [VariableEditor], or "" for a new one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
-    // The variable open in the editor: its name, or "" for a new one.
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun VariablesSheet(
+    vm: UnitsViewModel,
+    snackbar: SnackbarHostState,
+    onEdit: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
-    val offerUndo = rememberUndo(snackbar)
-    val resources = LocalResources.current
-    val delete = { name: String -> offerUndo(resources.getString(R.string.variable_deleted, name), vm.removeVariable(name)) }
-
-    editing?.let { name ->
-        VariableEditor(vm, name.ifEmpty { null }, onDelete = { delete(name) }, onClose = { editing = null })
-        return
-    }
-
-    BackHandler(onBack = onBack)
-    val title = stringResource(R.string.variables)
-    Scaffold(
-        Modifier.screen(title),
-        topBar = {
-            TopAppBar(
-                title = { ScreenTitle(title) },
-                navigationIcon = { BackButton(onBack) },
-                actions = {
-                    if (vm.variables.isNotEmpty()) {
-                        TooltipIconButton(Icons.Filled.ClearAll, stringResource(R.string.clear_all)) { confirmClear = true }
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        // The add button is last, so it stays in place when Clear all comes and goes.
+        SheetHeader(R.string.variables, onClearAll = { confirmClear = true }.takeIf { vm.variables.isNotEmpty() }) {
             val name = stringResource(R.string.variable_new)
             WithTooltip(name) {
-                FloatingActionButton(onClick = { editing = "" }) { Icon(Icons.Filled.Add, contentDescription = name) }
+                FilledTonalIconButton(onClick = { onEdit("") }) { Icon(Icons.Filled.Add, contentDescription = name) }
             }
-        },
-    ) { padding ->
-        // Room at the end to scroll the last variable clear of the add button.
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 88.dp)) {
-            if (vm.variables.isEmpty()) item(key = "empty") { EmptyListText(R.string.variables_empty) }
+        }
+        if (vm.variables.isEmpty()) EmptyListText(R.string.variables_empty)
+        LazyColumn(Modifier.weight(1f, fill = false)) {
             items(vm.variables, key = { it.name }) { v ->
-                SwipeToDelete(onDelete = { delete(v.name) }) { action ->
-                    NameRow(v.name, v.expression, null, action) { editing = v.name }
+                SwipeToDelete(onDelete = { onDelete(v.name) }) { action ->
+                    NameRow(v.name, v.expression, null, action) { onEdit(v.name) }
                 }
             }
         }
+        // In the sheet, since it covers the screen's own.
+        SnackbarHost(snackbar)
     }
     if (confirmClear) {
         ConfirmDialog(R.string.clear_variables_confirm, onConfirm = { vm.clearVariables(); confirmClear = false }, onDismiss = { confirmClear = false })
@@ -116,7 +96,7 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VariableEditor(vm: UnitsViewModel, editing: String?, onDelete: () -> Unit, onClose: () -> Unit) {
+internal fun VariableEditor(vm: UnitsViewModel, editing: String?, onDelete: () -> Unit, onClose: () -> Unit) {
     val nameField = rememberSaveable(saver = Saver({ it.text }, ::FormField)) { FormField(editing?.drop(1).orEmpty()) }
     val name = nameField.text
     val value = rememberSaveable(saver = Saver({ it.text }, ::FormField)) {

@@ -18,7 +18,6 @@ import us.stiffler.smoot.ui.SettingsScreen
 import us.stiffler.smoot.ui.UnitBrowserScreen
 import us.stiffler.smoot.ui.UnitsScreen
 import us.stiffler.smoot.ui.SmootTheme
-import us.stiffler.smoot.ui.VariablesScreen
 
 class MainActivity : ComponentActivity() {
     private val vm: UnitsViewModel by viewModels()
@@ -31,7 +30,6 @@ class MainActivity : ComponentActivity() {
             SmootTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 var showHelp by rememberSaveable { mutableStateOf(false) }
-                var showVariables by rememberSaveable { mutableStateOf(false) }
                 var showUnits by rememberSaveable { mutableStateOf(false) }
                 // The field to open on return to the main screen, for a function that needs its input.
                 var startIn by remember { mutableStateOf<Answer.Field?>(null) }
@@ -50,8 +48,6 @@ class MainActivity : ComponentActivity() {
                         onBack = { showHelp = false },
                         onTry = { have, want -> vm.tryExample(have, want); showHelp = false },
                     )
-                } else if (showVariables) {
-                    VariablesScreen(vm, onBack = { showVariables = false })
                 } else if (showUnits) {
                     UnitBrowserScreen(
                         vm,
@@ -67,7 +63,6 @@ class MainActivity : ComponentActivity() {
                         vm,
                         onOpenSettings = { showSettings = true },
                         onOpenHelp = { showHelp = true },
-                        onOpenVariables = { showVariables = true },
                         onOpenUnits = { showUnits = true },
                         startIn = startIn,
                     )

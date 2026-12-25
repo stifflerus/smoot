@@ -127,10 +127,16 @@ class RotationTest {
     }
 
     @Test
-    fun theValueOfANewVariableStaysOpen() {
+    fun theVariablesAndTheValueOfANewOneStayOpen() {
         waitLoaded()
         icon("Variables")
+        waitFor(hasContentDescription("New variable"))
+        rotate()
         icon("New variable")
         typeAndRotate("Value", "3 ft")
+        // The panel is still there behind the editor.
+        icon("Back")
+        icon("Cancel")
+        waitFor(hasContentDescription("New variable"))
     }
 }
