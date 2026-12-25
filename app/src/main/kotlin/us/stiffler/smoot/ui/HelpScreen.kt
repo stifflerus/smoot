@@ -177,10 +177,12 @@ internal val HelpTopics = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HelpScreen(onBack: () -> Unit, onTry: (have: String, want: String) -> Unit) {
+    val title = stringResource(R.string.help)
     Scaffold(
+        Modifier.screen(title),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.help)) },
+                title = { ScreenTitle(title) },
                 navigationIcon = { BackButton(onBack) },
             )
         },

@@ -281,6 +281,8 @@ class AccessibilityTest {
         back()
         described("Help").performClick()
         waitFor(hasText("= 91.44 cm") and isButton)
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Help")).assertExists()
+        rule.onNode(hasText("Help") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
     }
 
     @Test
