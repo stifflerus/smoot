@@ -87,6 +87,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -529,7 +530,10 @@ private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
  */
 @Composable
 internal fun SupportingText(text: String?, maxLines: Int = Int.MAX_VALUE) =
-    Text(text.orEmpty(), minLines = 2, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(
+        text.orEmpty(), minLines = 2, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.announced(text, afterPause = true, merge = false),
+    )
 
 /** Has screen readers say what is wrong in a text field, instead of only that something is. */
 internal fun Modifier.errorMessage(message: String?): Modifier =
@@ -582,6 +586,14 @@ internal fun ListHeading(text: String) {
 internal fun ClearButton(field: String, visible: Boolean, onClick: () -> Unit) {
     if (visible) TooltipIconButton(Icons.Filled.Clear, stringResource(R.string.clear_field, field), onClick = onClick)
 }
+
+/** The title in a screen's top bar, which screen readers can jump to as a heading. */
+@Composable
+internal fun ScreenTitle(text: String, fontFamily: FontFamily? = null) =
+    Text(text, fontFamily = fontFamily, modifier = Modifier.semantics { heading() })
+
+/** Has screen readers say [title] when this screen takes the place of another. */
+internal fun Modifier.screen(title: String): Modifier = semantics { paneTitle = title }
 
 @Composable
 internal fun BackButton(onClick: () -> Unit) {
@@ -697,15 +709,19 @@ private fun spokenResult(r: ResultView): String {
  *
  * Compose reports changes only of elements that are already on screen. So when this appears
  * together with its text, as on returning from typing, the text is set a moment later.
+ *
+ * With [afterPause], for what changes while typing, it is read once the text stays the same for a
+ * while. [merge] is for content of several elements; a single text needs none.
  */
 @Composable
-private fun Modifier.announced(text: String?): Modifier {
+internal fun Modifier.announced(text: String?, afterPause: Boolean = false, merge: Boolean = true): Modifier {
     var spoken by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(text) {
-        if (spoken == null && text != null) delay(ANNOUNCE_DELAY_MS)
+        if (afterPause) spoken = null // so that the old text isn't read in place of the new one
+        if (spoken == null && text != null) delay(if (afterPause) ANNOUNCE_PAUSE_MS else ANNOUNCE_DELAY_MS)
         spoken = text
     }
-    return semantics(mergeDescendants = true) {
+    return semantics(mergeDescendants = merge) {
         spoken?.let {
             liveRegion = LiveRegionMode.Polite
             contentDescription = it
@@ -715,6 +731,7 @@ private fun Modifier.announced(text: String?): Modifier {
 
 // Compose looks for changes to report every 100 ms.
 private const val ANNOUNCE_DELAY_MS = 300L
+private const val ANNOUNCE_PAUSE_MS = 700L
 
 /** The result, or in the same place and layout, the error. */
 @Composable
@@ -885,12 +902,12 @@ private fun HistorySheet(
 }
 
 @Composable
-internal fun EmptyListText(text: Int) {
+internal fun EmptyListText(text: Int, modifier: Modifier = Modifier) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp),
+        modifier = modifier.padding(16.dp),
     )
 }
 
