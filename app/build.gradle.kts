@@ -39,6 +39,11 @@ android {
                 // Robolectric downloads android-all jars; use Google's Maven Central mirror.
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.systemProperty("roborazzi.test.record", "true")
+                // Retakes the README's screenshots instead of writing them to app/screenshots; see StoreScreenshotsTest.
+                if (project.hasProperty("storeScreenshots")) {
+                    it.systemProperty("smoot.storeScreenshots", rootDir.resolve("fastlane/metadata/android/en-US/images/phoneScreenshots").path)
+                    it.outputs.upToDateWhen { false }
+                }
             }
         }
     }

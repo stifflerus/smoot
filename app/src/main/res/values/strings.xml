@@ -233,16 +233,16 @@
     <string name="help_intro">Smoot converts between thousands of units, and works out expressions that combine them. It works like GNU units, so if you know that program, you already know how to write them. Tap any example on this page to try it.</string>
     <string name="help_basics">The basics</string>
     <string name="help_basics_have">In “You have”, enter what you are starting with: a number and its unit, such as 3 ft.</string>
-    <string name="help_basics_want">In “You want”, enter the unit to convert to, such as cm. Press Enter or go back to see the result.</string>
+    <string name="help_basics_want">In “You want”, enter the unit to convert to, such as cm. Press Enter or go back to see the result. If Smoot can’t make sense of what you type, it says why below the field.</string>
     <string name="help_basics_result">The small text above a result says what kind it is, such as Conversion or Definition. Most conversions also show the inverse below, such as (1 / 0.010936133) cm. It is the same answer written as one divided by a number. You can hide it in Settings.</string>
     <string name="help_button_swap">Swap trades the two fields, to convert the other way.</string>
     <string name="help_button_clear">Clear both fields starts over. It appears when both fields have text.</string>
     <string name="help_button_copy">Copy puts the result on the clipboard.</string>
     <string name="help_finding">Finding units</string>
-    <string name="help_finding_typing">As you type, a list shows the units that match. Tap one to insert it. Functions such as sqrt and sin are listed too, and come with parentheses for their input.</string>
+    <string name="help_finding_typing">As you type, a list shows the units that match. Tap one to insert it, and keep typing. Smoot adds a space if another name follows. Functions such as sqrt and sin are listed too, and come with parentheses for their input.</string>
     <string name="help_finding_compatible">Not sure what to convert to? Fill in “You have”, then open “You want” and leave it empty. It lists every unit that fits, everyday ones first.</string>
     <string name="help_finding_names">Most units have a short and a long name, singular or plural: ft, foot and feet are the same. Capitals matter: mW is a milliwatt and MW is a megawatt. Prefixes such as kilo and micro go directly before a unit, as in kilometer or km.</string>
-    <string name="help_button_units">At the top of the main screen, this opens the whole units database. Search it by name or by what its notes say, and tap a unit to read about it. The names in its definition can be tapped too.</string>
+    <string name="help_button_units">At the top of the main screen, this opens the whole units database. Search it by name or by what its notes say, or show only one kind, such as prefixes. Tap a unit to read about it or use it in a field. The names in its definition can be tapped too.</string>
     <string name="help_finding_hold">Hold a unit in the list while typing to read about it without losing your place.</string>
     <string name="help_temperature">Temperatures</string>
     <string name="help_temperature_reading">Temperature scales start at different zeros, so a thermometer reading is written with its number in parentheses: tempF(75) is 75 °F. Use tempF for Fahrenheit, tempC for Celsius and tempK for kelvin. Converting to tempF or tempC takes a formula instead of a single factor, so the result is called a “Nonlinear conversion”.</string>
@@ -257,6 +257,8 @@
     <string name="help_lists_named">Common lists have a name: hms for hours, minutes and seconds, dms for degrees, arcminutes and arcseconds, and uswt for pounds and ounces. They are marked “unit list” among the units you find while typing.</string>
     <string name="help_lists_round">To get a whole number of the last unit too, turn on “Round unit lists” in Settings. The first example then gives 5 ft + 7 in. It also rounds a single unit if you put a semicolon after it, such as in;</string>
     <string name="help_lists_have">Lists work only in “You want”. In “You have”, add the parts instead: 5 ft + 7 in.</string>
+    <string name="help_lists_fraction">The units in a list can be fractions, such as the measuring cups you have:</string>
+    <string name="help_lists_factor">3|2 cup is three half cups. To see it as 3 * 1|2 cup, turn on “Keep fractions as written” in Settings.</string>
     <string name="help_mismatch">When units don’t match</string>
     <string name="help_mismatch_error">“Conformability error” means the two fields measure different things, such as kg vs m for a mass and a length. Often a unit is missing, or a / should be a *.</string>
     <string name="help_mismatch_reciprocal">“Reciprocal conversion” means the fields only match when one of them is turned upside down, so Smoot converted one divided by “You have”. That is how miles/gallon becomes liters/100 km. You can turn this off in Settings.</string>
@@ -278,9 +280,16 @@
     <string name="help_history_recorded">Smoot saves a query when you finish typing it and return to the main screen, with Enter or the back arrow. If “You want” is empty, the definition is saved, and filling in “You want” next replaces it with the conversion. Swapping the fields or clearing “You want” on the main screen saves the new query too.</string>
     <string name="help_button_history">Between the fields, this lists your past queries. Tap one to use it again, or swipe it away to delete it.</string>
     <string name="help_history_previous">The latest recorded result is always available as _ (an underscore alone), so you can carry on from it: 2 _ is twice that result.</string>
+    <string name="help_numbers">How numbers are written</string>
+    <string name="help_numbers_exponent">Very large and very small numbers are shortened with an e, for “times ten to the power”. The result below is 1.4959787 times 10^8, or about 150 million km. You can enter numbers this way too, such as 1.5e8 km.</string>
+    <string name="help_numbers_format">To change how results are written, choose a format in Settings. Float is the usual one, Fixed always shows the same number of decimal places, Scientific always uses an exponent, and Engineering keeps exponents to steps of three, like kilo, mega and micro. “Precision” sets the number of digits.</string>
+    <string name="help_numbers_only">To copy results into a spreadsheet or another app, choose “Number only” under “Result style”. It leaves out the unit.</string>
+    <string name="help_english">US and British units</string>
+    <string name="help_english_setting">A gallon, a pint or a ton is not the same in the US and in Britain. Smoot uses the British ones if your phone’s region is the United Kingdom, and otherwise the US ones. You can choose either in Settings.</string>
+    <string name="help_english_names">To say which one you mean, put us or br in front of the name. That works with either setting:</string>
     <string name="help_systems">Unit systems</string>
     <string name="help_systems_what">Smoot uses SI, and most people never need to change it. The other systems in Settings, such as Gaussian and natural units, are for physics. They change how electromagnetic and fundamental units are defined, so the same query can give another result. A banner above the fields shows when one is in use.</string>
     <string name="help_systems_records">Each system keeps its own history and variables. They are still there when you switch back.</string>
     <string name="help_online">Currency, prices and inflation</string>
-    <string name="help_online_update">These change over time. To get the latest, open Settings and tap “Update all” under “Online data”. Until then, Smoot uses the data it came with or last downloaded. The last example shows what 100 US dollars of 1970 are worth now.</string>
+    <string name="help_online_update">Exchange rates, the prices of cryptocurrencies and precious metals, and US inflation change over time. To get the latest, open Settings and tap “Update all” under “Online data”. Until then, Smoot uses the data it came with or last downloaded. The last example shows what 100 US dollars of 1970 are worth now.</string>
 </resources>
