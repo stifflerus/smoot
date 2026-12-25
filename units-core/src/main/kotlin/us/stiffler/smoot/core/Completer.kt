@@ -236,20 +236,17 @@ class Completer(private val db: Database) {
 
         /**
          * [replaceWord] with a picked suggestion, and the cursor after it. A unit gets no space: see
-         * [isFinished] and [separate] for how typing goes on. A function from the data files gets
-         * one, with the cursor past it. A built-in function gets parentheses, with the cursor inside,
-         * or uses the ones already there.
+         * [isFinished] and [separate] for how typing goes on. A function gets parentheses, with the
+         * cursor inside, or uses the ones already there. See [opensNothing] for going without them.
          */
         fun insertPicked(text: String, cursor: Int, picked: Suggestion): Pair<String, Int> {
             val (new, end) = replaceWord(text, cursor, picked.name)
-            if (picked.kind == Kind.BUILTIN_FUNCTION) {
+            if (picked.kind == Kind.FUNCTION || picked.kind == Kind.BUILTIN_FUNCTION) {
                 val next = (end until new.length).firstOrNull { new[it] != ' ' }
                 if (next != null && new[next] == '(') return new to next + 1
                 return new.substring(0, end) + "()" + new.substring(end) to end + 1
             }
-            if (picked.kind != Kind.FUNCTION) return new to end
-            val spaced = if (new.getOrNull(end) == ' ') new else new.substring(0, end) + " " + new.substring(end)
-            return spaced to end + 1
+            return new to end
         }
 
         /**
@@ -292,5 +289,13 @@ class Completer(private val db: Database) {
         fun closesTwice(old: String, cursor: Int, new: String): Boolean =
             old.getOrNull(cursor) == ')' && new == old.substring(0, cursor) + ")" + old.substring(cursor) &&
                 new.count { it == ')' } > new.count { it == '(' }
+
+        /**
+         * True if the edit from [old] to [new] only deleted the `(` before the cursor of an empty `()`.
+         * The `)` should then go too, as in code editors: that turns a picked `tempF()` into `tempF`,
+         * for converting to it or looking up its definition.
+         */
+        fun opensNothing(old: String, cursor: Int, new: String): Boolean =
+            cursor > 0 && old.startsWith("()", cursor - 1) && new == old.removeRange(cursor - 1, cursor)
     }
 }

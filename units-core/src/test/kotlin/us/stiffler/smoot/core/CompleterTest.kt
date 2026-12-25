@@ -52,14 +52,27 @@ class CompleterTest {
         }
     }
 
-    @Test fun aPickedBuiltInFunctionGetsParentheses() {
-        fun pick(text: String, cursor: Int) =
-            Completer.insertPicked(text, cursor, Completer.Suggestion("sqrt", Completer.Kind.BUILTIN_FUNCTION, ""))
+    @Test fun aPickedFunctionGetsParentheses() {
+        fun pick(text: String, cursor: Int, name: String = "sqrt", kind: Completer.Kind = Completer.Kind.BUILTIN_FUNCTION) =
+            Completer.insertPicked(text, cursor, Completer.Suggestion(name, kind, ""))
         assertEquals("sqrt()" to 5, pick("sqr", 3))
         assertEquals("2 sqrt() + 1" to 7, pick("2 sq + 1", 4))
         // Parentheses already there are used.
         assertEquals("sqrt(9 m^2)" to 5, pick("sq(9 m^2)", 2))
         assertEquals("sqrt (9)" to 6, pick("sq (9)", 2))
+        // Functions from the data files are no different.
+        assertEquals("tempF()" to 6, pick("temp", 4, "tempF", Completer.Kind.FUNCTION))
+        assertEquals("tempF(75)" to 6, pick("tem(75)", 3, "tempF", Completer.Kind.FUNCTION))
+    }
+
+    @Test fun deletingTheOpeningOfEmptyParenthesesLeavesTheClosingOne() {
+        assertTrue(Completer.opensNothing("tempF()", 6, "tempF)"))
+        assertTrue(Completer.opensNothing("2 bmi() + 1", 6, "2 bmi) + 1"))
+        assertTrue(!Completer.opensNothing("tempF(75)", 6, "tempF75)")) // not empty
+        assertTrue(!Completer.opensNothing("tempF()", 6, "tempF(")) // the closing one was deleted
+        assertTrue(!Completer.opensNothing("tempF()", 7, "tempF(")) // likewise
+        assertTrue(!Completer.opensNothing("tempF()", 6, "tempF(7)"))
+        assertTrue(!Completer.opensNothing("", 0, ""))
     }
 
     @Test fun aClosingParenthesisIsNotDoubled() {
@@ -193,7 +206,6 @@ class CompleterTest {
         assertEquals("km" to 2, pick("", 0, "km"))
         assertEquals("joule*s" to 5, pick("jou*s", 3, "joule"))
         assertEquals("foot lbf" to 4, pick("foo lbf", 3, "foot"))
-        assertEquals("tempF " to 6, pick("tempF", 5, "tempF", Completer.Kind.FUNCTION))
         assertEquals("kilo" to 4, pick("kil", 3, "kilo", Completer.Kind.PREFIX))
     }
 

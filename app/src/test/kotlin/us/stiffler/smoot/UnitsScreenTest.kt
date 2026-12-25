@@ -1457,6 +1457,59 @@ class UnitsScreenTest {
         waitForEditor("foot _lambda m")
     }
 
+    /** A function comes with parentheses for its input. Backspace right away leaves its name alone (#73). */
+    @Test
+    fun aPickedFunctionGetsParenthesesThatBackspaceRemoves() {
+        rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
+        val tempF = hasText("tempF") and hasText("function") and hasClickAction()
+        fun pickTempF(typed: String = "temp") {
+            rule.waitUntilAtLeastOneExists(tempF, 10_000)
+            rule.onNode(tempF).performClick()
+            waitForEditor(typed.removeSuffix("temp") + "tempF()")
+        }
+        fun backspace(times: Int = 1) {
+            val keyboard = keyboard()
+            rule.runOnUiThread { repeat(times) { keyboard.deleteSurroundingText(1, 0) } }
+        }
+        haveField().open()
+        val have = haveField().editor
+        have.performTextInput("temp")
+        pickTempF()
+        have.performTextInput("75")
+        waitForEditor("tempF(75)")
+        // With an input there, backspace is as usual, until the parentheses are empty again.
+        backspace()
+        waitForEditor("tempF(7)")
+        backspace()
+        waitForEditor("tempF()")
+        backspace()
+        waitForEditor("tempF")
+        waitGone("function")
+        // The name is like any picked one: it can be changed, and another name gets a space.
+        have.performTextInput("m")
+        waitForEditor("tempF m")
+        // Inside a longer expression, only the parentheses go.
+        have.performTextReplacement("2 temp")
+        pickTempF("2 temp")
+        backspace()
+        waitForEditor("2 tempF")
+        // Holding backspace goes on into the name, also when faster than the screen is redrawn.
+        have.performTextReplacement("temp")
+        pickTempF()
+        backspace(times = 3)
+        waitForEditor("tem")
+
+        have.performTextReplacement("300 K")
+        back()
+        wantField().open()
+        wantField().editor.performTextInput("temp")
+        pickTempF()
+        backspace()
+        waitForEditor("tempF")
+        back()
+        rule.waitUntilAtLeastOneExists(hasText("tempF(80.33)"), 10_000)
+    }
+
     /** Letters that come faster than the screen is redrawn all end up after the added space. */
     @Test
     fun fastTypingAfterAPickedUnitKeepsEveryLetter() {

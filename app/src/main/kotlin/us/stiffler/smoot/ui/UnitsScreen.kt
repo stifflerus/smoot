@@ -362,7 +362,7 @@ private fun FieldPage(
  * It holds the names starting with or containing the word at the cursor, variables first. With
  * [fitting], for "You want", units that fit "You have" come before the others, and all of them are
  * listed while the field is empty. Picking a name replaces only that word and calls [onReplace] with
- * the new value and, for a unit or variable, the text up to the end of the name. While that is [picked]
+ * the new value and, except for a prefix, the text up to the end of the name. While that is [picked]
  * and the cursor is still there, the name is finished and the list is clear, as it is between words.
  * Then `_` and the variables are in one line at the top. [exclude] is a variable to leave out: the one whose value is being typed. Without [withVariables]
  * there are only units. Holding a unit
@@ -395,8 +395,9 @@ internal fun NameList(
     LaunchedEffect(units) { listState.scrollToItem(0) }
     val pick = { s: Completer.Suggestion ->
         val (newText, newCursor) = Completer.insertPicked(value.text, cursor, s)
-        val finished = s.kind == Completer.Kind.UNIT || s.kind == Completer.Kind.UNIT_LIST
-        onReplace(TextFieldValue(newText, TextRange(newCursor)), newText.substring(0, newCursor).takeIf { finished })
+        // For a function, the cursor is past its parenthesis.
+        val upToName = newText.substring(0, newCursor).removeSuffix("(").trimEnd()
+        onReplace(TextFieldValue(newText, TextRange(newCursor)), upToName.takeIf { s.kind != Completer.Kind.PREFIX })
     }
 
     LazyColumn(modifier, state = listState) {

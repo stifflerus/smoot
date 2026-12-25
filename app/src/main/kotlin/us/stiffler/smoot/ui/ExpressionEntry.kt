@@ -139,7 +139,7 @@ internal fun ExpressionPage(
     // taken it over, on the next recomposition, the keyboard may still report its unfinished word
     // ("jou"), which would undo the pick ("joule").
     var replacing by remember { mutableStateOf(false) }
-    // The text up to the end of the name picked last, if it is a unit or variable. That name is
+    // The text up to the end of the name picked last, unless it is a prefix. That name is
     // finished: nothing is suggested for it, and a name typed right after it gets a space in between.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val replace = { new: TextFieldValue, pick: String? -> replacing = true; picked = pick; change(new) }
@@ -149,8 +149,17 @@ internal fun ExpressionPage(
     // longer counts as picked, so deleting the space joins the two.
     var unspaced by remember { mutableStateOf<TextFieldValue?>(null) }
     if (unspaced != null) SideEffect { unspaced = null; picked = null }
-    val type = { new: TextFieldValue ->
+    // The text from the `)` on that went with its deleted `(`. Until the text field has taken that
+    // over, the keyboard's further edits, as while backspace is held, still come with the `)`.
+    var unclosed by remember { mutableStateOf<String?>(null) }
+    if (unclosed != null) SideEffect { unclosed = null }
+    val type = { typed: TextFieldValue ->
         val old = unspaced ?: value
+        if (old.selection.collapsed && Completer.opensNothing(old.text, old.selection.start, typed.text)) {
+            unclosed = old.text.substring(old.selection.start)
+        }
+        val new = unclosed?.takeIf { typed.text.endsWith(it) }
+            ?.let { TextFieldValue(typed.text.removeSuffix(it) + it.drop(1), typed.selection) } ?: typed
         val spaced = picked?.takeIf { old.selection.collapsed }?.let { Completer.separate(old.text, old.selection.start, new.text, it) }
         if (spaced != null) {
             unspaced = old
