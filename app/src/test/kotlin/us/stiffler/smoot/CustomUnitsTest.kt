@@ -273,4 +273,16 @@ class CustomUnitsTest {
         rule.onNode(hasContentDescription("Input unit")).performScrollTo()
         screenshot("80_function_large_text")
     }
+
+    @Test
+    fun longTextsWrapInForms() {
+        openBrowser()
+        new("Function")
+        fill("Name", "a_function_with_a_name_that_is_longer_than_a_line")
+        fill("Input", "temperature")
+        enter("Input unit", "kilogram*meter^2/second^2")
+        enter("Result unit", "microjoule")
+        enter("Formula", "temperature*(3 kilogram*meter^2)/(1.5e-3 second^2)*2|3")
+        screenshot("93_long_form")
+    }
 }

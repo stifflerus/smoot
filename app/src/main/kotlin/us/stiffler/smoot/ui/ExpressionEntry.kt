@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -69,9 +68,10 @@ internal fun ExpressionField(entry: Entry, error: String?, onOpen: (Entry) -> Un
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(entry.label, maxLines = 1) },
-                singleLine = true,
+                minLines = EXPRESSION_LINES,
                 isError = error != null,
                 textStyle = monospace(),
+                visualTransformation = BreakBetweenTokens,
                 modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
             )
             // The outline starts 8 dp down, below the room for the label.
@@ -177,17 +177,17 @@ internal fun ExpressionPage(
 
     Scaffold(topBar = { TopAppBar(title = { ScreenTitle(title) }, navigationIcon = { BackButton(onClick = { close() }) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            OutlinedTextField(
+            WrappingTextField(
                 value = value,
                 onValueChange = { if (!closed && !replacing) type(it) },
                 placeholder = hint?.let { { Text(it) } },
-                singleLine = true,
+                // A longer text scrolls, to leave room for the names.
+                maxLines = 6,
                 isError = error != null,
                 supportingText = { SupportingText(error) },
                 trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue(""), null) } },
                 keyboardOptions = PlainText.copy(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Done),
-                keyboardActions = KeyboardActions(onNext = { leave(); onNext?.invoke() }, onDone = { close() }),
-                textStyle = monospace(),
+                onEnter = { if (onNext != null) { leave(); onNext() } else close() },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
                     .semantics { contentDescription = title }.errorMessage(error),
             )

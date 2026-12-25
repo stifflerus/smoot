@@ -312,10 +312,11 @@ private fun FieldButton(label: String, text: String, isError: Boolean, onClick: 
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
-            singleLine = true,
+            minLines = EXPRESSION_LINES,
             isError = isError,
             trailingIcon = if (text.isEmpty()) null else { { Spacer(Modifier.size(48.dp)) } },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            textStyle = monospace(),
+            visualTransformation = BreakBetweenTokens,
             modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
         )
         // The outline starts 8 dp down, below the room for the label.
