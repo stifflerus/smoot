@@ -61,7 +61,6 @@ internal fun AboutSheet(onDismiss: () -> Unit) {
             }
             Paragraph(R.string.about_copyright)
             Paragraph(R.string.about_database)
-            Paragraph(R.string.about_license)
         }
     }
 }
