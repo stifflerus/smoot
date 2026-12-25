@@ -1,5 +1,6 @@
 package us.stiffler.smoot
 
+import android.os.Looper
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,7 +15,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -26,10 +26,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import us.stiffler.smoot.core.CustomUnit
 import us.stiffler.smoot.core.UnitCatalog.Kind
+import java.time.Duration
 
 /** Deleting: what goes with it, how to take it back, and what the app warns of. */
 @OptIn(ExperimentalTestApi::class)
@@ -105,6 +107,27 @@ class UndoTest {
         waitPrevious("0.9144 m")
     }
 
+    /** `_` in "You want" is what it was when the query was recorded, until the query changes. */
+    @Test
+    fun aRecordedResultStaysWhenItIsWorkedOutAgain() {
+        waitLoaded()
+        query("3 ft", "cm")
+        query("6 ft", "_")
+        rule.waitUntil(10_000) { vm().result?.headline?.startsWith("2 ") == true }
+        rule.runOnUiThread { vm().saveVariable("_unrelated", "1") } // has the result worked out again
+        later()
+        assertTrue("${vm().result?.headline}", vm().result!!.headline.startsWith("2 "))
+        rule.runOnUiThread { vm().onHaveChange("18 ft") }
+        rule.waitUntil(10_000) { later(); vm().result?.headline?.startsWith("3 ") == true }
+    }
+
+    /** Lets the pause pass after which a result is worked out. */
+    private fun later() {
+        rule.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        rule.waitForIdle()
+    }
+
     @Test
     fun theSameQueryTwiceLosesOnlyTheOneDeleted() {
         waitLoaded()
@@ -177,11 +200,14 @@ class UndoTest {
     }
 
     @Test
-    fun settingsShowTheVersionAndTheLicense() {
+    fun theAppsNameOpensAbout() {
         waitLoaded()
-        icon("Settings")
-        rule.onNode(hasText("Get the source code")).performScrollTo()
-        rule.onNode(hasText("Smoot 1.0.0")).assertExists()
+        click(hasText("Smoot"))
+        waitFor(hasText("Version 1.0.0"))
+        click(hasText("Source code"))
+        assertEquals("https://github.com/stifflerus/smoot", shadowOf(rule.activity).nextStartedActivity.dataString)
+        rule.activityRule.scenario.recreate()
+        waitFor(hasText("Version 1.0.0"))
         rule.waitForIdle()
         shot("98_about")
     }

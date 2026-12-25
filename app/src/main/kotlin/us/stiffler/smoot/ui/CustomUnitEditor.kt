@@ -40,7 +40,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,9 +99,43 @@ private class CustomForm(unit: CustomUnit) {
         if (inputs.size == 1) inverse.text else "", points.map { (x, y) -> x.text to y.text },
     )
 
+    /** Adds [nextInList] to [list]. */
+    fun addNextToList() {
+        val new = nextInList.text.trim()
+        nextInList.text = ""
+        if (new.isNotEmpty()) list.add(new)
+    }
+
+    /** Keeps which entry of this form is being typed, if any. */
+    val entrySaver = listSaver<Entry?, Any?>(
+        save = { e -> if (e == null) emptyList() else listOf(e.error?.name, e.input, e.label, e.hint) },
+        restore = { (error, input, label, hint) ->
+            val about = Field.valueOf(error as String)
+            field(about, input as Int)?.let { entry(it, label as String, about, input, hint as String?) }
+        },
+    )
+
+    /** The expression that an error [about] it belongs to, for the given one of [inputs]. */
+    private fun field(about: Field, input: Int): FormField? = when (about) {
+        Field.DEFINITION -> definition
+        Field.LIST -> nextInList
+        Field.INPUT_UNIT -> inputs.getOrNull(input)?.second
+        Field.RESULT_UNIT -> resultUnit
+        Field.INVERSE -> inverse
+        else -> null
+    }
+
+    private fun entry(field: FormField, label: String, about: Field, input: Int, hint: String?) =
+        Entry(field, label, about, input, hint, onDone = if (about == Field.LIST) ::addNextToList else { {} })
+
     companion object {
-        val Saver = Saver<CustomForm, String>(
-            save = { it.unit().toJson().toString() }, restore = { s -> customUnit(JSONObject(s))?.let(::CustomForm) },
+        // unit() leaves out or merges what the form still keeps apart, so that goes along.
+        val Saver = listSaver<CustomForm, String>(
+            save = { form ->
+                val unit = form.unit().copy(list = form.list.toList(), inverse = form.inverse.text)
+                listOf(unit.toJson().toString(), form.nextInList.text)
+            },
+            restore = { (unit, next) -> customUnit(JSONObject(unit))?.let(::CustomForm)?.apply { nextInList.text = next } },
         )
     }
 }
@@ -134,7 +168,7 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
     val check = checked?.second
     val canSave = ready && check?.complete == true && checked?.first == unit
 
-    var discarding by remember { mutableStateOf(false) }
+    var discarding by rememberSaveable { mutableStateOf(false) }
     val close = { if (unit == initial) onClose() else discarding = true }
     BackHandler(onBack = close)
     if (discarding) {
@@ -143,19 +177,19 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
     // Units that use this one go by its name.
     val users by produceState<CustomUsers?>(null, editing, ready) { value = editing?.let { vm.usersOf(it) } }
     val save = { val saved = unit.cleaned(); vm.saveCustom(saved, editing); onSaved(saved) }
-    var renaming by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     val renameWarning = if (editing == null || unit.cleaned().key == editing.key) null else users?.let { usersWarning(editing.key, it) }
     if (renaming && editing != null) {
         ConfirmDialog(
-            stringResource(R.string.custom_rename_confirm, editing.key, unit.cleaned().key), renameWarning, R.string.rename,
-            onConfirm = { renaming = false; save() }, onDismiss = { renaming = false },
+            stringResource(R.string.custom_rename_confirm, editing.key, unit.cleaned().key), null, R.string.rename,
+            onConfirm = { renaming = false; save() }, onDismiss = { renaming = false }, warning = renameWarning,
         )
     }
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (editing == null) nameFocus.requestFocus() }
     val scroll = rememberScrollState()
     // The expression being typed on its page, in place of the form.
-    var entry by remember { mutableStateOf<Entry?>(null) }
+    var entry by rememberSaveable(stateSaver = form.entrySaver) { mutableStateOf(null) }
     val errorOf = { e: Entry -> errors[e.error].takeIf { e.input < 0 || e.input == errorInput } }
     entry?.let { return EntryPage(vm, it, errorOf(it), onClose = { entry = null }) }
 
@@ -246,11 +280,6 @@ private fun NameField(form: CustomForm, error: String?, replaces: String?, onNex
 /** The units of a list. Adding one puts it in its place by size, which is the order the list needs. */
 @Composable
 private fun ColumnScope.ListFields(vm: UnitsViewModel, form: CustomForm, error: String?, onOpen: (Entry) -> Unit) {
-    val add = {
-        val new = form.nextInList.text.trim()
-        form.nextInList.text = ""
-        if (new.isNotEmpty()) form.list.add(new)
-    }
     LaunchedEffect(form.list.toList()) {
         val sorted = vm.largestFirst(form.list.toList())
         if (sorted != form.list.toList()) { form.list.clear(); form.list.addAll(sorted) }
@@ -263,7 +292,7 @@ private fun ColumnScope.ListFields(vm: UnitsViewModel, form: CustomForm, error: 
         }
         HorizontalDivider()
     }
-    val entry = Entry(form.nextInList, stringResource(R.string.custom_list_add), Field.LIST, hint = stringResource(R.string.custom_list_hint), onDone = add)
+    val entry = Entry(form.nextInList, stringResource(R.string.custom_list_add), Field.LIST, hint = stringResource(R.string.custom_list_hint), onDone = form::addNextToList)
     AddButton(R.string.custom_list_add) { onOpen(entry) }
     FieldsMessage(error, stringResource(R.string.custom_list_least))
 }

@@ -118,15 +118,17 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
 
     /**
-     * What `_` stood for in "You have" when the query was recorded, while that text is unchanged.
-     * Recording a query changes `_`, but filling in or changing "You want" afterwards goes on with
-     * the same query: `2 _` must not double again. Null if "You have" doesn't use `_`, itself or
-     * through a variable.
+     * What `_` stood for when the query was recorded, while its text is unchanged. Recording a
+     * query changes `_`, but filling in or changing "You want" afterwards goes on with the same
+     * query: `2 _` must not double again. If only "You want" uses `_`, both texts must stay, so
+     * that `6 ft` to `_` keeps its result when it is worked out again, as after a changed setting.
+     * Null if neither uses `_`, itself or through a variable.
      */
     private var pinned: PinnedPrevious?
-        get() = saved.get<String>(KEY_PINNED_HAVE)?.let { PinnedPrevious(it, saved[KEY_PINNED_PREVIOUS]) }
+        get() = saved.get<String>(KEY_PINNED_HAVE)?.let { PinnedPrevious(it, saved[KEY_PINNED_WANT], saved[KEY_PINNED_PREVIOUS]) }
         set(value) {
             saved[KEY_PINNED_HAVE] = value?.have
+            saved[KEY_PINNED_WANT] = value?.want
             saved[KEY_PINNED_PREVIOUS] = value?.previous
         }
 
@@ -253,7 +255,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     private fun fieldsChanged() {
         if (frozenFor != null && (have.trim() to want.trim()) != frozenFor) frozenFor = null
-        if (pinned != null && have.trim() != pinned?.have) pinned = null
+        if (pinned?.isFor(have.trim(), want.trim()) == false) pinned = null
     }
 
     /** Exchanges the fields, and records the query that makes. */
@@ -300,7 +302,10 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         frozenFor = key
         val preview = previewKey(h, w)
         val r = records
-        if (pinned == null && usesPrevious(h, r.variables)) pinned = PinnedPrevious(key.first, r.previous)
+        if (pinned == null) {
+            if (usesPrevious(h, r.variables)) pinned = PinnedPrevious(key.first, null, r.previous)
+            else if (usesPrevious(w, r.variables)) pinned = PinnedPrevious(key.first, key.second, r.previous)
+        }
         val pin = pinned
         viewModelScope.launch {
             val now = evaluate(u, h, w, pin) ?: return@launch
@@ -659,6 +664,7 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         const val KEY_FROZEN_HAVE = "frozen_have"
         const val KEY_FROZEN_WANT = "frozen_want"
         const val KEY_PINNED_HAVE = "pinned_have"
+        const val KEY_PINNED_WANT = "pinned_want"
         const val KEY_PINNED_PREVIOUS = "pinned_previous"
         const val MAX_HISTORY = 1000
         const val PREVIEW_DELAY_MS = 500L
@@ -730,8 +736,10 @@ sealed interface DatabaseStatus {
     ) : DatabaseStatus
 }
 
-/** The value [previous] that `_` keeps for the "You have" text [have]. */
-private class PinnedPrevious(val have: String, val previous: String?)
+/** The value [previous] that `_` keeps for the "You have" text [have], and only with the "You want" text [want] if given. */
+private class PinnedPrevious(val have: String, val want: String?, val previous: String?) {
+    fun isFor(have: String, want: String) = have == this.have && (this.want == null || want == this.want)
+}
 
 /** Runs [block] with `_` as [pin] has it, if given. Runs on the engine thread. */
 private inline fun <T> Units.withPrevious(pin: PinnedPrevious?, block: () -> T): T {

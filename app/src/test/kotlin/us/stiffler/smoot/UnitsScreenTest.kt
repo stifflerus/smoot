@@ -471,22 +471,19 @@ class UnitsScreenTest {
         rule.onRoot().captureRoboImage("screenshots/44_error_large_text_main.png")
     }
 
-    /** Errors of several lines, from unit lists and functions, have the details below on the main screen. */
+    /** A function that doesn't fit reads like any other mismatch. */
     @Test
-    fun errorDetailsShowAsNotes() {
+    fun mismatchWithAFunctionLooksLikeOthers() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         haveField().performTextInput("3 m")
         wantField().open()
         wantField().editor.performTextInput("tempF")
-        val message = "Conformability error: conversion requires dimensions of 'K'"
+        val message = "Conformability error: m vs K"
         rule.waitUntilAtLeastOneExists(hasText(message), 10_000)
-        rule.onNode(hasText("K = 1 K")).assertDoesNotExist()
         back()
-        rule.waitUntilAtLeastOneExists(hasText(message), 10_000)
-        rule.onNode(hasText("Error in “You want”")).assertExists()
-        rule.onNode(hasText("3 m = 3 m")).assertExists()
-        rule.onNode(hasText("K = 1 K")).assertExists()
-        rule.onRoot().captureRoboImage("screenshots/45_error_details.png")
+        rule.waitUntilAtLeastOneExists(hasText("m vs K"), 10_000)
+        rule.onNode(hasText("Conformability error")).assertExists()
+        rule.onRoot().captureRoboImage("screenshots/45_function_mismatch.png")
     }
 
     @Test

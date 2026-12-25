@@ -78,7 +78,7 @@ App ID: `us.stiffler.smoot`.
   - **Unit lists and fractions**: rounding the last unit of a list, and writing several of a fraction as
     `3 * 1|2 cup` instead of `3|2 cup`.
   - **Online data**: see below.
-  - **About**: the version, the license and the source code.
+- **About**, opened by tapping the app's name on the main screen: the version, copyright, license and source code.
 - **Online data**: four items, updated together by "Update all" in Settings. Each shows the date of its
   data and the result of the last update, and fails on its own. The bundled files stay as the fallback.
   - **Currency exchange rates** from exchangerate-api.com's open endpoint (`currency.units`), fetched at

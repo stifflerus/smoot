@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +62,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -151,8 +153,9 @@ fun UnitsScreen(
     // remembers, such as the cursor, meanwhile.
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     val fieldPages = rememberSaveableStateHolder()
-    var confirmClearHistory by remember { mutableStateOf(false) }
-    var showHistory by remember { mutableStateOf(false) }
+    var confirmClearHistory by rememberSaveable { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
 
     // Returning from a field's page to the main screen, with Enter or Back, records the query it
     // shows: a conversion, or a definition while "You want" is empty.
@@ -192,7 +195,7 @@ fun UnitsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = { AppName(onClick = { showAbout = true }) },
                 actions = {
                     TooltipIconButton(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.units), onClick = { vm.freeze(); onOpenUnits() })
                     TooltipIconButton(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help), onClick = onOpenHelp)
@@ -235,9 +238,21 @@ fun UnitsScreen(
             onDismiss = { showHistory = false },
         )
     }
+    if (showAbout) AboutSheet(onDismiss = { showAbout = false })
     if (confirmClearHistory) {
         ConfirmDialog(R.string.clear_history_confirm, onConfirm = { vm.clearHistory(); confirmClearHistory = false }, onDismiss = { confirmClearHistory = false })
     }
+}
+
+/** The app's name, which opens the About panel. */
+@Composable
+private fun AppName(onClick: () -> Unit) {
+    Box(
+        Modifier.offset(x = (-8).dp).clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = stringResource(R.string.about_open), role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize().padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(stringResource(R.string.app_name)) }
 }
 
 @Composable
@@ -982,12 +997,20 @@ private fun SheetRow(tag: String?, text: String, below: String?, modifier: Modif
 internal fun ConfirmDialog(title: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) =
     ConfirmDialog(stringResource(title), null, R.string.clear_all, onConfirm, onDismiss)
 
+/** Asks before doing something. The [warning], about what else it affects, is in red below the [text]. */
 @Composable
-internal fun ConfirmDialog(title: String, text: String?, confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDialog(title: String, text: String?, confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit, warning: String? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = text?.let { { Text(it) } },
+        text = if (text == null && warning == null) null else {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (text != null) Text(text)
+                    if (warning != null) Text(warning, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

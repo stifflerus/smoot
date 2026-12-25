@@ -37,6 +37,20 @@ class ResultViewTest {
         check("170 cm", "ft;1|8 in", Answer.Kind.UNIT_LIST, "5 ft + 55|8 in", null, "Rounded down to nearest 1|8 in")
     }
 
+    /** They all read like the first: "m vs kg". */
+    @Test
+    fun everyMismatchNamesBothSides() {
+        for (verbose in listOf(2, 0)) {
+            units.verbose = verbose
+            fun sides(have: String, want: String) = ResultView.from(have, units.convert(have, want, commit = false)).let { Triple(it.kind, it.notes, it.errorField) }
+            val error = Answer.Kind.CONFORMABILITY_ERROR
+            assertEquals(Triple(error, listOf("1 m", "1 kg"), Answer.Field.WANT), sides("m", "kg"))
+            assertEquals(Triple(error, listOf("3 m", "1 K"), Answer.Field.WANT), sides("3 m", "tempF"))
+            assertEquals(Triple(error, listOf("0.3048 m", "1 kg"), Answer.Field.WANT), sides("3 m", "ft;kg"))
+            assertEquals(Triple(error, listOf("3 kg", "0.3048 m"), Answer.Field.WANT), sides("3 kg", "ft;in"))
+        }
+    }
+
     @Test
     fun definitionsExplainThemselvesInNotes() {
         check("newton", "", Answer.Kind.DEFINITION, "1 kg m / s^2", null, "kg m / s^2")

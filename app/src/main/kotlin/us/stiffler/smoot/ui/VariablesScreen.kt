@@ -60,7 +60,7 @@ import us.stiffler.smoot.usesVariables
 fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
     // The variable open in the editor: its name, or "" for a new one.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmClear by remember { mutableStateOf(false) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val offerUndo = rememberUndo(snackbar)
     val resources = LocalResources.current

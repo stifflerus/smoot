@@ -119,7 +119,7 @@ fun UnitBrowserScreen(vm: UnitsViewModel, onBack: () -> Unit, onUse: (UnitCatalo
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(KindFilter.ALL) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    var choosing by remember { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf<Kind?>(null) }
     var results by remember { mutableStateOf<List<UnitCatalog.Match>?>(null) }
     // What the list was last scrolled to the top for, so that it stays put on return from the details.
@@ -291,7 +291,7 @@ internal fun UnitDetailsScreen(
         val details by produceState<UnitCatalog.Details?>(null, catalog) { value = catalog?.let { vm.unitDetails(it, shown) } }
         val custom = if (onUse == null) null else details?.entry?.custom
         var editing by rememberSaveable { mutableStateOf(false) }
-        var deleting by remember { mutableStateOf(false) }
+        var deleting by rememberSaveable { mutableStateOf(false) }
         if (editing) {
             // The database may still be loading if the app was restarted here.
             val unit = custom ?: vm.customUnits.firstOrNull { it.key == shown }
@@ -307,9 +307,9 @@ internal fun UnitDetailsScreen(
         if (deleting && custom != null) {
             val restores = if (details?.replaced == null) null else stringResource(R.string.custom_delete_restores, custom.key)
             ConfirmDialog(
-                stringResource(R.string.custom_delete_confirm, custom.key),
-                listOfNotNull(restores, users?.let { usersWarning(custom.key, it) }).joinToString("\n\n").ifEmpty { null }, R.string.delete,
+                stringResource(R.string.custom_delete_confirm, custom.key), restores, R.string.delete,
                 onConfirm = { deleting = false; vm.removeCustom(custom); back() }, onDismiss = { deleting = false },
+                warning = users?.let { usersWarning(custom.key, it) },
             )
         }
         Scaffold(
