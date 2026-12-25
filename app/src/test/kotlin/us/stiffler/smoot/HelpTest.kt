@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +59,17 @@ class HelpTest {
         assertEquals("5 ft + 7 in", result("170 cm", "ft;in").headline)
         assertEquals("67 in", result("170 cm", "in;").headline)
         units.round = false
+        units.showFactor = true
+        assertEquals("3 * 1|2 cup + 1|4 cup", result("1.75 cup", "1|2 cup;1|4 cup").headline)
+        units.showFactor = false
+        assertEquals("1.5e+08 km", result("1.5e8 km", "km").headline)
+        val british = Units(Database.loadBundled(env = mapOf("UNITS_ENGLISH" to "GB")), verbose = 2)
+        for (unit in listOf("gallon", "pint", "ton")) {
+            for ((prefix, set) in listOf("us" to units, "br" to british)) {
+                assertEquals(1.0, set.convert(unit, "$prefix$unit", commit = false).let { ResultView.from(unit, it).headline }.substringBefore(' ').toDouble(), 0.0)
+            }
+            assertNotEquals("1 br$unit", result("us$unit", "br$unit").headline)
+        }
         assertEquals(Answer.Kind.RECIPROCAL, result("1/2 inch", "mm").kind)
         assertEquals(Answer.Kind.RECIPROCAL, result("30 miles/gallon", "liters/100 km").kind)
         assertEquals(Answer.Kind.FUNCTION, result("300 K", "tempF").kind)
@@ -73,7 +85,7 @@ class HelpTest {
         rule.onNode(hasContentDescription("Help")).performClick()
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("screenshots/31_help.png")
-        for ((i, title) in listOf("60 miles/hour", "10000 s", "History", "100 USdollars_in").withIndex()) {
+        for ((i, title) in listOf("60 miles/hour", "10000 s", "History", "1 brgallon", "100 USdollars_in").withIndex()) {
             rule.onNode(hasText(title, substring = title != "History")).performScrollTo()
             rule.waitForIdle()
             rule.onRoot().captureRoboImage("screenshots/${32 + i}_help.png")

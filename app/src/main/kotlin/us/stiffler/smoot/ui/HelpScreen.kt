@@ -106,6 +106,9 @@ internal val HelpTopics = listOf(
         HelpItem.Example("10000 s", "hms", "2 hr + 46 min + 40 sec"),
         HelpItem.Paragraph(R.string.help_lists_round),
         HelpItem.Paragraph(R.string.help_lists_have),
+        HelpItem.Paragraph(R.string.help_lists_fraction),
+        HelpItem.Example("1.75 cup", "1|2 cup;1|4 cup", "3|2 cup + 1|4 cup"),
+        HelpItem.Paragraph(R.string.help_lists_factor),
     ),
     HelpTopic(
         R.string.help_mismatch,
@@ -143,6 +146,19 @@ internal val HelpTopics = listOf(
         HelpItem.Paragraph(R.string.help_history_previous),
     ),
     HelpTopic(
+        R.string.help_numbers,
+        HelpItem.Paragraph(R.string.help_numbers_exponent),
+        HelpItem.Example("1 au", "km", "1.4959787e+08 km"),
+        HelpItem.Paragraph(R.string.help_numbers_format),
+        HelpItem.Paragraph(R.string.help_numbers_only),
+    ),
+    HelpTopic(
+        R.string.help_english,
+        HelpItem.Paragraph(R.string.help_english_setting),
+        HelpItem.Paragraph(R.string.help_english_names),
+        HelpItem.Example("1 brgallon", "usgallon", "1.2009499 usgallon"),
+    ),
+    HelpTopic(
         R.string.help_systems,
         HelpItem.Paragraph(R.string.help_systems_what),
         HelpItem.Paragraph(R.string.help_systems_records),
@@ -151,6 +167,7 @@ internal val HelpTopics = listOf(
         R.string.help_online,
         HelpItem.Paragraph(R.string.help_online_update),
         HelpItem.Example("100 USD", "euro", null),
+        HelpItem.Example("1 bitcoin", "USD", null),
         HelpItem.Example("goldounce", "USD", null),
         HelpItem.Example("100 USdollars_in(1970)", "USD", null),
     ),
