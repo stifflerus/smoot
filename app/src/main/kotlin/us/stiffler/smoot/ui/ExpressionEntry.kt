@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -184,26 +186,44 @@ internal fun ExpressionPage(
     LaunchedEffect(Unit) { focus.requestFocus() }
     BackHandler { close() }
 
-    Scaffold(topBar = { TopAppBar(title = { ScreenTitle(title) }, navigationIcon = { BackButton(onClick = { close() }) }) }) { padding ->
+    // On a phone on its side the keyboard leaves little height, which has to do for the names too.
+    val low = LocalConfiguration.current.screenHeightDp < LOW_SCREEN_DP
+    val field = @Composable { modifier: Modifier ->
+        WrappingTextField(
+            value = value,
+            onValueChange = { if (!closed && !replacing) type(it) },
+            label = if (low) { { Text(title) } } else null,
+            placeholder = hint?.let { { Text(it) } },
+            minLines = if (low) 1 else EXPRESSION_LINES,
+            // A longer text scrolls, to leave room for the names.
+            maxLines = if (low) 2 else 6,
+            isError = error != null,
+            supportingText = { SupportingText(error, minLines = if (low) 1 else 2) },
+            trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue(""), null) } },
+            keyboardOptions = PlainText.copy(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Done),
+            onEnter = { if (onNext != null) { leave(); onNext() } else close() },
+            modifier = modifier.focusRequester(focus).semantics { contentDescription = title }.errorMessage(error),
+        )
+    }
+    Scaffold(
+        topBar = { if (!low) TopAppBar(title = { ScreenTitle(title) }, navigationIcon = { BackButton(onClick = { close() }) }) },
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            WrappingTextField(
-                value = value,
-                onValueChange = { if (!closed && !replacing) type(it) },
-                placeholder = hint?.let { { Text(it) } },
-                // A longer text scrolls, to leave room for the names.
-                maxLines = 6,
-                isError = error != null,
-                supportingText = { SupportingText(error) },
-                trailingIcon = { ClearButton(title, value.text.isNotEmpty()) { replace(TextFieldValue(""), null) } },
-                keyboardOptions = PlainText.copy(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Done),
-                onEnter = { if (onNext != null) { leave(); onNext() } else close() },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus)
-                    .semantics { contentDescription = title }.errorMessage(error),
-            )
+            if (low) {
+                Row(Modifier.padding(start = 4.dp, end = 16.dp)) {
+                    Box(Modifier.padding(top = 12.dp)) { BackButton(onClick = { close() }) }
+                    field(Modifier.weight(1f))
+                }
+            } else {
+                field(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            }
             NameList(vm, value, picked, fitting, onReplace = replace, Modifier.fillMaxWidth().weight(1f), exclude, withVariables, onDetails)
         }
     }
 }
+
+/** Below this height, in dp, the page for typing an expression does without its title bar. */
+private const val LOW_SCREEN_DP = 480
 
 /** A message for several fields at once, laid out as if it were below one. */
 @Composable

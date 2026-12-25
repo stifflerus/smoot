@@ -37,6 +37,12 @@ class CompleterTest {
         assertEquals(Completer.Kind.UNIT_LIST, completer.complete("time").first { it.name == "time" }.kind)
     }
 
+    @Test fun describesWhatHasNoFormula() {
+        fun of(name: String) = completer.complete(name).first { it.name == name }.definition
+        assertEquals("Base unit", of("m"))
+        assertEquals("Values in degR", of("gasmark"))
+    }
+
     @Test fun includesBuiltInFunctions() {
         assertEquals("sqrt", names("sqr").first())
         assertEquals("sin", names("sin").first())

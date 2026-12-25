@@ -482,14 +482,17 @@ private fun DataItem(title: String, status: String?, result: String?, failed: Bo
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val linkColor = MaterialTheme.colorScheme.primary
-        Text(
-            buildAnnotatedString {
-                withLink(LinkAnnotation.Url(linkUrl, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
-                    append(linkText)
-                }
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
+        LinkText(linkText, linkUrl)
     }
+}
+
+@Composable
+private fun LinkText(text: String, url: String) {
+    val color = MaterialTheme.colorScheme.primary
+    Text(
+        buildAnnotatedString {
+            withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline)))) { append(text) }
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
 }

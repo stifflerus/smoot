@@ -12,10 +12,12 @@
     <string name="clear_all">Clear all</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
+    <string name="undo">Undo</string>
+    <string name="history_deleted">Query deleted</string>
+    <string name="variable_deleted">%1$s deleted</string>
     <string name="variables">Variables</string>
     <string name="variables_empty">No variables yet. Tap + to add one.</string>
     <string name="history_empty">No history yet. A query is saved when you finish typing it and return to the main screen.</string>
-    <string name="clear_variables">Clear variables</string>
     <string name="clear_variables_confirm">Clear all variables?</string>
     <string name="show_value">Show value</string>
     <string name="variable_new">New variable</string>
@@ -138,6 +140,14 @@
     <string name="cpi_not_due">Already the latest. The BLS publishes monthly; checked again from %1$s.</string>
     <string name="cpi_source">Data from the US Bureau of Labor Statistics</string>
     <string name="data_summary">Updates exchange rates, cryptocurrency and metal prices, and US inflation. Inflation is used by USdollars_in(date) and USinflation_since(date). Without a download, or offline, the data bundled with the app is used.</string>
+    <string name="about_open">About Smoot</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_description">A unit converter for Android that works like GNU units.</string>
+    <string name="about_copyright">© 2026 Robert Stiffler</string>
+    <string name="about_database">Includes the units database and code of GNU units, ©\u00A01996–2026 Free Software Foundation, Inc.</string>
+    <string name="about_license">Free software under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
+    <string name="about_license_link">License</string>
+    <string name="about_source">Source code</string>
     <string name="kind_prefix">prefix</string>
     <string name="kind_variable">variable</string>
     <string name="kind_function">function</string>
@@ -227,6 +237,16 @@
     <string name="discard">Discard</string>
     <string name="custom_delete_confirm">Delete %1$s?</string>
     <string name="custom_delete_restores">The built-in %1$s comes back.</string>
+    <plurals name="custom_users_break">
+        <item quantity="one">%2$s uses %1$s and will stop working.</item>
+        <item quantity="other">These units use %1$s and will stop working: %2$s.</item>
+    </plurals>
+    <plurals name="custom_users_change">
+        <item quantity="one">%2$s uses %1$s and will use the built-in one instead.</item>
+        <item quantity="other">These units use %1$s and will use the built-in one instead: %2$s.</item>
+    </plurals>
+    <string name="custom_rename_confirm">Rename %1$s to %2$s?</string>
+    <string name="rename">Rename</string>
     <string name="custom_replaced">Replaces the built-in %1$s</string>
     <string name="show_details">Show details</string>
     <string name="help">Help</string>
@@ -266,7 +286,7 @@
     <string name="help_definition_blank">Leave “You want” empty to see how a unit is defined, or what an expression comes to in basic units.</string>
     <string name="help_variables">Variables</string>
     <string name="help_variables_intro">Save a quantity you use often as a variable. Its name always starts with an underscore.</string>
-    <string name="help_button_variables">Between the fields, this opens your variables. Tap + to add one with a name and a value. Tap a variable to change it, or swipe it away to delete it.</string>
+    <string name="help_button_variables">Between the fields, this opens your variables. Tap + to add one with a name and a value. Tap a variable to change it, or swipe it away to delete it. You can undo that for a few seconds.</string>
     <string name="help_variables_use">Then use the name like any unit. For example, with the size of a desk saved, you can find the area of two:</string>
     <string name="help_variables_insert">While you type in either field, your variables are listed with the units. They also appear in a row when the field is empty, after a space, or right after you tap a unit. Tap one to insert it, or hold it in the row to see its value.</string>
     <string name="help_variables_text">A variable can use other variables. When you change one, those that use it change too. It can also use _, the latest recorded result, and then follows each new one. To avoid either, turn on “Keep the current value” when you save it.</string>
@@ -274,12 +294,12 @@
     <string name="help_custom_intro">To add a unit of your own, open the units database with the book icon and tap +. Give it a name and a definition, such as mug and 350 ml. A preview shows what it does before you save it. To change or delete it later, tap it in the database.</string>
     <string name="help_custom_kinds">You can also add a prefix, a unit list, a function with a formula, or a table of numbers, where the values in between are worked out. A function can have several inputs, separated by commas when you use it, as in bmi(70 kg, 175 cm). With one input, it can also have an inverse formula, which you need to convert to it.</string>
     <string name="help_custom_base">To count something that can’t be measured in other units, such as people, use ! alone as the definition.</string>
-    <string name="help_custom_replace">If you use the name of a built-in unit, yours takes its place everywhere, also in the definitions of other units. Deleting yours brings the built-in one back.</string>
+    <string name="help_custom_replace">If you use the name of a built-in unit, yours takes its place everywhere, also in the definitions of other units. Deleting yours brings the built-in one back. Smoot warns you before you delete or rename a unit that your other units use.</string>
     <string name="help_custom_shared">Your units are marked “custom” in lists. All unit systems share them, so they can’t use variables, which belong to one system.</string>
     <string name="help_history">History</string>
     <string name="help_history_recorded">Smoot saves a query when you finish typing it and return to the main screen, with Enter or the back arrow. If “You want” is empty, the definition is saved, and filling in “You want” next replaces it with the conversion. Swapping the fields or clearing “You want” on the main screen saves the new query too.</string>
-    <string name="help_button_history">Between the fields, this lists your past queries. Tap one to use it again, or swipe it away to delete it.</string>
-    <string name="help_history_previous">The latest recorded result is always available as _ (an underscore alone), so you can carry on from it: 2 _ is twice that result.</string>
+    <string name="help_button_history">Between the fields, this lists your past queries. Tap one to use it again, or swipe it away to delete it. You can undo that for a few seconds.</string>
+    <string name="help_history_previous">The latest recorded result is always available as _ (an underscore alone), so you can carry on from it: 2 _ is twice that result. If you delete the latest query, _ goes back to the one before.</string>
     <string name="help_numbers">How numbers are written</string>
     <string name="help_numbers_exponent">Very large and very small numbers are shortened with an e, for “times ten to the power”. The result below is 1.4959787 times 10^8, or about 150 million km. You can enter numbers this way too, such as 1.5e8 km.</string>
     <string name="help_numbers_format">To change how results are written, choose a format in Settings. Float is the usual one, Fixed always shows the same number of decimal places, Scientific always uses an exponent, and Engineering keeps exponents to steps of three, like kilo, mega and micro. “Precision” sets the number of digits.</string>

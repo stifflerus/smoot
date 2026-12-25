@@ -170,10 +170,11 @@ class Completer(private val db: Database) {
     }
 
     private fun describe(e: Entry): String = when (e.kind) {
-        Kind.UNIT -> db.units[e.name]!!.let { if (it.contains('!')) "<primitive unit>" else it.trim() }
+        Kind.UNIT -> db.units[e.name]!!.let { if (it.contains('!')) "Base unit" else it.trim() }
         Kind.PREFIX -> db.prefixes[e.name]!!.trim()
         Kind.FUNCTION -> db.functions[e.name]!!.let { f ->
-            if (f.table != null) "<piecewise linear>" else "(${f.forward.params.joinToString(", ") { it.name }}) = ${f.forward.def}"
+            if (f.table != null) f.tableUnit.orEmpty().trim().let { if (it.isEmpty() || it == "1") "Values without a unit" else "Values in $it" }
+            else "(${f.forward.params.joinToString(", ") { it.name }}) = ${f.forward.def}"
         }
         Kind.BUILTIN_FUNCTION -> BuiltinFunction.descriptions[e.name]!!
         Kind.UNIT_LIST -> db.aliases[e.name]!!.definition

@@ -552,6 +552,31 @@ class Database private constructor() {
         }
     }
 
+    /** The custom units, by [CustomUnit.key], whose definitions use the one called [key], also as a plural or with a prefix. */
+    internal fun customUnitsUsing(key: String): List<String> = custom.values.filter { c ->
+        c.key != key && usedIn(c).any { key in namesIn(it) }
+    }.map { it.key }
+
+    /** The words in the definition of [c], without those that stand for its inputs and result. */
+    private fun usedIn(c: CustomUnit): Set<String> {
+        val formulas = listOf(c.definition, c.inverse).flatMap(::words)
+        val own = if (c.kind == UnitCatalog.Kind.FUNCTION) c.inputs.map { it.first } + c.name else emptyList()
+        return (formulas - own.toSet() + (c.list + c.inputs.map { it.second } + c.resultUnit).flatMap(::words)).toSet()
+    }
+
+    private fun words(s: String) = WORD.findAll(s).map { it.value }
+
+    /** The names in the database that [word] is made of: `mugs` is `mug`, and `kilomug` is `kilo-` and `mug`. */
+    private fun namesIn(word: String): List<String> {
+        if (word in units || word in functions || word in aliases) return listOf(word)
+        if (word.length > 1 && word.last() in '2'..'9' && !hasSubscript(word)) return namesIn(word.dropLast(1))
+        val definition = lookupUnit(word) ?: return emptyList()
+        // The singular is shorter; what a prefix gives has a space.
+        if (' ' !in definition && definition.length < word.length) return namesIn(definition)
+        val prefix = prefixLookup(word)?.first ?: return emptyList()
+        return namesIn(word.substring(prefix.length)) + "$prefix-"
+    }
+
     /**
      * What the name of [unit] means apart from custom units, on one line: a definition, or for a name
      * such as `km` its prefix and unit. Null if it is new.
@@ -742,6 +767,10 @@ class Database private constructor() {
     companion object {
         /** Where a custom unit is said to be, in messages. */
         private const val CUSTOM = "custom units"
+
+        /** A name in an expression, not the exponent of a number such as `1e3`. */
+        private val WORD = Regex("""(?<![\w.])[^\s*/+\-^|()\[\],;=~:!0-9.][^\s*/+\-^|()\[\],;=~:!]*""")
+
         const val NODIM = "!dimensionless"
         const val NOERROR_KEYWORD = "noerror "
         const val MAX_INCLUDE = 5

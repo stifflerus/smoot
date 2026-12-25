@@ -79,6 +79,11 @@ data class ResultView(
                     a.kind, lines.firstOrNull() ?: "conformability error", null, lines.drop(1).map { afterEquals(it) },
                     a.text, Answer.Field.WANT, -1,
                 )
+                // A function or a mixed unit list in "You want" also names two sides that don't fit.
+                Answer.Kind.ERROR if lines.size == 3 && lines[0].startsWith("conformability error") -> ResultView(
+                    Answer.Kind.CONFORMABILITY_ERROR, lines[0], null, lines.drop(1).map { afterEquals(it) },
+                    a.text, a.errorField, a.errorPosition,
+                )
                 Answer.Kind.ERROR -> ResultView(
                     a.kind, lines.joinToString("\n"), null, emptyList(), a.text, a.errorField, a.errorPosition,
                 )

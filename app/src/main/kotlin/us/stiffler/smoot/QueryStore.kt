@@ -13,6 +13,12 @@ data class HistoryEntry(val have: String, val want: String, val result: String) 
     /** A key for list rows; not part of equality, so equal queries still compare equal. */
     val id: Long = nextId.incrementAndGet()
 
+    /**
+     * The value `_` got from the query, exactly (e.g. "0.9144 m"), for when this is the newest one
+     * again. Null if it isn't known: earlier versions didn't save it.
+     */
+    var value: String? = null
+
     private companion object {
         val nextId = java.util.concurrent.atomic.AtomicLong()
     }
@@ -64,7 +70,7 @@ class QueryStore(context: Context) {
 
         // The variables last: they are what the new names come from, should the app stop halfway.
         val history = loadHistory(system)
-        val entries = history.entries.map { HistoryEntry(rename(it.have), rename(it.want), it.result) }
+        val entries = history.entries.map { e -> HistoryEntry(rename(e.have), rename(e.want), e.result).also { it.value = e.value } }
         if (entries != history.entries) saveHistory(system, entries, history.previous)
         val renamed = variables.map { Variable(rename(it.name), rename(it.expression)) }
         if (renamed != variables) saveVariables(system, renamed)
@@ -79,14 +85,18 @@ class QueryStore(context: Context) {
         val o = read(historyFile(system)) ?: return History(emptyList(), null)
         val list = o.optJSONArray("entries") ?: JSONArray()
         val entries = (0 until list.length()).mapNotNull { i ->
-            list.optJSONObject(i)?.let { HistoryEntry(it.optString("have"), it.optString("want"), it.optString("result")) }
+            list.optJSONObject(i)?.let { 
+                HistoryEntry(it.optString("have"), it.optString("want"), it.optString("result")).apply { value = it.optString("value").ifEmpty { null } }
+            }
         }
-        return History(entries, o.optString("previous").ifEmpty { null })
+        val previous = o.optString("previous").ifEmpty { null }
+        entries.firstOrNull()?.let { if (it.value == null) it.value = previous }
+        return History(entries, previous)
     }
 
     fun saveHistory(system: UnitSystem, entries: List<HistoryEntry>, previous: String?) {
         val list = JSONArray()
-        for (e in entries) list.put(JSONObject().put("have", e.have).put("want", e.want).put("result", e.result))
+        for (e in entries) list.put(JSONObject().put("have", e.have).put("want", e.want).put("result", e.result).putOpt("value", e.value))
         write(historyFile(system), JSONObject().put("entries", list).apply { if (previous != null) put("previous", previous) })
     }
 

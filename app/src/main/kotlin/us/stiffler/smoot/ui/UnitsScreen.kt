@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +62,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -107,7 +109,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -147,8 +153,9 @@ fun UnitsScreen(
     // remembers, such as the cursor, meanwhile.
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     val fieldPages = rememberSaveableStateHolder()
-    var confirmClearHistory by remember { mutableStateOf(false) }
-    var showHistory by remember { mutableStateOf(false) }
+    var confirmClearHistory by rememberSaveable { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
 
     // Returning from a field's page to the main screen, with Enter or Back, records the query it
     // shows: a conversion, or a definition while "You want" is empty.
@@ -188,7 +195,7 @@ fun UnitsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = { AppName(onClick = { showAbout = true }) },
                 actions = {
                     TooltipIconButton(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.units), onClick = { vm.freeze(); onOpenUnits() })
                     TooltipIconButton(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help), onClick = onOpenHelp)
@@ -231,9 +238,21 @@ fun UnitsScreen(
             onDismiss = { showHistory = false },
         )
     }
+    if (showAbout) AboutSheet(onDismiss = { showAbout = false })
     if (confirmClearHistory) {
         ConfirmDialog(R.string.clear_history_confirm, onConfirm = { vm.clearHistory(); confirmClearHistory = false }, onDismiss = { confirmClearHistory = false })
     }
+}
+
+/** The app's name, which opens the About panel. */
+@Composable
+private fun AppName(onClick: () -> Unit) {
+    Box(
+        Modifier.offset(x = (-8).dp).clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = stringResource(R.string.about_open), role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize().padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(stringResource(R.string.app_name)) }
 }
 
 @Composable
@@ -540,9 +559,9 @@ private fun kindLabel(kind: Completer.Kind): Int? = when (kind) {
  * text, gets it rather than being cut off.
  */
 @Composable
-internal fun SupportingText(text: String?, maxLines: Int = Int.MAX_VALUE) =
+internal fun SupportingText(text: String?, minLines: Int = 2, maxLines: Int = Int.MAX_VALUE) =
     Text(
-        text.orEmpty(), minLines = 2, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        text.orEmpty(), minLines = minLines, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.announced(text, afterPause = true, merge = false),
     )
 
@@ -780,7 +799,9 @@ private fun ResultCard(r: ResultView, onCopy: (String) -> Unit) {
  */
 @Composable
 internal fun SwipeToDelete(onDelete: () -> Unit, content: @Composable (Modifier) -> Unit) {
-    val state = rememberSwipeToDismissBoxState()
+    // Not saved: a row that is put back would still be swiped away.
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
     val delete = stringResource(R.string.delete)
     val action = Modifier.semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(); true }) }
     SwipeToDismissBox(
@@ -792,6 +813,19 @@ internal fun SwipeToDelete(onDelete: () -> Unit, content: @Composable (Modifier)
         },
         onDismiss = { onDelete() },
     ) { Surface { Column { content(action) } } }
+}
+
+/** Shows a message in [snackbar] with a button that calls the second argument, which undoes what was done. */
+@Composable
+internal fun rememberUndo(snackbar: SnackbarHostState): (message: String, undo: () -> Unit) -> Unit {
+    val scope = rememberCoroutineScope()
+    val label = stringResource(R.string.undo)
+    return { message, undo ->
+        snackbar.currentSnackbarData?.dismiss() // only the last one can be undone
+        scope.launch {
+            if (snackbar.showSnackbar(message, label, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
+        }
+    }
 }
 
 /**
@@ -844,7 +878,7 @@ private fun NameChip(
             color = if (name == "_") MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.combinedClickable(
-                onClick = onInsert, onLongClickLabel = stringResource(R.string.show_value), onLongClick = { menu = true },
+                role = Role.Button, onClick = onInsert, onLongClickLabel = stringResource(R.string.show_value), onLongClick = { menu = true },
             ),
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -889,16 +923,19 @@ private fun SheetHeader(title: Int, onClearAll: (() -> Unit)?) {
 private fun HistorySheet(
     entries: List<HistoryEntry>,
     onRestore: (HistoryEntry) -> Unit,
-    onDelete: (HistoryEntry) -> Unit,
+    onDelete: (HistoryEntry) -> () -> Unit,
     onClearAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val snackbar = remember { SnackbarHostState() }
+    val offerUndo = rememberUndo(snackbar)
+    val deleted = stringResource(R.string.history_deleted)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetHeader(R.string.history, onClearAll.takeIf { entries.isNotEmpty() })
         if (entries.isEmpty()) EmptyListText(R.string.history_empty)
-        LazyColumn {
+        LazyColumn(Modifier.weight(1f, fill = false)) {
             itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
-                SwipeToDelete(onDelete = { onDelete(e) }) { action ->
+                SwipeToDelete(onDelete = { offerUndo(deleted, onDelete(e)) }) { action ->
                     SheetRow(
                         tag = if (i == 0) "_" else "",
                         text = if (e.want.isEmpty()) e.have else "${e.have} → ${e.want}",
@@ -909,6 +946,8 @@ private fun HistorySheet(
                 }
             }
         }
+        // In the sheet, since it covers the screen's own.
+        SnackbarHost(snackbar)
     }
 }
 
@@ -958,12 +997,20 @@ private fun SheetRow(tag: String?, text: String, below: String?, modifier: Modif
 internal fun ConfirmDialog(title: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) =
     ConfirmDialog(stringResource(title), null, R.string.clear_all, onConfirm, onDismiss)
 
+/** Asks before doing something. The [warning], about what else it affects, is in red below the [text]. */
 @Composable
-internal fun ConfirmDialog(title: String, text: String?, confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDialog(title: String, text: String?, confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit, warning: String? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = text?.let { { Text(it) } },
+        text = if (text == null && warning == null) null else {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (text != null) Text(text)
+                    if (warning != null) Text(warning, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

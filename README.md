@@ -29,11 +29,12 @@ App ID: `us.stiffler.smoot`.
   or tapping an example in the help.
   Nothing is recorded while you type, nor a query with an error. The newest
   recorded query's result is `_`. The History button (between the fields)
-  opens the full list: tap a query to use it again, swipe to delete, Clear all. Kept across
+  opens the full list: tap a query to use it again, swipe to delete (with Undo), Clear all. Deleting the
+  newest query takes `_` back to the one before. Kept across
   restarts (up to 1000 queries per unit system).
 - **Variables** (bookmark button between the fields) have a screen of their own, apart from queries and
   results. Add a run-time variable (`_name`) with a name and a value, tap one to edit its value, swipe
-  to delete, Clear all. The value is kept as text and evaluated again on each use, so variables that
+  to delete (with Undo), Clear all. The value is kept as text and evaluated again on each use, so variables that
   refer to others follow them, and one that uses `_` follows the latest result, unless "Keep the current
   value" is on when saving. A value that leads back to the variable itself is refused.
   Kept across restarts.
@@ -60,7 +61,7 @@ App ID: `us.stiffler.smoot`.
 - **Your own units** ("+" on the Units screen): units, prefixes, unit lists, functions and tables, each with
   its own form that checks what is typed and previews what it does. A name that is already built in
   brings a warning, and the new definition replaces the built-in one, also where other units use it, until
-  it is deleted. They are marked "custom" wherever units are listed, and all unit systems share them,
+  it is deleted. Deleting or renaming one that others of your own use brings a warning. They are marked "custom" wherever units are listed, and all unit systems share them,
   so they can't refer to variables. A formula's `domain=` and `range=` have no fields of their own.
 - **Compatible units**: an empty "You want" lists every unit conformable with "You
   have", your own and everyday ones first, and while typing those come before the others (except inside an
@@ -77,6 +78,7 @@ App ID: `us.stiffler.smoot`.
   - **Unit lists and fractions**: rounding the last unit of a list, and writing several of a fraction as
     `3 * 1|2 cup` instead of `3|2 cup`.
   - **Online data**: see below.
+- **About**, opened by tapping the app's name on the main screen: the version, copyright, license and source code.
 - **Online data**: four items, updated together by "Update all" in Settings. Each shows the date of its
   data and the result of the last update, and fails on its own. The bundled files stay as the fallback.
   - **Currency exchange rates** from exchangerate-api.com's open endpoint (`currency.units`), fetched at
