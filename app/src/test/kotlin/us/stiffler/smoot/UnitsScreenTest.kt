@@ -1,5 +1,7 @@
 package us.stiffler.smoot
 
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -1627,5 +1629,36 @@ class UnitsScreenTest {
         rule.onNode(hasContentDescription("You want: 3 ft")).assertExists()
         rule.onNode(suggestion("ft", "foot")).assertDoesNotExist()
         rule.onNode(hasContentDescription("Back")).assertDoesNotExist()
+    }
+
+    /**
+     * Closing the keyboard is a "back", which Android gives to whichever of the app and the keyboard
+     * registered for it last. So the app must not register again while the keyboard stays open (#95).
+     */
+    @Test
+    fun closingTheKeyboardAfterEnterStaysOnYouWant() {
+        val callbacks = mutableListOf<OnBackInvokedCallback>()
+        rule.runOnUiThread {
+            rule.activity.onBackPressedDispatcher.setOnBackInvokedDispatcher(object : OnBackInvokedDispatcher {
+                override fun registerOnBackInvokedCallback(priority: Int, callback: OnBackInvokedCallback) { callbacks += callback }
+                override fun unregisterOnBackInvokedCallback(callback: OnBackInvokedCallback) { callbacks -= callback }
+            })
+        }
+        haveField().open()
+        assertEquals(1, callbacks.size)
+        val keyboard = OnBackInvokedCallback {}
+        callbacks += keyboard
+        haveField().editor.performImeAction()
+        rule.waitUntilAtLeastOneExists(hasContentDescription("You want") and hasSetTextAction(), 10_000)
+        assertEquals(2, callbacks.size)
+        assertEquals(keyboard, callbacks.last())
+
+        // With the keyboard closed, back leaves the page.
+        callbacks -= keyboard
+        rule.runOnUiThread { callbacks.last().onBackInvoked() }
+        rule.waitForIdle()
+        wantField().editor.assertDoesNotExist()
+        wantField().button.assertExists()
+        assertEquals(0, callbacks.size)
     }
 }

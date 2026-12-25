@@ -1,6 +1,7 @@
 package us.stiffler.smoot.ui
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -182,6 +183,10 @@ fun UnitsScreen(
     }
 
     editing?.let { field ->
+        // The page handles Back itself. This keeps the app registered for it while Enter replaces one
+        // page with the other: registering again would put the app ahead of the open keyboard, and
+        // closing that would leave the page.
+        BackHandler(onBack = closeEditor)
         details?.let {
             UnitDetailsScreen(vm, it, onBack = { details = null }, onUse = null)
             return
