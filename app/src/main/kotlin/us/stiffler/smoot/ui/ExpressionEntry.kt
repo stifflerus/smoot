@@ -108,7 +108,7 @@ internal fun EntryPage(
  * [fitting], [withVariables], [exclude] and [onDetails].
  *
  * Picking a name leaves the page open to go on typing, until the keyboard's Enter or Back. Enter
- * calls [onNext] instead of [onClose] if given. The text is left as [tidy] makes it.
+ * calls [onNext] instead of [onClose] if given.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,7 +125,6 @@ internal fun ExpressionPage(
     withVariables: Boolean = true,
     exclude: String? = null,
     onDetails: ((String) -> Unit)? = null,
-    tidy: (String) -> String = { it },
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         // A function that was put in without its input is ready for it.
@@ -176,7 +175,7 @@ internal fun ExpressionPage(
     var closed by remember { mutableStateOf(false) }
     val leave = {
         // Without a space at the end, coming back lists units for the last word again.
-        val trimmed = tidy(value.text.trimEnd())
+        val trimmed = value.text.trimEnd()
         if (trimmed != value.text) change(TextFieldValue(trimmed, TextRange(minOf(value.selection.end, trimmed.length))))
         closed = true
     }

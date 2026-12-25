@@ -157,16 +157,6 @@ class Completer(private val db: Database) {
 
     private fun suggestion(e: Entry) = Suggestion(e.name, e.kind, describe(e), custom = e.custom)
 
-    /**
-     * The function to convert to if [text] is only its name with empty parentheses, which are an
-     * error: `tempF` for `tempF()`. Otherwise [text], also for built-in functions, whose name alone
-     * is an error too.
-     */
-    fun conversionTarget(text: String): String {
-        val name = text.removeSuffix("()")
-        return if (name != text && byName[name]?.kind == Kind.FUNCTION) name else text
-    }
-
     private val byName by lazy { entries.associateBy { it.name } }
 
     /** A name from the database, or a prefixed unit such as `km`, described as "kilo- m". */

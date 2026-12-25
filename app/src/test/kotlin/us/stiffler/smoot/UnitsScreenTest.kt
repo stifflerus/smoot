@@ -1508,14 +1508,6 @@ class UnitsScreenTest {
         waitForEditor("tempF")
         back()
         rule.waitUntilAtLeastOneExists(hasText("tempF(80.33)"), 10_000)
-
-        // Parentheses left empty there are dropped, since they could only be an error.
-        wantField().open()
-        wantField().editor.performTextReplacement("temp")
-        pickTempF()
-        wantField().editor.performImeAction()
-        rule.waitUntilAtLeastOneExists(hasContentDescription("You want: tempF"), 10_000)
-        rule.waitUntilAtLeastOneExists(hasText("tempF(80.33)"), 10_000)
     }
 
     /** Typing `(` adds `)`, which typing `)` steps over, however fast the keys come. */

@@ -353,7 +353,6 @@ private fun FieldPage(
         onNext = onNext.takeIf { isHave && vm.want.isBlank() },
         fitting = !isHave,
         onDetails = onDetails,
-        tidy = { text -> if (isHave) text else vm.completer?.conversionTarget(text) ?: text },
     )
 }
 

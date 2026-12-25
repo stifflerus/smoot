@@ -75,11 +75,6 @@ class CompleterTest {
         assertTrue(!Completer.opensNothing("", 0, ""))
     }
 
-    @Test fun aFunctionToConvertToNeedsNoParentheses() {
-        assertEquals("tempF", completer.conversionTarget("tempF()"))
-        for (s in listOf("tempF", "tempF(75)", "2 tempF()", "sqrt()", "ft()", "()", "")) assertEquals(s, completer.conversionTarget(s))
-    }
-
     @Test fun aTypedOpeningParenthesisGetsItsClosingOne() {
         fun opens(old: String, start: Int = old.length, end: Int = start) =
             Completer.opensParentheses(old, start, end, old.replaceRange(start, end, "("))
