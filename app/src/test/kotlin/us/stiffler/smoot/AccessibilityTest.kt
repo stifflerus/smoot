@@ -230,12 +230,15 @@ class AccessibilityTest {
             rule.waitUntil(10_000) { rule.mainClock.advanceTimeBy(500); rule.onAllNodes(hasText(name)).fetchSemanticsNodes().isEmpty() }
         }
         for (name in listOf("Help", "Settings", "History", "Swap", "Variables", "Copy", "Clear “You have”", "Clear “You want”")) check(name)
-        for (page in listOf("Help", "Settings", "Variables", "You have: 3 ft")) {
+        for (page in listOf("Help", "Settings", "You have: 3 ft")) {
             described(page).performClick()
             waitFor(hasContentDescription("Back"))
             check("Back")
             back()
         }
+        described("Variables").performClick()
+        waitFor(hasContentDescription("New variable"))
+        check("New variable")
     }
 
     @Test

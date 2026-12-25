@@ -20,6 +20,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -547,6 +548,11 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(hasContentDescription("New variable"), 10_000)
     }
 
+    private fun closeVariables() {
+        rule.onNode(hasContentDescription("Close sheet")).performClick()
+        rule.waitUntilDoesNotExist(hasContentDescription("New variable"), 10_000)
+    }
+
     private val nameField get() = rule.onNode(hasSetTextAction() and hasText("Name"))
     private val valueField get() = rule.onNode(hasSetTextAction() and hasContentDescription("Value"))
 
@@ -572,7 +578,7 @@ class UnitsScreenTest {
     }
 
     @Test
-    fun variablesAreAddedEditedAndDeletedOnTheirOwnScreen() {
+    fun variablesAreAddedEditedAndDeletedInTheirPanel() {
         rule.waitUntilAtLeastOneExists(hasText("nonlinear units", substring = true), 10_000)
         // Typing GNU units' assignment explains where to go instead.
         haveField().performTextInput("_x = 3 ft")
@@ -584,7 +590,7 @@ class UnitsScreenTest {
 
         openVariables()
         rule.waitUntilAtLeastOneExists(hasText("No variables yet", substring = true), 10_000)
-        rule.onRoot().captureRoboImage("screenshots/17a_no_variables.png")
+        rule.onAllNodes(isRoot()).onLast().captureRoboImage("screenshots/17a_no_variables.png")
         rule.onNode(hasContentDescription("New variable")).performClick()
         nameField.assertIsFocused()
         nameField.performTextInput("lam2")
@@ -623,7 +629,7 @@ class UnitsScreenTest {
         closeValue()
         save()
         rule.waitUntilAtLeastOneExists(variable("_nu", "c / _lambda"), 10_000)
-        rule.onRoot().captureRoboImage("screenshots/17_variables.png")
+        rule.onAllNodes(isRoot()).onLast().captureRoboImage("screenshots/17_variables.png")
 
         // Tapping one edits its value, and the variables that use it follow.
         rule.onNode(variable("_lambda", "632.8 nanometer")).performClick()
@@ -655,7 +661,7 @@ class UnitsScreenTest {
         rule.waitUntilAtLeastOneExists(variable("_nu", "c / _lambda"), 10_000)
 
         // None of this touched the query or the history.
-        back()
+        closeVariables()
         assertEquals(before, history())
         rule.onNode(shows("3 ft")).assertExists()
         rule.onNode(shows("cm")).assertExists()
@@ -670,7 +676,7 @@ class UnitsScreenTest {
         openVariables()
         rule.onNode(variable("_nu", "c / _lambda")).performTouchInput { swipeLeft() }
         rule.waitUntil(10_000) { rule.onAllNodes(variable("_nu", "c / _lambda")).fetchSemanticsNodes().isEmpty() }
-        back()
+        closeVariables()
         rule.waitUntilAtLeastOneExists(hasText("Unknown unit '_nu'", substring = true), 10_000)
 
         // So does the button in the editor. Clear all empties the list after confirming.

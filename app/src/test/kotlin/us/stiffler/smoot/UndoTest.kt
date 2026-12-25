@@ -157,7 +157,16 @@ class UndoTest {
         waitFor(hasText("_b deleted"))
         click(hasText("Undo"))
         waitFor(hasText("_b") and hasClickAction())
-        icon("Back")
+        // Closing the panel ends the offer.
+        swipe(hasText("_b"))
+        waitFor(hasText("_b deleted"))
+        icon("Close sheet")
+        waitGone(hasContentDescription("New variable"))
+        icon("Variables")
+        waitFor(hasText("_a") and hasClickAction())
+        rule.waitForIdle()
+        rule.onNode(hasText("_b deleted")).assertDoesNotExist()
+        icon("Close sheet")
         waitFor(hasText("6 ft"))
     }
 

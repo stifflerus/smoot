@@ -32,7 +32,7 @@ App ID: `us.stiffler.smoot`.
   opens the full list: tap a query to use it again, swipe to delete (with Undo), Clear all. Deleting the
   newest query takes `_` back to the one before. Kept across
   restarts (up to 1000 queries per unit system).
-- **Variables** (bookmark button between the fields) have a screen of their own, apart from queries and
+- **Variables** (bookmark button between the fields) have a panel of their own, apart from queries and
   results. Add a run-time variable (`_name`) with a name and a value, tap one to edit its value, swipe
   to delete (with Undo), Clear all. The value is kept as text and evaluated again on each use, so variables that
   refer to others follow them, and one that uses `_` follows the latest result, unless "Keep the current
