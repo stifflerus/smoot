@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +65,7 @@ import us.stiffler.smoot.UnitsViewModel
 import us.stiffler.smoot.core.CustomCheck
 import us.stiffler.smoot.core.CustomCheck.Field
 import us.stiffler.smoot.core.CustomUnit
+import us.stiffler.smoot.core.CustomUsers
 import us.stiffler.smoot.core.Database
 import us.stiffler.smoot.core.UnitCatalog.Kind
 import us.stiffler.smoot.core.cleaned
@@ -138,6 +140,17 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
     if (discarding) {
         ConfirmDialog(stringResource(R.string.custom_discard), null, R.string.discard, onConfirm = onClose, onDismiss = { discarding = false })
     }
+    // Units that use this one go by its name.
+    val users by produceState<CustomUsers?>(null, editing, ready) { value = editing?.let { vm.usersOf(it) } }
+    val save = { val saved = unit.cleaned(); vm.saveCustom(saved, editing); onSaved(saved) }
+    var renaming by remember { mutableStateOf(false) }
+    val renameWarning = if (editing == null || unit.cleaned().key == editing.key) null else users?.let { usersWarning(editing.key, it) }
+    if (renaming && editing != null) {
+        ConfirmDialog(
+            stringResource(R.string.custom_rename_confirm, editing.key, unit.cleaned().key), renameWarning, R.string.rename,
+            onConfirm = { renaming = false; save() }, onDismiss = { renaming = false },
+        )
+    }
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (editing == null) nameFocus.requestFocus() }
     val scroll = rememberScrollState()
@@ -155,7 +168,7 @@ internal fun CustomUnitEditor(vm: UnitsViewModel, kind: Kind, editing: CustomUni
                 // Not an arrow: on the entry pages that keeps what was typed.
                 navigationIcon = { TooltipIconButton(Icons.Filled.Close, stringResource(R.string.cancel), onClick = close) },
                 actions = {
-                    TextButton(onClick = { val saved = unit.cleaned(); vm.saveCustom(saved, editing); onSaved(saved) }, enabled = canSave) {
+                    TextButton(onClick = { if (renameWarning != null) renaming = true else save() }, enabled = canSave) {
                         Text(stringResource(R.string.save))
                     }
                 },

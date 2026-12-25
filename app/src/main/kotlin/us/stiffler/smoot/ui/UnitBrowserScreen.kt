@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -93,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import us.stiffler.smoot.R
 import us.stiffler.smoot.UnitsViewModel
 import us.stiffler.smoot.core.Answer
+import us.stiffler.smoot.core.CustomUsers
 import us.stiffler.smoot.core.UnitCatalog
 import us.stiffler.smoot.core.UnitCatalog.Kind
 
@@ -301,10 +303,12 @@ internal fun UnitDetailsScreen(
                 return
             }
         }
+        val users by produceState<CustomUsers?>(null, custom, vm.status) { value = custom?.let { vm.usersOf(it) } }
         if (deleting && custom != null) {
+            val restores = if (details?.replaced == null) null else stringResource(R.string.custom_delete_restores, custom.key)
             ConfirmDialog(
                 stringResource(R.string.custom_delete_confirm, custom.key),
-                if (details?.replaced == null) null else stringResource(R.string.custom_delete_restores, custom.key), R.string.delete,
+                listOfNotNull(restores, users?.let { usersWarning(custom.key, it) }).joinToString("\n\n").ifEmpty { null }, R.string.delete,
                 onConfirm = { deleting = false; vm.removeCustom(custom); back() }, onDismiss = { deleting = false },
             )
         }
@@ -331,6 +335,14 @@ internal fun UnitDetailsScreen(
             }
         }
     }
+}
+
+/** What happens to the units that use the custom unit [name] once it is gone, or null if none do. */
+@Composable
+internal fun usersWarning(name: String, users: CustomUsers): String? {
+    if (users.names.isEmpty()) return null
+    val text = if (users.stillDefined) R.plurals.custom_users_change else R.plurals.custom_users_break
+    return pluralStringResource(text, users.names.size, name, users.names.joinToString())
 }
 
 @Composable

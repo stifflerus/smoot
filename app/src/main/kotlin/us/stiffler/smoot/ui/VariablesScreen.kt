@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import us.stiffler.smoot.DatabaseStatus
 import us.stiffler.smoot.R
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.platform.LocalResources
 import us.stiffler.smoot.UnitsViewModel
 import us.stiffler.smoot.usesVariables
 
@@ -58,9 +61,13 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
     // The variable open in the editor: its name, or "" for a new one.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val offerUndo = rememberUndo(snackbar)
+    val resources = LocalResources.current
+    val delete = { name: String -> offerUndo(resources.getString(R.string.variable_deleted, name), vm.removeVariable(name)) }
 
     editing?.let { name ->
-        VariableEditor(vm, name.ifEmpty { null }, onClose = { editing = null })
+        VariableEditor(vm, name.ifEmpty { null }, onDelete = { delete(name) }, onClose = { editing = null })
         return
     }
 
@@ -79,6 +86,7 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             val name = stringResource(R.string.variable_new)
             WithTooltip(name) {
@@ -90,7 +98,7 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 88.dp)) {
             if (vm.variables.isEmpty()) item(key = "empty") { EmptyListText(R.string.variables_empty) }
             items(vm.variables, key = { it.name }) { v ->
-                SwipeToDelete(onDelete = { vm.removeVariable(v.name) }) { action ->
+                SwipeToDelete(onDelete = { delete(v.name) }) { action ->
                     NameRow(v.name, v.expression, null, action) { editing = v.name }
                 }
             }
@@ -108,7 +116,7 @@ fun VariablesScreen(vm: UnitsViewModel, onBack: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> Unit) {
+private fun VariableEditor(vm: UnitsViewModel, editing: String?, onDelete: () -> Unit, onClose: () -> Unit) {
     val nameField = rememberSaveable(saver = Saver({ it.text }, ::FormField)) { FormField(editing?.drop(1).orEmpty()) }
     val name = nameField.text
     val value = rememberSaveable(saver = Saver({ it.text }, ::FormField)) {
@@ -166,7 +174,7 @@ private fun VariableEditor(vm: UnitsViewModel, editing: String?, onClose: () -> 
                 },
                 actions = {
                     if (editing != null) {
-                        TooltipIconButton(Icons.Filled.Delete, stringResource(R.string.delete)) { vm.removeVariable(editing); onClose() }
+                        TooltipIconButton(Icons.Filled.Delete, stringResource(R.string.delete)) { onDelete(); onClose() }
                     }
                     TextButton(onClick = save, enabled = canSave) {
                         Text(stringResource(if (replaces != null) R.string.replace else R.string.save))

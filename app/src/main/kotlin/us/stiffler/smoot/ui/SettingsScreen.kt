@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -111,6 +112,7 @@ fun SettingsScreen(
             NumbersSetting(settings)
             UnitListsSetting(settings)
             OnlineDataSetting(status, currencyRefresh, onRefreshCurrency)
+            About()
         }
     }
 }
@@ -482,14 +484,33 @@ private fun DataItem(title: String, status: String?, result: String?, failed: Bo
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val linkColor = MaterialTheme.colorScheme.primary
-        Text(
-            buildAnnotatedString {
-                withLink(LinkAnnotation.Url(linkUrl, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
-                    append(linkText)
-                }
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
+        LinkText(linkText, linkUrl)
     }
 }
+
+@Composable
+private fun LinkText(text: String, url: String) {
+    val color = MaterialTheme.colorScheme.primary
+    Text(
+        buildAnnotatedString {
+            withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline)))) { append(text) }
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+/** The version, and what the license asks an app to say: its terms, and where to get the source. */
+@Composable
+private fun About() {
+    val context = LocalContext.current
+    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    SettingSection(stringResource(R.string.about_title)) {
+        Text(stringResource(R.string.about_version, version), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.about_units), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.about_license), style = MaterialTheme.typography.bodyMedium)
+        LinkText(stringResource(R.string.about_license_link), "$SOURCE_URL/blob/main/LICENSE")
+        LinkText(stringResource(R.string.about_source), SOURCE_URL)
+    }
+}
+
+private const val SOURCE_URL = "https://github.com/stifflerus/smoot"

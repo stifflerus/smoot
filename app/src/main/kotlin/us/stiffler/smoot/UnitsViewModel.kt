@@ -17,6 +17,7 @@ import us.stiffler.smoot.core.CpiUpdater
 import us.stiffler.smoot.core.CurrencyUpdater
 import us.stiffler.smoot.core.CustomCheck
 import us.stiffler.smoot.core.CustomUnit
+import us.stiffler.smoot.core.CustomUsers
 import us.stiffler.smoot.core.Database
 import us.stiffler.smoot.core.NumberFormat
 import us.stiffler.smoot.core.UnitCatalog
@@ -333,12 +334,15 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         } ?: return
         r.previous = prev
         r.previousValue = value
+        entry.value = prev
         val newest = r.history.firstOrNull()
         if (newest != null && completesDefinition(newest, entry)) {
             r.history[0] = entry
         } else if (newest != entry) {
             r.history.add(0, entry)
             if (r.history.size > MAX_HISTORY) r.history.removeRange(MAX_HISTORY, r.history.size)
+        } else {
+            newest.value = prev
         }
         saveHistory(r)
     }
@@ -359,10 +363,43 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         onWantChange(want)
     }
 
-    fun removeHistory(entry: HistoryEntry) {
+    /** Deletes [entry]. Without the newest one, `_` goes back to the result before it. Returns what puts it back. */
+    fun removeHistory(entry: HistoryEntry): () -> Unit {
         val r = records
-        r.history.remove(entry)
-        viewModelScope.launch { saveHistory(r) }
+        // Not by its text: the same query can be there twice.
+        val i = r.history.indexOfFirst { it.id == entry.id }
+        if (i < 0) return {}
+        r.history.removeAt(i)
+        historyEdited(r, newestChanged = i == 0)
+        return {
+            val at = minOf(i, r.history.size)
+            r.history.add(at, entry)
+            historyEdited(r, newestChanged = at == 0)
+        }
+    }
+
+    /** Saves the history of [r], after making `_` the result of its newest query if that is another one now. */
+    private fun historyEdited(r: Records, newestChanged: Boolean) {
+        val newest = r.history.firstOrNull()
+        if (newestChanged) r.previous = newest?.value
+        viewModelScope.launch {
+            val u = units
+            if (newestChanged && u != null && r === records) {
+                val (prev, value) = withContext(engineDispatcher) {
+                    u.previous = newest?.value
+                    // An entry from an earlier version: its query says what the value was, unless it used `_` itself.
+                    if (newest != null && newest.value == null) u.convert(newest.have, newest.want, commit = true)
+                    u.previous to describePrevious(u)
+                }
+                // Another edit or query may have come in between.
+                if (r.history.firstOrNull() === newest) {
+                    newest?.value = prev
+                    r.previous = prev
+                    r.previousValue = value
+                }
+            }
+            saveHistory(r)
+        }
     }
 
     /** Clears the history and `_` with it. */
@@ -437,12 +474,25 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
         viewModelScope.launch { saveVariables(r) }
     }
 
-    fun removeVariable(name: String) {
+    /** Deletes the variable [name]. Returns what puts it back, unless there is a new one of that name by then. */
+    fun removeVariable(name: String): () -> Unit {
         val r = records
-        r.variables.removeAll { it.name == name }
+        val i = r.variables.indexOfFirst { it.name == name }
+        if (i < 0) return {}
+        val variable = r.variables.removeAt(i)
         variablesVersion++
         viewModelScope.launch {
             units?.let { u -> withContext(engineDispatcher) { u.removeVariable(name) } }
+            saveVariables(r)
+        }
+        return { if (r.variables.none { it.name == name }) putBack(r, variable, i) }
+    }
+
+    private fun putBack(r: Records, variable: Variable, index: Int) {
+        r.variables.add(minOf(index, r.variables.size), variable)
+        viewModelScope.launch {
+            units?.takeIf { r === records }?.let { u -> withContext(engineDispatcher) { u.restoreVariable(variable.name, variable.expression) } }
+            variablesVersion++
             saveVariables(r)
         }
     }
@@ -525,6 +575,12 @@ class UnitsViewModel(app: Application, private val saved: SavedStateHandle) : An
             options.applyTo(u)
             u.checkCustom(unit, editing)
         }
+    }
+
+    /** The user's other units that use [unit], and whether its name still means something without it. */
+    suspend fun usersOf(unit: CustomUnit): CustomUsers {
+        val u = units ?: return CustomUsers(emptyList(), false)
+        return withContext(engineDispatcher) { u.usersOf(unit) }
     }
 
     /** The units of a unit list in the order it needs. */

@@ -314,6 +314,9 @@ class Units(
      */
     fun checkCustom(unit: CustomUnit, editing: CustomUnit? = null): CustomCheck = CustomChecker(this, unit, editing).check()
 
+    /** The other custom units that use [unit], for a warning before it is deleted or renamed. */
+    fun usersOf(unit: CustomUnit) = CustomUsers(db.customUnitsUsing(unit.key), db.meaningWithoutCustom(unit) != null)
+
     /** [list] with the largest unit first, as a unit list needs it. What can't be compared goes last. */
     fun largestFirst(list: List<String>): List<String> = list.sortedByDescending {
         try { abs(db.evaluate(clean(it), EvalContext(context.flags)).factor) } catch (e: UnitsException) { Double.NEGATIVE_INFINITY }

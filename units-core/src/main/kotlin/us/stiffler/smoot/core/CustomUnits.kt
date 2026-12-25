@@ -30,6 +30,12 @@ data class CustomUnit(
     val key get() = if (kind == Kind.PREFIX) "$name-" else name
 }
 
+/**
+ * The custom units that use another one, by [CustomUnit.key]. If [stillDefined], its name has a
+ * built-in meaning they would go on with; otherwise they need it to work.
+ */
+class CustomUsers(val names: List<String>, val stillDefined: Boolean)
+
 /** What there is to say about a [CustomUnit] while it is being entered. */
 class CustomCheck(
     /** What is wrong, by field. Fields still empty are left out, but [complete] is false. */
