@@ -186,14 +186,44 @@ class CompleterTest {
     }
 
     @Test
-    fun aPickedNameIsFollowedByASpace() {
+    fun aPickedUnitGetsNoSpace() {
         fun pick(text: String, cursor: Int, name: String, kind: Completer.Kind = Completer.Kind.UNIT) =
             Completer.insertPicked(text, cursor, Completer.Suggestion(name, kind, ""))
-        assertEquals("foot " to 5, pick("foo", 3, "foot"))
-        assertEquals("km " to 3, pick("", 0, "km"))
-        assertEquals("joule *s" to 6, pick("jou*s", 3, "joule"))
-        assertEquals("foot lbf" to 5, pick("foo lbf", 3, "foot")) // the space already there
+        assertEquals("foot" to 4, pick("foo", 3, "foot"))
+        assertEquals("km" to 2, pick("", 0, "km"))
+        assertEquals("joule*s" to 5, pick("jou*s", 3, "joule"))
+        assertEquals("foot lbf" to 4, pick("foo lbf", 3, "foot"))
         assertEquals("tempF " to 6, pick("tempF", 5, "tempF", Completer.Kind.FUNCTION))
-        assertEquals("kilo" to 4, pick("kil", 3, "kilo", Completer.Kind.PREFIX)) // "kilo sec" would be a product
+        assertEquals("kilo" to 4, pick("kil", 3, "kilo", Completer.Kind.PREFIX))
+    }
+
+    @Test
+    fun aPickedNameIsFinishedWhileTheCursorIsAfterIt() {
+        fun finished(text: String, cursor: Int = text.length, picked: String = "3 foot") = Completer.isFinished(text, cursor, picked)
+        assertTrue(finished("3 foot"))
+        assertTrue(finished("3 foot*s", 6))
+        assertTrue(finished("3 foot×s", 6))
+        assertTrue(finished("3 foot2")) // foot^2
+        assertTrue(!finished("3 foot", 4)) // back inside the name
+        assertTrue(!finished("3 foo"))
+        assertTrue(!finished("3 foots", 6))
+        assertTrue(!finished("3 foot*s"))
+        assertTrue(!finished("3 foot23"))
+        assertTrue(!finished("cm32", picked = "cm3"))
+    }
+
+    @Test
+    fun aNameTypedAfterAPickedOneGetsASpace() {
+        fun type(typed: String, old: String = "foot", cursor: Int = old.length) =
+            Completer.separate(old, cursor, old.substring(0, cursor) + typed + old.substring(cursor), "foot")
+        assertEquals("foot p", type("p"))
+        assertEquals("foot _x", type("_x"))
+        assertEquals("foot p*s", type("p", "foot*s", 4))
+        assertEquals("foot2 p", type("p", "foot2")) // "foot2p" is no unit
+        for (s in listOf("^", "*", "/", ")", " ", "+", ";", "2", ".", "×", "²")) assertEquals<String?>(null, type(s), s)
+        // Only for what is typed there: not elsewhere, nor when deleting what was in between.
+        assertEquals(null, type("p", "foot*s", 6))
+        assertEquals(null, Completer.separate("foot*s", 5, "foots", "foot"))
+        assertEquals(null, Completer.separate("foot", 4, "foo", "foot"))
     }
 }

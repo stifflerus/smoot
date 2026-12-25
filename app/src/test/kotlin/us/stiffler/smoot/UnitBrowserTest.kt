@@ -199,7 +199,7 @@ class UnitBrowserTest {
         rule.onNode(editor).assertIsFocused()
         waitFor(row("smoot", "5 ft + 7 in"))
         rule.onNode(row("smoot", "5 ft + 7 in")).performClick()
-        rule.onNode(editor and hasText("3 smoot ")).assertExists()
+        rule.onNode(editor and hasText("3 smoot")).assertExists()
 
         // A unit with a prefix has details too, though it isn't in the database.
         rule.onNode(editor).performTextReplacement("kilosec")

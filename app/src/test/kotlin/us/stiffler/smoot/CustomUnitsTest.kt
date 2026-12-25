@@ -113,7 +113,7 @@ class CustomUnitsTest {
         screenshot("81_suggestions_in_form")
         button("centimeter").performClick()
         rule.waitUntilDoesNotExist(hasText("centimexicopeso"), 5_000)
-        rule.onNode(hasSetTextAction() and hasText("78 centimeter ")).assertExists()
+        rule.onNode(hasSetTextAction() and hasText("78 centimeter")).assertExists()
         back()
         rule.onNode(hasContentDescription("Definition: 78 centimeter")).assertExists()
         enter("Definition", "78 nosuch")

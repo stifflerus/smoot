@@ -359,9 +359,10 @@ private fun FieldPage(
  *
  * It holds the names starting with or containing the word at the cursor, variables first. With
  * [fitting], for "You want", units that fit "You have" come before the others, and all of them are
- * listed while the field is empty. Picking a name replaces only that word, followed by a space,
- * which ends the word and so clears the list, or for a built-in function by parentheses. Between words, `_` and the variables are in one line
- * at the top. [exclude] is a variable to leave out: the one whose value is being typed. Without [withVariables]
+ * listed while the field is empty. Picking a name replaces only that word and calls [onReplace] with
+ * the new value and, for a unit or variable, the text up to the end of the name. While that is [picked]
+ * and the cursor is still there, the name is finished and the list is clear, as it is between words.
+ * Then `_` and the variables are in one line at the top. [exclude] is a variable to leave out: the one whose value is being typed. Without [withVariables]
  * there are only units. Holding a unit
  * calls [onDetails], if given, with its name.
  */
@@ -369,16 +370,18 @@ private fun FieldPage(
 internal fun NameList(
     vm: UnitsViewModel,
     value: TextFieldValue,
+    picked: String?,
     fitting: Boolean,
-    onReplace: (TextFieldValue) -> Unit,
+    onReplace: (TextFieldValue, picked: String?) -> Unit,
     modifier: Modifier = Modifier,
     exclude: String? = null,
     withVariables: Boolean = true,
     onDetails: ((String) -> Unit)? = null,
 ) {
     val cursor = value.selection.start
-    val word = if (value.selection.collapsed) Completer.prefixAt(value.text, cursor) else null
-    val whole = value.selection.collapsed && Completer.isWholeUnit(value.text, cursor)
+    val typing = value.selection.collapsed && (picked == null || !Completer.isFinished(value.text, cursor, picked))
+    val word = if (typing) Completer.prefixAt(value.text, cursor) else null
+    val whole = typing && Completer.isWholeUnit(value.text, cursor)
     val compatible = vm.compatible.takeIf { fitting && whole }
     val completer = vm.completer
     val units = vm.matches
@@ -390,7 +393,8 @@ internal fun NameList(
     LaunchedEffect(units) { listState.scrollToItem(0) }
     val pick = { s: Completer.Suggestion ->
         val (newText, newCursor) = Completer.insertPicked(value.text, cursor, s)
-        onReplace(TextFieldValue(newText, TextRange(newCursor)))
+        val finished = s.kind == Completer.Kind.UNIT || s.kind == Completer.Kind.UNIT_LIST
+        onReplace(TextFieldValue(newText, TextRange(newCursor)), newText.substring(0, newCursor).takeIf { finished })
     }
 
     LazyColumn(modifier, state = listState) {
@@ -403,7 +407,7 @@ internal fun NameList(
                         variables = variables,
                         onInsert = { name ->
                             val (newText, newCursor) = insertName(value.text, value.selection, name)
-                            onReplace(TextFieldValue(newText, TextRange(newCursor)))
+                            onReplace(TextFieldValue(newText, TextRange(newCursor)), newText.substring(0, newCursor))
                             if (name != "_") vm.useVariable(name)
                         },
                     )
